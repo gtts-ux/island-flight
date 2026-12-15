@@ -11,7 +11,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Get Godot and its export templates
         run: |
           mkdir -p "$RUNNER_TEMP/g" && cd "$RUNNER_TEMP/g"
@@ -19,7 +19,7 @@ jobs:
             curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_$f"
           done
           curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT-stable/SHA512-SUMS.txt"
-          grep -E "macos.universal.zip|stable_export_templates.tpz" SHA512-SUMS.txt | shasum -a 512 -c -
+          grep -E "stable_(macos.universal.zip|export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
           unzip -q "Godot_v$GODOT-stable_macos.universal.zip"
           T="$HOME/Library/Application Support/Godot/export_templates/$GODOT.stable"
           mkdir -p "$T"
