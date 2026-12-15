@@ -1,0 +1,106 @@
+// Offline baker: eroded island height maps, surface maps and sound loops.
+// clang++ -O2 -std=c++17 tools/bake.cpp -o /tmp/bake && /tmp/bake baked
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <vector>
+#include <random>
+#include <string>
+#include <algorithm>
+using namespace std;
+const int N=1536; const float CELL=8.f;
+typedef vector<float> F;
+static uint32_t H(int x,int y,int s){uint32_t h=x*374761393u+y*668265263u+s*2246822519u;h=(h^(h>>13))*1274126177u;h^=h>>16;h*=2654435761u;return h^(h>>15);}
+static float grad(int ix,int iy,float fx,float fy,int s){float a=(H(ix,iy,s)&0xffff)/65536.f*6.2831853f;return cosf(a)*fx+sinf(a)*fy;}
+static float noise(float x,float y,int s){int ix=floorf(x),iy=floorf(y);float fx=x-ix,fy=y-iy;float u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
+ float a=grad(ix,iy,fx,fy,s),b=grad(ix+1,iy,fx-1,fy,s),c=grad(ix,iy+1,fx,fy-1,s),d=grad(ix+1,iy+1,fx-1,fy-1,s);
+ return 1.5f*((a+(b-a)*u)+((c+(d-c)*u)-(a+(b-a)*u))*v);}
+static float fbm(float x,float y,int o,int s){float a=.5,r=0;for(int i=0;i<o;i++){r+=a*noise(x,y,s+i);x=x*2.03f+17;y=y*2.03f+9;a*=.5;}return r;}
+static float ridged(float x,float y,int o,int s){float a=.5,r=0,w=1;for(int i=0;i<o;i++){float n=1-fabsf(noise(x,y,s+i));n*=n;n*=w;w=min(1.f,max(0.f,n*1.6f));r+=a*n;x=x*2.07f+31;y=y*2.07f+5;a*=.5;}return r;}
+static float ss(float a,float b,float x){float t=min(1.f,max(0.f,(x-a)/(b-a)));return t*t*(3-2*t);}
+static float mix(float a,float b,float t){return a+(b-a)*t;}
+struct Isl{const char*name;float ax,az;float rx,rz,hdg,elev;float mx,mz,mr,mh;float tx,tz,tw,tl;int seed;float hill;};
+static float boxd(float u,float v,float u0,float u1,float v0,float v1){float dx=max(max(u0-u,u-u1),0.f),dy=max(max(v0-v,v-v1),0.f);return sqrtf(dx*dx+dy*dy);}
+F blur(const F&h,int r){F t(N*N),o(N*N);for(int y=0;y<N;y++){double s=0;for(int x=-r;x<=r;x++)s+=h[y*N+clamp(x,0,N-1)];for(int x=0;x<N;x++){t[y*N+x]=s/(2*r+1);s+=h[y*N+min(N-1,x+r+1)]-h[y*N+max(0,x-r)];}}
+ for(int x=0;x<N;x++){double s=0;for(int y=-r;y<=r;y++)s+=t[clamp(y,0,N-1)*N+x];for(int y=0;y<N;y++){o[y*N+x]=s/(2*r+1);s+=t[min(N-1,y+r+1)*N+x]-t[max(0,y-r)*N+x];}}return o;}
+void erode(F&h,F&flow,int drops,int seed){mt19937 g(seed);uniform_real_distribution<float>U(2,N-4);const float S=600;for(auto&v:h)v/=S;
+ for(int d=0;d<drops;d++){float x=U(g),y=U(g),dx=0,dy=0,sp=1,w=1,sed=0;if(h[(int)y*N+(int)x]<0.005f)continue;
+  for(int l=0;l<90;l++){int ix=x,iy=y;float fx=x-ix,fy=y-iy;int i=iy*N+ix;float a=h[i],b=h[i+1],c=h[i+N],e=h[i+N+1];
+   float gx=(b-a)*(1-fy)+(e-c)*fy,gy=(c-a)*(1-fx)+(e-b)*fx,hh=a*(1-fx)*(1-fy)+b*fx*(1-fy)+c*(1-fx)*fy+e*fx*fy;
+   dx=dx*.1f-gx*.9f;dy=dy*.1f-gy*.9f;float L=sqrtf(dx*dx+dy*dy);if(L<1e-9f)break;dx/=L;dy/=L;x+=dx;y+=dy;if(x<3||y<3||x>N-5||y>N-5)break;
+   int jx=x,jy=y;float ux=x-jx,uy=y-jy;int j=jy*N+jx;float nh=h[j]*(1-ux)*(1-uy)+h[j+1]*ux*(1-uy)+h[j+N]*(1-ux)*uy+h[j+N+1]*ux*uy;float dh=nh-hh;
+   flow[i]+=w;float cap=max(-dh,.0006f)*sp*w*5.f;
+   if(sed>cap||dh>0){float q=dh>0?min(dh,sed):(sed-cap)*.3f;sed-=q;h[i]+=q*(1-fx)*(1-fy);h[i+1]+=q*fx*(1-fy);h[i+N]+=q*(1-fx)*fy;h[i+N+1]+=q*fx*fy;}
+   else{float q=min((cap-sed)*.3f,-dh);sed+=q;float W[25],t=0;for(int k=0;k<25;k++){float r=3-hypotf(k%5-2,k/5-2);W[k]=max(0.f,r);t+=W[k];}
+     for(int k=0;k<25;k++){int X=ix+k%5-2,Y=iy+k/5-2;if(X>=0&&Y>=0&&X<N&&Y<N)h[Y*N+X]-=q*W[k]/t;}}
+   sp=sqrtf(max(0.f,sp*sp-dh*4));w*=.985f;if(nh<0.002f)break;}}
+ for(auto&v:h)v*=S;}
+void save(string f,const void*p,size_t n){FILE*o=fopen(f.c_str(),"wb");fwrite(p,1,n,o);fclose(o);}
+void island(const Isl&I,string out){F h(N*N),flow(N*N,0);float hr=I.hdg*M_PI/180,dx=sinf(hr),dz=-cosf(hr),vx=cosf(hr),vz=sinf(hr);
+ auto loc=[&](int i,int j,float&x,float&z,float&u,float&v){x=(i-N/2)*CELL;z=(j-N/2)*CELL;u=(x-I.rx)*dx+(z-I.rz)*dz;v=(x-I.rx)*vx+(z-I.rz)*vz;};
+ for(int j=0;j<N;j++)for(int i=0;i<N;i++){float x,z,u,v;loc(i,j,x,z,u,v);
+  float wx=x+900*fbm(x/2300,z/2300,4,I.seed),wz=z+900*fbm(x/2300,z/2300,4,I.seed+50);
+  float r=sqrtf(wx*wx/(I.ax*I.ax)+wz*wz/(I.az*I.az));float m=(1-r)*min(I.ax,I.az); // metres inland, approx
+  float cap=330-boxd(u,v,-1900,1900,-700,60)+90*fbm(x/500,z/500,3,I.seed+9);m=max(m,cap);
+  m+=120*fbm(x/420,z/420,4,I.seed+70);
+  float land=m>0? 14*ss(0,420,m)+5*ss(0,60,m) : max(-70.f,m*.06f);
+  float in=ss(150,1500,m);
+  float ad=boxd(u,v,-5200,5200,-500,400);float clear=ss(250,2100,ad);
+  float md=hypotf(wx-I.mx,wz-I.mz)/I.mr;float mt=exp(-md*md*1.6f);
+  float rg=ridged(x/2600+3,z/2600+8,7,I.seed+20);
+  land+=in*(I.hill*(0.55f+fbm(x/1300,z/1300,6,I.seed+30))*mix(.12f,1,clear)+clear*mt*I.mh*(.25f+1.05f*rg));
+  h[j*N+i]=land;}
+ erode(h,flow,900000,I.seed);
+ F b=blur(h,1);for(int i=0;i<N*N;i++)h[i]=mix(h[i],b[i],.45f);
+ // town bench + airport platform
+ F bl=blur(h,24);
+ for(int j=0;j<N;j++)for(int i=0;i<N;i++){float x,z,u,v;loc(i,j,x,z,u,v);float&q=h[j*N+i];
+  if(I.tw>0){float d=boxd(x,z,I.tx-I.tw,I.tx+I.tw,I.tz-I.tl,I.tz+I.tl);q=mix(mix(26.f,bl[j*N+i],.35f),q,ss(0,420,d));}
+  float d=boxd(u,v,-1850,1850,-680,130);float t=ss(20,d>0&&v>130?260:520,d);q=mix(I.elev,q,t);}
+ // maps
+ vector<uint8_t> sf(N*N*4),fo(N*N);F b1=blur(h,6),b2=blur(h,30);F fl=blur(flow,1);
+ for(int j=0;j<N;j++)for(int i=0;i<N;i++){int k=j*N+i;int l=j*N+max(0,i-1),r=j*N+min(N-1,i+1),t=max(0,j-1)*N+i,d=min(N-1,j+1)*N+i;
+  float nx=(h[l]-h[r])/(2*CELL),nz=(h[t]-h[d])/(2*CELL),L=1/sqrtf(1+nx*nx+nz*nz);
+  float ao=1-clamp((b1[k]-h[k])/26.f,0.f,.5f)-clamp((b2[k]-h[k])/170.f,0.f,.4f);
+  sf[k*4]=clamp(nx*L*127.5f+127.5f,0.f,255.f);sf[k*4+1]=clamp(nz*L*127.5f+127.5f,0.f,255.f);sf[k*4+2]=clamp(ao*255,0.f,255.f);sf[k*4+3]=clamp(log2f(1+fl[k])*26,0.f,255.f);
+  float x,z,u,v;loc(i,j,x,z,u,v);float slope=1-L;
+  float f=ss(-.12f,.16f,fbm(x/900,z/900,5,I.seed+90)+.08f*log2f(1+fl[k])/8)*ss(7,16,h[k])*(1-ss(I.mh*.5f,I.mh*.75f,h[k]))*(1-ss(.10f,.22f,slope));
+  f*=ss(40,200,boxd(u,v,-1850,1850,-680,130))*ss(60,220,boxd(u,v,-3200,3200,-90,90));
+  if(I.tw>0)f*=mix(.0f,1,ss(0,130,boxd(x,z,I.tx-I.tw,I.tx+I.tw,I.tz-I.tl,I.tz+I.tl)));
+  fo[k]=clamp(f*255,0.f,255.f);}
+ save(out+"/"+I.name+"_height.bin",h.data(),N*N*4);save(out+"/"+I.name+"_surf.bin",sf.data(),sf.size());save(out+"/"+I.name+"_forest.bin",fo.data(),fo.size());
+ printf("%s max %.0f m\n",I.name,*max_element(h.begin(),h.end()));}
+// ---- sound loops, 16-bit mono 22050
+const int SR=22050;
+void snd(string f,vector<float> s,float peak){float m=1e-6;for(float v:s)m=max(m,fabsf(v));vector<int16_t>o;for(float v:s)o.push_back(v/m*peak*32767);save(f,o.data(),o.size()*2);}
+vector<float> loopn(int n,float lo,float hi,int seed){ // band noise, crossfaded so it loops
+ mt19937 g(seed);normal_distribution<float>G;int x=4000;vector<float>r(n+x);float a=0,b=0,ka=1-expf(-6.283f*hi/SR),kb=1-expf(-6.283f*lo/SR),a2=0;
+ for(auto&v:r){float w=G(g);a+=ka*(w-a);a2+=ka*(a-a2);b+=kb*(a2-b);v=a2-b;}
+ vector<float>o(r.begin(),r.begin()+n);for(int i=0;i<x;i++){float t=i/(float)x;o[i]=r[i]*sqrtf(t)+r[n+i]*sqrtf(1-t);}return o;}
+void sounds(string d){int n=SR*4;
+ auto norm=[](vector<float>v){double s=0;for(float q:v)s+=q*q;s=sqrt(s/v.size());for(float&q:v)q/=s;return v;};
+ auto lo=norm(loopn(n,25,170,1)),mid=norm(loopn(n,300,1500,2)),hi=norm(loopn(n,1500,6000,3));
+ vector<float> a(n),b(n),w(n),ab(n);
+ for(int i=0;i<n;i++){float t=i/(float)SR;auto S=[&](float f){return sinf(6.2831853f*roundf(f*4)/4*t);};
+  a[i]=.9f*lo[i]+.35f*mid[i]+.08f*hi[i];                                         // exhaust roar
+  b[i]=.5f*S(880)+.3f*S(1320.5)+.22f*S(1768)+.12f*S(2650)+.35f*S(220)*(.7f+.3f*S(2))+.12f*hi[i]; // fan whine
+  w[i]=.5f*mid[i]+.6f*hi[i]+.2f*lo[i];
+  ab[i]=lo[i]*1.2f*(1+.35f*S(23))+.5f*mid[i]*(1+.4f*S(31));}
+ snd(d+"/snd_roar.bin",a,.8);snd(d+"/snd_fan.bin",b,.6);snd(d+"/snd_wind.bin",w,.6);snd(d+"/snd_burner.bin",ab,.9);
+ mt19937 g(5);normal_distribution<float>G;vector<float>c(SR*.5),e(SR*3),st(SR),be(SR*.5),ck(SR*.35);float p=0,q=0;
+ for(size_t i=0;i<c.size();i++){float t=i/(float)SR;c[i]=(sinf(6.28f*(1150-500*t)*t)*.7f+G(g)*.5f)*expf(-t*11)*min(1.f,t*200);}
+ for(size_t i=0;i<e.size();i++){float t=i/(float)SR;float k=.35f*expf(-t*2)+.02f;p+=k*(G(g)-p);q+=.02f*(G(g)-q);e[i]=(p*1.4f+q*4)*expf(-t*1.6f);}
+ for(size_t i=0;i<st.size();i++){float t=i/(float)SR;st[i]=(fmodf(t*8,1)<.55f)?(sinf(6.28318f*420*t)>0?1:-1)*.5f+.4f*sinf(6.28318f*840*t):0;}
+ for(size_t i=0;i<be.size();i++){float t=i/(float)SR;be[i]=t<.2f?sinf(6.28318f*980*t)*min(1.f,(.2f-t)*50):0;}
+ for(size_t i=0;i<ck.size();i++){float t=i/(float)SR;ck[i]=(sinf(6.28f*90*t)+.4f*G(g))*expf(-t*26);}
+ vector<float> cl(SR*.06),ao(SR*.9);
+ for(size_t i=0;i<cl.size();i++){float t=i/(float)SR;cl[i]=(sinf(6.28f*1900*t)*.6f+G(g)*.6f)*expf(-t*150)+.5f*sinf(6.28f*420*t)*expf(-t*90);}
+ for(size_t i=0;i<ao.size();i++){float t=i/(float)SR;float k=fmodf(t,.3f);ao[i]=k<.24f?sinf(6.28318f*(k<.12f?1180:880)*t)*min(1.f,k*80)*min(1.f,(.24f-k)*80):0;}
+ snd(d+"/snd_click.bin",cl,.6);snd(d+"/snd_apoff.bin",ao,.5);
+ snd(d+"/snd_chirp.bin",c,.7);snd(d+"/snd_crash.bin",e,.95);snd(d+"/snd_stall.bin",st,.5);snd(d+"/snd_beep.bin",be,.5);snd(d+"/snd_clunk.bin",ck,.7);}
+int main(int c,char**a){string o=c>1?a[1]:"baked";
+ if(c>2){sounds(o);return 0;} // any extra argument: sounds only
+ //        name ax   az    runway x,z hdg elev  mountain x,z radius height  town x,z half-w half-l seed hill
+ island({"a",5300,4300, 0,2200,90,14,  500,-1500,2600,620, -2300,200,520,330, 11, 95},o);
+ island({"b",4500,5000, -2500,2750,135,12, 700,-900,2700,1250, 0,0,0,0, 431, 110},o);
+ sounds(o);}

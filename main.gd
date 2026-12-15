@@ -1,0 +1,405 @@
+extends Node3D
+# Game flow: menu, flight, pause and crash. Ties the simulation to the picture, the sound and the controls.
+enum {MENU, FLY, CRASHED}
+const CAMS := ["chase", "cockpit", "orbit", "tower"]
+var world; var f: FlightModel; var assist: Assist; var model: PlaneModel
+var cam := Camera3D.new(); var hud; var menu; var snd
+var state := MENU
+var p0 := Vector3.ZERO; var p1 := Vector3.ZERO; var q0 := Quaternion.IDENTITY; var q1 := Quaternion.IDENTITY
+var stick := Vector3.ZERO          # pitch, roll, yaw after smoothing
+var cam_i := 0; var look := Vector2.ZERO; var look_idle := 9.0; var cam_q := Quaternion.IDENTITY; var zoom := 1.0
+var menu_a := 2.3; var shake := 0.0; var since_crash := 0.0; var tower := Vector3.ZERO
+var pilot: Autopilot               # flying when set
+var ap_mode := "route"; var ap_land := false; var sel_s := 130.0; var sel_h := 90.0; var sel_a := 900.0; var picked := {}; var rolled := 0.0
+var pits := {}; var pit: Cockpit; var bright := 0.8; var map_range := 14000.0; var lights := {landing = true, nav = true, strobe = true, beacon = true, cabin = true}
+var helped := false; var vstick := Vector2.ZERO; var mp := Vector2.ZERO; var rmb := false; var held = null; var held_v := 0.0; var held_y := 0.0; var moved := 0.0; var cz := 1.0; var back_to := Vector2.ZERO; var pan := 0.0
+var smoke: CPUParticles3D; var fire: CPUParticles3D; var boom: CPUParticles3D
+var slow_n := 0; var fast_n := 0; var ft := 0.0; var ft_n := 0; var scale_k := 1.0; var gear_was := true; var was_air := false; var landed_said := false; var bodies := {}
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	world = load("res://world/world.gd").new(); add_child(world); world.build()
+	add_child(cam); cam.far = 80000; cam.near = 2.0; cam.fov = 60; cam.current = true
+	smoke = _particles(Color(0.8, 0.8, 0.8, 0.35), 24, 1.6, 2.5, 7.0); boom = _particles(Color(0.16, 0.15, 0.145, 0.28), 60, 6.0, 26.0, 20.0); fire = _particles(Color(1.0, 0.45, 0.1, 0.9), 30, 1.1, 22.0, 18.0, true)
+	var ui := CanvasLayer.new(); add_child(ui)
+	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.visible = false
+	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
+	snd = load("res://audio/sound.gd").new(); add_child(snd)
+	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview)
+	for i in 2:      # parked traffic
+		for k in [[35.0 - 70.0, "b737"], [105.0, "b737"], [175.0, "b737"], [640.0, "f16"], [670.0, "f16"], [700.0, "f16"]]:
+			var m := PlaneModel.new().build(k[1]); add_child(m); m.parked()
+			var h := 3.53 if k[1] == "b737" else 1.81
+			m.transform = Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], -441.0 if k[1] == "b737" else -455.0, h))
+			Map.add_box(m.transform, Vector3(14, 3, 16) if k[1] == "b737" else Vector3(4.5, 1.8, 8))
+			for c in m.get_children():
+				if c is GeometryInstance3D: c.visibility_range_end = 2500
+	for k in Specs.ALL: pits[k] = Cockpit.new().build(self, k); pits[k].visible = false; add_child(pits[k])
+	Settings.changed.connect(apply); apply(); go_menu()
+	var args := OS.get_cmdline_user_args()
+	if args.size() and args[0].begins_with("--") and ResourceLoader.exists("res://tests/harness.gd"):
+		var t = load("res://tests/harness.gd").new(); t.main = self; add_child(t)
+
+func _particles(col: Color, n: int, life: float, speed: float, size: float, add := false) -> CPUParticles3D:
+	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 0.85; p.direction = Vector3.UP; p.spread = 80
+	p.initial_velocity_min = speed * 0.3; p.initial_velocity_max = speed; p.gravity = Vector3(0, 1.5, 0); p.damping_min = speed * 0.3; p.damping_max = speed * 0.5; p.scale_amount_min = 0.5; p.scale_amount_max = 1.0; p.local_coords = false
+	var c := Curve.new(); c.add_point(Vector2(0, 0.25)); c.add_point(Vector2(1, 1)); p.scale_amount_curve = c
+	var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); p.color_ramp = g
+	var q := QuadMesh.new(); q.size = Vector2(size, size); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true; m.albedo_color = col
+	if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var t := GradientTexture2D.new(); t.width = 64; t.height = 64; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1, 0.5); t.gradient = Gradient.new(); t.gradient.set_color(0, Color.WHITE); t.gradient.set_color(1, Color(1, 1, 1, 0)); m.albedo_texture = t
+	q.material = m; p.mesh = q; add_child(p); return p
+
+func apply():
+	var d: Dictionary = Settings.d
+	Engine.max_fps = d.fps
+	if DisplayServer.get_name() != "headless":
+		var want := Window.MODE_FULLSCREEN if d.fullscreen else Window.MODE_WINDOWED
+		if get_window().mode != want: get_window().mode = want
+	get_viewport().msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}.get(d.msaa, 0)
+	world.sun.shadow_enabled = d.shadows; world.clouds.visible = d.clouds
+	for t in world.terrains: t.split = d.detail; t.cam_at = Vector3.INF
+	for s in world.forests: s.reach = float(d.trees); s.visible = d.trees > 0
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(d.volume, 0.0001)))
+	if world.tod != d.tod: world.set_tod(d.tod)
+	for k in pits: pits[k].light(world.TOD[d.tod], world.sun.basis.z, world.env.ambient_light_color)
+	if assist and assist.easy != d.easy and state == FLY: assist.easy = d.easy
+	scale_k = 1.0; _scale()
+func _scale():
+	var s := clampf(Settings.d.height / float(maxi(get_window().size.y, 1)), 0.2, 1.0) * scale_k
+	if absf(get_viewport().scaling_3d_scale - s) > 0.004: get_viewport().scaling_3d_scale = s
+
+func spawn():
+	var d: Dictionary = Settings.d; var i: int = d.airport; var s: Dictionary = Specs.ALL[d.plane]
+	if model == null or model.id != d.plane:
+		if model: model.visible = false
+		if not bodies.has(d.plane): 
+			bodies[d.plane] = PlaneModel.new().build(d.plane); add_child(bodies[d.plane])
+			for n in bodies[d.plane].find_children("*", "VisualInstance3D", true, false):
+				if n is GeometryInstance3D: n.layers = 2     # hidden from the cockpit camera
+		model = bodies[d.plane]; model.lights = lights
+	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; hud.dest = 1 - i
+	match d.start:
+		"Runway":
+			f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg); f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+		"Approach":
+			f.place(Map.to_world(i, -7600, 0, 6450 * tan(deg_to_rad(3.0)) - s.wheels[1].y), Map.ISLANDS[i].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; hud.dest = i; assist.trim = 0.06
+		"Air":
+			f.place(Map.to_world(i, 5500, -600, 900), rad_to_deg(atan2(Map.ISLANDS[1 - i].center.x - Map.ISLANDS[i].center.x, -(Map.ISLANDS[1 - i].center.y - Map.ISLANDS[i].center.y))), s.cruise); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
+	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
+	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
+	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""
+	for k in lights: lights[k] = true
+	if pit: pit.visible = false
+	pit = pits[d.plane]; sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
+	for p in [boom, fire, smoke]: p.emitting = false; p.visible = false
+
+func _preview():
+	if state == MENU: spawn()
+func go_menu():
+	state = MENU; get_tree().paused = false; spawn(); hud.visible = false; snd.quiet(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; menu.show_page("main")
+func start():
+	get_tree().paused = false; state = FLY; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
+	if inside() and Settings.d.hints: hud.say("Click the switches and levers. Hold right mouse or %s to look around" % Settings.key_name("look"), 8)
+func pause(on: bool):
+	get_tree().paused = on; menu.show_page("pause" if on else ""); held = null; rmb = false; _pointer()
+	if on: snd.quiet()
+func _notification(w):
+	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == FLY and is_inside_tree() and not get_tree().paused and OS.get_cmdline_user_args().is_empty(): pause(true)
+
+# ---- pointer, mouse stick and cockpit clicks
+func inside() -> bool: return state == FLY and CAMS[cam_i] == "cockpit"
+func pointer_free() -> bool: return inside() and (rmb if Settings.d.mouse_fly else not rmb)
+func _pointer():
+	var want := Input.MOUSE_MODE_VISIBLE if state == MENU or get_tree().paused or menu.page != "" or pointer_free() else Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode == want: return
+	if want == Input.MOUSE_MODE_CAPTURED: back_to = mp
+	Input.mouse_mode = want
+	if want == Input.MOUSE_MODE_VISIBLE and inside(): mp = get_viewport().get_visible_rect().size * 0.5 if Settings.d.mouse_fly else back_to; get_viewport().warp_mouse(mp)
+func _free(on: bool):           # right button or the look key
+	if rmb == on: return
+	rmb = on; held = null
+	if Settings.d.mouse_fly: vstick = Vector2.ZERO; if not on: look_idle = 9.0
+	_pointer()
+func _over():
+	if not pointer_free(): return null
+	var t := pit.global_transform.affine_inverse(); return pit.pick(t * cam.global_position, (t.basis * cam.project_ray_normal(mp)).normalized())
+func _scroll(n: int):
+	var c = _over()
+	if c: pit.step(c, n)
+	elif inside(): cz = clampf(cz * pow(0.93, n), 0.4, 1.1)
+	else: zoom = clampf(zoom * pow(0.92, n), 0.6, 3.0)
+func _mouse(e: InputEvent):
+	if e is InputEventMouseMotion:
+		mp = e.position
+		if held:
+			var H := get_viewport().get_visible_rect().size.y; moved += absf(e.relative.y)
+			if held.kind == "knob":
+				var n := int((held_y - mp.y) / 14.0)
+				if n: held_y -= n * 14.0; pit.step(held, n)
+			elif held.kind == "lever" and moved > 3.0: pit.drag(held, held_v, (held_y - mp.y) / H)
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if Settings.d.mouse_fly and not rmb and state == FLY:
+				vstick = (vstick + e.relative * 0.0026 * Settings.d.mouse_sens).limit_length(1.0)
+			else: look += Vector2(-e.relative.x, -e.relative.y) * 0.0032 * Settings.d.mouse; _limit(); look_idle = 0.0
+	elif e is InputEventPanGesture:
+		pan -= e.delta.y
+		if absf(pan) >= 1.0: _scroll(int(pan)); pan -= int(pan)
+	elif e is InputEventMouseButton:
+		match e.button_index:
+			MOUSE_BUTTON_WHEEL_UP: if e.pressed: _scroll(1)
+			MOUSE_BUTTON_WHEEL_DOWN: if e.pressed: _scroll(-1)
+			MOUSE_BUTTON_RIGHT: _free(e.pressed)
+			MOUSE_BUTTON_MIDDLE: if e.pressed: vstick = Vector2.ZERO; look = Vector2.ZERO
+			MOUSE_BUTTON_LEFT:
+				if e.pressed:
+					mp = e.position; held = _over()
+					if held:
+						held_y = mp.y; held_v = held.read.call(); moved = 0.0
+						if held.kind in ["push", "switch"]: pit.click(held)
+				else:
+					if held and held.kind == "lever" and moved <= 3.0: pit.click(held)
+					held = null
+func _limit(): look.y = clampf(look.y, -1.3, 1.3); if inside(): look.x = clampf(look.x, -2.6, 2.6)
+
+# ---- actions shared by keys and cockpit controls
+func set_gear(down: bool):
+	if f.contact > 0: hud.say("The gear lever is locked on the ground", 2.5); return
+	if f.gear_down != down: f.gear_down = down; snd.one("clunk", -6)
+func set_flaps(i: int): f.flap_i = clampi(i, 0, f.s.flaps.size() - 1)
+func set_throttle(i: int, v: float):
+	if pilot: _ap_off("you moved the throttle")
+	if f.s.ab > 0.0: f.burner = v > 0.94; f.throttle = minf(v / 0.88, 1.0)
+	else: f.thr[i] = v
+func set_reverse(on: bool):
+	if on and f.contact < 2: hud.say("Reverse thrust only works on the ground", 2.5); return
+	if on: f.throttle = 0.0
+	f.rev_lever = on
+func turn_trim(n: int):
+	if assist.easy: hud.say("Easy flying trims for you. Switch to Realistic with %s" % Settings.key_name("mode"), 3)
+	else: assist.trim = clampf(assist.trim + n * 0.01, -0.5, 0.5)
+func warning() -> String: return hud.warning()
+func warn_on() -> bool: return warning() != "" and hud.muted != warning()
+func mute_warning():
+	if warn_on(): hud.muted = warning()
+	else: hud.say("No warnings", 1.5)
+func ap_text() -> String: return "MANUAL" if pilot == null else "AP HOLD" if ap_mode == "hold" else "AP LAND" if ap_land else "AP ROUTE"
+func toggle_ap():
+	if pilot: _ap_off("off"); return
+	if f.contact > 0 or f.agl < 30.0: hud.say("Take off first, then switch the autopilot on", 3); return
+	if not f.battery or not f.any_lit(): hud.say("The autopilot needs the battery and a running engine", 3); return
+	pilot = Autopilot.new(f, assist, Map, hud.dest, ap_land); vstick = Vector2.ZERO; snd.one("beep", -10)
+	if ap_mode == "hold": _hold_now()
+	else: hud.say("Autopilot flies you to " + Map.ISLANDS[hud.dest].name, 4)
+func ap_select(mode: String):
+	ap_mode = mode
+	if pilot == null: hud.say("Autopilot set to " + ("hold heading, height and speed" if mode == "hold" else "fly to " + Map.ISLANDS[hud.dest].name), 2.5); return
+	if mode == "hold": _hold_now()
+	else: pilot.mode = "route"; pilot.phase = "cruise"; pilot.end = 0.0; pilot.warned = false; hud.say("Autopilot flies you to " + Map.ISLANDS[hud.dest].name, 3)
+func _hold_now():               # values the pilot did not choose are taken from the flight as it is now
+	if not picked.has("hdg"): sel_h = roundf(f.heading())
+	if not picked.has("alt"): sel_a = maxf(roundf(f.pos.y / 30.48), 5) * 30.48
+	if not picked.has("spd"): sel_s = clampf(f.ias(), f.s.vref * 1.2, f.s.vne * 0.9)
+	pilot.mode = "hold"; pilot.phase = "cruise"; _sel_out(); hud.say("Holding heading %03d" % (roundi(sel_h) % 360), 3)
+func _sel_out(): pilot.hdg_sel = sel_h; pilot.alt_sel = sel_a; pilot.spd_sel = sel_s
+func toggle_land():
+	ap_land = not ap_land
+	if pilot: pilot.autoland = ap_land; if ap_land: pilot.warned = false
+	hud.say("Autoland on: the autopilot lands and stops" if ap_land else "Autoland off: you take over at 300 ft", 3)
+func turn_sel(which: String, n: int):
+	picked[which] = true
+	match which:
+		"hdg": sel_h = fposmod(sel_h + n * 5.0, 360.0)
+		"alt": sel_a = clampf(sel_a + n * (50.0 if Settings.d.metric else 30.48), 150.0, 9000.0)
+		"spd": sel_s = clampf(sel_s + n * 5.0 / (3.6 if Settings.d.metric else 1.9438), f.s.vref * 1.2, f.s.vne * 0.9)
+	if pilot:
+		if ap_mode != "hold": ap_select("hold")
+		else: _sel_out()
+func sel_text(w: String) -> String:
+	var met: bool = Settings.d.metric
+	return {"hdg": "%03d" % (roundi(sel_h) % 360), "alt": ("%d m" if met else "%d ft") % roundi(sel_a * (1.0 if met else 3.2808)), "spd": ("%d km/h" if met else "%d kt") % roundi(sel_s * (3.6 if met else 1.9438))}[w]
+func sel_angle(w: String) -> float: return {"hdg": sel_h / 5.0, "alt": sel_a / 30.48, "spd": sel_s / 2.57}[w] * 0.35
+func _ap_off(why: String):
+	if pilot == null: return
+	if pilot.on: pilot.off()
+	pilot = null; picked = {}; snd.one("apoff", -6); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
+func _ap_events():
+	if pilot == null: return
+	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); return
+	var ev := pilot.event; pilot.event = ""
+	match ev:
+		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.one("beep", -4)
+		"yours": _ap_off("yours")
+		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
+
+func _unhandled_input(e: InputEvent):
+	if state != MENU and not get_tree().paused and menu.page == "": _mouse(e)
+	if e.is_action("look") and state != MENU and not e.is_echo(): _free(e.is_pressed() and not get_tree().paused)
+	if e.is_echo() or state == MENU: return
+	if e.is_action_pressed("pause") and state == FLY: pause(not get_tree().paused); return
+	if get_tree().paused: return
+	if e.is_action_pressed("restart"): start(); return
+	if state != FLY: return
+	if e.is_action_pressed("gear"):
+		set_gear(not f.gear_down)
+	elif e.is_action_pressed("flaps_down"): set_flaps(f.flap_i + 1)
+	elif e.is_action_pressed("flaps_up"): set_flaps(f.flap_i - 1)
+	elif e.is_action_pressed("airbrake"): f.airbrake = not f.airbrake
+	elif e.is_action_pressed("burner") and f.s.ab > 0.0:
+		if pilot: _ap_off("you used the afterburner")
+		f.burner = not f.burner; f.throttle = 1.0 if f.burner else f.throttle
+	elif e.is_action_pressed("camera"): cam_i = (cam_i + 1) % 4; look = Vector2.ZERO; held = null; _pointer(); _tower(); hud.say({"chase": "Chase view", "cockpit": "Cockpit", "orbit": "Orbit view: move the mouse", "tower": "Ground view"}[CAMS[cam_i]], 1.5)
+	elif e.is_action_pressed("autopilot"): toggle_ap()
+	elif e.is_action_pressed("autoland"): toggle_land()
+	elif e.is_action_pressed("mode"):
+		assist.easy = not assist.easy; Settings.d.easy = assist.easy; Settings.save(); assist.gamma_cmd = f.gamma(); assist.trim = clampf(f.de, -0.4, 0.4) if not assist.easy else 0.0; hud.say("Easy flying" if assist.easy else "Realistic flying", 2)
+	elif e.is_action_pressed("hud"): hud.visible = not hud.visible
+
+func _physics_process(dt: float):
+	if get_tree().paused or state != FLY: return
+	p0 = p1; q0 = q1
+	var inv := -1.0 if Settings.d.invert else 1.0
+	var want := Vector3(Input.get_axis("pitch_down", "pitch_up") * inv, Input.get_axis("roll_left", "roll_right"), Input.get_axis("yaw_left", "yaw_right"))
+	var ms := Vector3.ZERO
+	if Settings.d.mouse_fly:
+		var l := vstick.length(); var dz: float = Settings.d.dead
+		if l > dz: var k := pow((l - dz) / (1.0 - dz), 1.4) / l; ms = Vector3(vstick.y * k * inv, vstick.x * k, 0)
+	var gas := Input.get_axis("throttle_down", "throttle_up")
+	if pilot:
+		vstick = vstick.move_toward(Vector2.ZERO, dt * 0.25)
+		if want.length() > 0.3 or Settings.d.mouse_fly and vstick.length() > 0.35: _ap_off("you moved the stick")
+		elif absf(gas) > 0.1: _ap_off("you moved the throttle")
+	if f.contact > 0: rolled += dt
+	elif f.agl > 30.0:                  # airborne: the goal is the island we did not leave from
+		if rolled > 1.0: hud.dest = 1 - Map.island_at(f.pos.x)
+		if not was_air: landed_said = false
+		rolled = 0.0; was_air = true
+	if pilot: pilot.update(dt); _ap_events()
+	else:
+		for i in 3:
+			if absf(want[i]) < 0.01 and ms[i] != 0.0: stick[i] = move_toward(stick[i], ms[i], dt * 8.0)
+			else: stick[i] = move_toward(stick[i], want[i], dt * (3.2 if absf(want[i]) > 0.01 else 5.0))
+		if absf(gas) > 0.0:
+			for i in f.thr.size(): f.thr[i] = clampf(f.thr[i] + gas * dt * 0.5, 0, 1)
+		if f.throttle < 0.9: f.burner = false
+		f.brake = Input.get_action_strength("brake")
+		if not f.s.fbw and not assist.easy: assist.trim = clampf(assist.trim + Input.get_axis("trim_down", "trim_up") * dt * 0.08, -0.5, 0.5)
+		assist.update(f, stick.x, stick.y, stick.z, dt)
+	f.step(dt); p1 = f.pos; q1 = f.q
+	if f.touched: f.touched = false; _touchdown()
+	if f.crashed != "": _crash()
+
+func _touchdown():
+	snd.one("chirp", -4); smoke.visible = true; smoke.position = f.pos + f.q * Vector3(0, f.s.wheels[1].y, 1.0); smoke.restart(); shake = minf(f.last_sink * 0.25, 1.0)
+	var r := f.last_sink; hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
+func _crash():
+	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); model.visible = false; look = Vector2.ZERO; shake = 1.5
+	for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
+
+func _tower():
+	var best := 1e9
+	for i in 2:
+		var t := Map.to_world(i, 250, 70, 6)
+		if t.distance_to(f.pos) < best: best = t.distance_to(f.pos); tower = t
+	if best > 3500.0:       # away from airports: a fly-by spot ahead of the plane
+		tower = f.pos + f.vel.normalized() * 420.0 + (f.q * Vector3(1, 0, 0)) * 60.0; tower.y = maxf(tower.y, maxf(Map.height(tower.x, tower.z), 0.0) + 6.0)
+
+func _process(dt: float):
+	_pointer()
+	if get_tree().paused: return
+	var a := Engine.get_physics_interpolation_fraction() if state == FLY else 1.0
+	var pos := p0.lerp(p1, a); var q := q0.slerp(q1, a)
+	model.transform = Transform3D(Basis(q), pos); model.powered = f.battery; model.pose(f, dt, world.TOD[world.tod].night > 0.5)
+	if state == CRASHED:
+		since_crash += dt
+		if since_crash > 1.6 and menu.page == "": menu.show_page("crash", f.crashed); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# high up, only the plane stops casting: switching the light's shadow off would rebuild shaders mid-flight
+	model.cast(f.agl < (420.0 if model.casting else 380.0))
+	_camera(dt, pos, q); world.update(cam.position)
+	var c := inside(); pit.visible = c
+	if c:
+		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), pos + q * f.s.eye); pit.hover = held if held else _over(); pit.refresh(dt)
+	if state == FLY:
+		snd.mute = hud.muted != ""; snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.fbw and f.battery
+		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
+		hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
+	_pace(dt)
+
+func _camera(dt: float, pos: Vector3, q: Quaternion):
+	var R: float = f.s.chase * zoom; var near := 2.0; var fov: float = 60.0 if state == MENU else Settings.d.fov_out; look_idle += dt
+	var pad := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if pad.length() > 0.2 and state != MENU: look -= pad * dt * 2.2; look.y = clampf(look.y, -1.3, 1.3); look_idle = 0.0
+	var c: String = "menu" if state == MENU else "orbit" if state == CRASHED else CAMS[cam_i]
+	var up := Vector3.UP
+	var target := pos; var eye := pos
+	match c:
+		"menu":
+			menu_a += dt * 0.05; target = pos + Vector3(0, 0.3, 0); R = f.s.chase * 0.92
+			eye = pos + Vector3(sin(menu_a) * R, R * 0.17, cos(menu_a) * R); cam.h_offset = -R * 0.20
+		"chase":
+			if look_idle > 1.5: look = look.lerp(Vector2.ZERO, 1.0 - exp(-dt * 3.0))
+			cam_q = cam_q.slerp(q, 1.0 - exp(-dt * (2.6 if f.s.b > 20 else 5.0)))
+			var b := Basis(cam_q)
+			# keep the horizon mostly level so turns read clearly
+			var fw := -b.z; var lv := Basis.looking_at(fw, Vector3.UP) if absf(fw.y) < 0.97 else b
+			var o := Basis(Quaternion(lv).slerp(Quaternion(b), 0.35)) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y)
+			eye = pos + o * Vector3(0, R * 0.27, R * 0.96); target = pos + o * Vector3(0, R * 0.12, 0); up = o.y; fov += 8.0 * f.ab
+		"cockpit":
+			if Settings.d.mouse_fly and not rmb and look_idle > 1.0: look = look.lerp(Vector2.ZERO, 1.0 - exp(-dt * 6.0))
+			if Settings.d.mouse_fly and rmb:        # push towards the edge to turn the head
+				var v := (mp / get_viewport().get_visible_rect().size - Vector2(0.5, 0.5)) * 2.0
+				look -= Vector2(signf(v.x) * maxf(absf(v.x) - 0.75, 0.0), signf(v.y) * maxf(absf(v.y) - 0.75, 0.0)) * dt * 7.0; _limit()
+			eye = pos + q * f.s.eye; var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.8; fov = Settings.d.fov_in * cz
+		"orbit":
+			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - 0.2); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
+		"tower":
+			if tower.distance_to(pos) > 1500.0 and Map.to_local(Map.island_at(pos.x), pos.x, pos.z).length() > 3000.0 and f.vel.dot(tower - pos) < 0: _tower()
+			eye = tower; fov = clampf(rad_to_deg(2.0 * atan(R * 1.1 / maxf(eye.distance_to(pos), 1.0))), 3.0, 60.0)
+	if c != "menu": cam.h_offset = 0.0
+	if c != "cockpit": eye.y = maxf(eye.y, maxf(Map.height(eye.x, eye.z), 0.0) + 1.6)
+	if state != CRASHED: model.visible = true; cam.cull_mask = 0xFFFFD if c == "cockpit" else 0xFFFFF
+	if target.distance_to(eye) < 0.01: return
+	if absf((target - eye).normalized().dot(up)) > 0.995: up = cam.basis.y
+	cam.look_at_from_position(eye, target, up)
+	shake = move_toward(shake, 0.0, dt * 1.5)
+	var sh := shake + (0.35 if state == FLY and f.stalled else 0.0) + (clampf(f.V / 90.0, 0, 1) * 0.10 if state == FLY and f.contact > 0 else 0.0)
+	if sh > 0.0: var t := Time.get_ticks_msec() * 0.001; cam.rotate_object_local(Vector3.RIGHT, sin(t * 47.0) * sh * 0.006); cam.rotate_object_local(Vector3.BACK, sin(t * 39.0 + 1.0) * sh * 0.006)
+	cam.near = near; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 6.0)) if c != "tower" else fov
+
+func _hints():
+	var K := func(a): return Settings.key_name(a)
+	var s := f.s; var h := ""
+	if f.contact > 0 and not was_air:
+		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
+		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the orange speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
+		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
+	elif f.contact == 0 and pilot == null:
+		var d := Vector2(Map.to_world(hud.dest, 0, 0).x - f.pos.x, Map.to_world(hud.dest, 0, 0).z - f.pos.z).length()
+		if f.agl > 40 and f.gear_down and f.vel.y > 2.0: h = "Press %s to raise the landing gear" % K.call("gear")
+		elif f.agl > 120 and f.flap_i > 0 and f.vel.y > 2.0 and f.V > s.vr * 1.15: h = "Press %s to raise the flaps" % K.call("flaps_up")
+		elif d > 9000 and f.agl > 250 and f.V > s.vr * 1.15 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
+		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear and %s for flaps" % [K.call("gear"), K.call("flaps_down")]
+		elif d < 9000 and f.gear_down and f.agl > 60: h = "Follow the pink cross. Aim for %d kt" % roundi(s.vref * 1.944)
+		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
+	elif f.V > 8.0: h = "Hold %s to brake" % K.call("brake")
+	elif not landed_said and f.V < 2.0:
+		landed_said = true; hud.say("Welcome to " + Map.ISLANDS[Map.island_at(f.pos.x)].name, 6); was_air = false; hud.dest = 1 - Map.island_at(f.pos.x)
+	if pilot: helped = true
+	hud.hint = h
+
+## Trades picture resolution for speed, between 60% and 100% of the chosen height.
+func _pace(dt: float):
+	ft += dt; ft_n += 1
+	if ft < 0.5: return
+	var avg := ft / ft_n; hud.fps = 1.0 / avg; ft = 0.0; ft_n = 0
+	if Settings.d.auto_res:
+		# change rarely: every change costs a small hitch
+		var goal := 1.0 / 30.0 if Settings.d.fps == 30 else 1.0 / 40.0
+		slow_n = slow_n + 1 if avg > goal * 1.06 else 0
+		fast_n = fast_n + 1 if avg < goal * 0.78 or (Settings.d.fps == 30 and avg < goal * 1.01) else 0
+		if slow_n >= 3: scale_k = maxf(scale_k - 0.1, 0.6); slow_n = 0
+		elif fast_n >= 12: scale_k = minf(scale_k + 0.1, 1.0); fast_n = 0
+	else: scale_k = 1.0
+	_scale()

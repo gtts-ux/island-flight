@@ -1,0 +1,119 @@
+extends Node
+# -- --pit <dir>    pictures of both cockpits
+# -- --clicks       uses every cockpit control with real mouse events and checks that it does something
+# -- --mouse        mouse flying, pointer and autopilot keys
+var main; var h; var bad := 0
+func wait(t: float): await get_tree().create_timer(t, true).timeout
+func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := false):
+	for k in {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = 1 if start == "Approach" else 0}.keys(): Settings.d[k] = {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = 1 if start == "Approach" else 0}[k]
+	main.apply(); main.start(); await wait(0.4)
+func ok(c: bool, s: String): print("  PASS " if c else "  FAIL ", s); if not c: bad += 1
+func pics(dir: String):
+	for id in ["b737", "f16"]:
+		for s in [["Air", "Midday"], ["Approach", "Night"]]:
+			await go(id, s[0], s[1]); await wait(1.5); await h.snap("%s/p_%s_%s.jpg" % [dir, id, s[1]])
+			if s[1] == "Night" : continue
+			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if id == "b737" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
+				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
+func fovs(dir: String):
+	main.menu.tab = "Game"; main.menu.show_page("settings"); await wait(0.3)
+	var sl = main.menu.find_children("*", "HSlider", true, false).filter(func(x): return x.max_value == 100.0); ok(sl.size() == 2, "two field of view sliders"); sl[0].get_parent().get_parent().get_parent().get_parent().ensure_control_visible(sl[1]); await wait(0.2); await h.snap(dir + "/p_settings.jpg")
+	sl[0].value = 90; sl[1].value = 80; var c := ConfigFile.new(); c.load(Settings.path); ok(c.get_value("settings", "fov_in") == 90.0 and c.get_value("settings", "fov_out") == 80.0, "saved")
+	for id in ["b737", "f16"]:
+		await go(id, "Air"); await wait(1.5); ok(absf(main.cam.fov - 90) < 1, "%s cockpit at %.0f" % [id, main.cam.fov]); await h.snap("%s/p_%s_wide.jpg" % [dir, id])
+		await h.tap("camera"); await h.tap("camera"); await h.tap("camera"); await wait(1.5); ok(main.cam_i == 0 and absf(main.cam.fov - 80) < 1, "outside at %.0f" % main.cam.fov)
+	await h.snap(dir + "/p_out_wide.jpg")
+func px(p: Vector2) -> Vector2: return p * Vector2(get_window().size) / get_viewport().get_visible_rect().size
+func move(p: Vector2, rel := Vector2.ZERO):
+	var e := InputEventMouseMotion.new(); e.position = px(p); e.global_position = e.position; e.relative = px(rel); Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+func button(b: int, down: bool, p: Vector2):
+	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = px(p); e.global_position = e.position; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+func state() -> String:
+	var f = main.f; return str([f.thr, f.burner, f.flap_i, f.airbrake, f.rev_lever, main.assist.trim, f.parking, f.battery, f.run, f.gear_down, main.bright, main.map_range, Settings.d.metric, main.hud.muted, main.pilot != null, main.ap_mode, main.ap_land, main.sel_h, main.sel_a, main.sel_s, main.lights])
+## The part a hand would reach for: the grip of a lever, the middle of anything else.
+func grip(c) -> Vector3:
+	var b: AABB = c.box; return c.node.transform * (b.get_center() if c.kind != "lever" else Vector3(b.get_center().x, b.get_center().y, b.end.z - 0.018))
+## Turns the head so the control is in view and returns where it is on screen.
+func aim(c) -> Vector2:
+	var p: Vector3 = grip(c); main.look = Vector2(atan2(-p.x, -p.z), clampf(atan2(p.y, Vector2(p.x, p.z).length()) + 0.12, -1.3, 1.3))
+	await get_tree().process_frame; await get_tree().process_frame
+	return main.cam.unproject_position(main.pit.global_transform * p)
+func clicks():
+	for id in ["b737", "f16"]:
+		await go(id, "Air"); var pit = main.pit; var tri: TriangleMesh = pit.stat.mesh.generate_triangle_mesh(); print(Specs.ALL[id].title, ": ", pit.ctl.size(), " controls")
+		for c in pit.ctl:
+			var ground: bool = c.name == "Reverse thrust"
+			await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
+			if c.name == "Warning light": main.f.gear_down = false; main.f.gear = 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)
+			if c.name == "Fly to the other airport": main.ap_mode = "hold"
+			if c.name == "Trim wheel": main.assist.easy = false
+			var p := await aim(c); await move(p)
+			var r := get_viewport().get_visible_rect(); var seen: bool = main.pit.hover == c
+			var t: Vector3 = grip(c); var hit := tri.intersect_ray(Vector3.ZERO, t.normalized()); var free: bool = hit.is_empty() or hit.position.length() > t.length() - 0.03
+			var before := state(); var tip: String = pit.tip(c); var how := ""
+			if c.kind in ["push", "switch"] or c.kind == "lever" and c.steps >= 1:
+				await button(MOUSE_BUTTON_LEFT, true, p); await button(MOUSE_BUTTON_LEFT, false, p); how = "click"
+				var one := state() != before
+				if c.kind == "lever":      # and by dragging, back where it was
+					await wait(0.6); before = state(); p = await aim(c); await move(p); seen = seen and main.pit.hover == c; var up: bool = c.read.call() < 0.5; await button(MOUSE_BUTTON_LEFT, true, p)
+					for i in 8: p.y += -30.0 if up else 30.0; await move(p, Vector2(0, -30 if up else 30))
+					await button(MOUSE_BUTTON_LEFT, false, p); how = "click and drag"; one = one and state() != before
+				ok(seen and free and one, "%s by %s: %s -> %s%s%s" % [c.name, how, tip, c.text.call(), "" if seen else " NOT UNDER POINTER", "" if free else " HIDDEN behind the panel"])
+			else:
+				await button(MOUSE_BUTTON_WHEEL_DOWN, true, p); var one := state() != before; before = state()
+				p = await aim(c); await move(p); await button(MOUSE_BUTTON_LEFT, true, p)
+				for i in 8: p.y -= 15.0; await move(p, Vector2(0, -15))
+				await button(MOUSE_BUTTON_LEFT, false, p)
+				ok(seen and free and one and state() != before, "%s by scroll and drag: %s -> %s%s%s" % [c.name, tip, c.text.call(), "" if seen else " NOT UNDER POINTER", "" if free else " HIDDEN behind the panel"])
+		Settings.d.metric = false
+func mouse():
+	for id in ["b737", "f16"]:
+		print(Specs.ALL[id].title); await go(id, "Runway", "Midday", true, true); var f = main.f; var c := get_viewport().get_visible_rect().size * 0.5
+		ok(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "pointer is captured for flying")
+		h.key("throttle_up", true); await wait(2.4); h.key("throttle_up", false); var t := 0.0
+		while f.V < f.s.vr and t < 60: await wait(0.2); t += 0.2
+		for i in 10: await move(c, Vector2(0, 26))
+		t = 0.0
+		while f.agl < 60 and t < 20 and f.crashed == "": await wait(0.1); t += 0.1
+		ok(f.agl >= 60 and f.crashed == "", "takes off by mouse, stick %s" % main.vstick); await button(MOUSE_BUTTON_MIDDLE, true, c); ok(main.vstick == Vector2.ZERO, "middle click centres the stick"); main.set_gear(false)
+		await wait(5.0)
+		for i in 10: await move(c, Vector2(26, 0))
+		await wait(2.5); var b := rad_to_deg(f.bank()); ok(b > 15, "turns right by mouse, %.0f deg" % b)
+		await button(MOUSE_BUTTON_RIGHT, true, c); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and main.vstick == Vector2.ZERO, "right click frees the pointer and centres the stick")
+		await move(Vector2(c.x * 1.97, c.y)); await wait(0.5); ok(main.look.x < -0.2, "pushing at the edge turns the head"); await move(c)
+		await button(MOUSE_BUTTON_RIGHT, false, c); ok(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "letting go captures it again")
+		await h.tap("pause"); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "pause shows the pointer"); await h.tap("pause"); ok(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "resume captures it")
+		await wait(4.0); while f.agl < 200 and f.crashed == "": await wait(0.2)
+		await h.tap("autopilot"); ok(main.pilot != null and main.pilot.to == 1 and main.assist.easy, "autopilot key, heading for " + Map.ISLANDS[main.hud.dest].name); await wait(2.0)
+		for i in 3: await move(c, Vector2(4, 0))
+		ok(main.pilot != null, "a small bump leaves it on")
+		for i in 10: await move(c, Vector2(0, 26))
+		await wait(0.1); ok(main.pilot == null, "moving the stick switches it off")
+		await h.tap("autopilot"); await h.tap("autopilot"); ok(main.pilot == null, "autopilot key switches it off"); main.vstick = Vector2.ZERO; await h.tap("autopilot"); h.key("roll_left", true); await wait(0.3); h.key("roll_left", false); ok(main.pilot == null, "keyboard switches it off")
+		await h.tap("autoland"); ok(main.ap_land, "autoland key")
+		Settings.put("mouse_fly", false); await wait(0.1); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "mouse flying off: pointer is free in the cockpit")
+		await button(MOUSE_BUTTON_RIGHT, true, c); var l0: Vector2 = main.look; await move(c, Vector2(60, 10)); ok(main.look != l0, "right drag looks around"); await button(MOUSE_BUTTON_RIGHT, false, c)
+		h.key("look", true); await wait(0.1); await move(c, Vector2(60, 10)); ok(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "look key does the same"); h.key("look", false); await wait(0.1)
+		main.f._crash("Hit the ground"); await wait(2.2); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "crash page shows the pointer")
+
+## Whole game at 4x speed: there with autoland, take off again, and back with a handover.
+func trip():
+	for id in ["b737", "f16"]:
+		print(Specs.ALL[id].title); await go(id, "Runway"); Engine.time_scale = 4.0
+		for leg in 2:
+			var f = main.f; var from := Map.island_at(f.pos.x); f.throttle = 1.0; main.set_flaps(1)
+			if leg == 1:      # turn round on the runway: placed by hand, the test is about the goal afterwards
+				f.place(Map.to_world(from, -1440, 0, f.rest_height()), Map.ISLANDS[from].hdg); f.flap_i = f.s.start_flap; f.throttle = 1.0; main.p1 = f.pos; main.q1 = f.q; main.rolled = 2.0
+			var t := 0.0
+			while f.V < f.s.vr and t < 120: await wait(0.1); t += 0.1
+			h.key("pitch_up", true)
+			while f.agl < 45 and t < 200 and f.crashed == "": await wait(0.05); t += 0.05
+			h.key("pitch_up", false); await wait(0.6); main.set_gear(false); main.set_flaps(0); await wait(8.0)
+			ok(main.hud.dest == 1 - from, "after leaving %s the goal is %s" % [Map.ISLANDS[from].name, Map.ISLANDS[main.hud.dest].name])
+			if (leg == 0) != main.ap_land: main.toggle_land()
+			main.toggle_ap(); var p = main.pilot; ok(p != null and p.to == 1 - from, "autopilot set for " + Map.ISLANDS[1 - from].name); t = 0.0
+			while main.pilot and f.crashed == "" and t < 900: await wait(0.5); t += 0.5
+			var L := Map.to_local(1 - from, f.pos.x, f.pos.z)
+			if leg == 0: ok(f.crashed == "" and f.V < 2 and f.contact > 2 and absf(L.y) < 20, "autoland stops on the runway after %.0f s, %s %s" % [t, L.round(), f.crashed]); await wait(2.0)
+			else: ok(f.crashed == "" and f.agl < 95 and absf(L.y) < 30 and f.gear > 0.98, "hands over at %.0f ft, %.0f m off centre: \"%s\"" % [f.agl * 3.28, L.y, main.hud.msg])
+		Engine.time_scale = 1.0

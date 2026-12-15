@@ -1,0 +1,67 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin
+uniform float gloss = 0.28;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+global uniform float night;
+varying vec3 p;
+void vertex() { p = VERTEX; }
+float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
+void fragment() {
+	vec3 c = COLOR.rgb; float rough = gloss; float met = 0.0; vec3 e = vec3(0.0);
+	float g = texture(noise_tex, p.zy * 0.11 + p.x * 0.07).r;
+	if (mode == 1) {
+		float fz = max(fwidth(p.z), fwidth(p.y));
+		// two-tone livery: white top, sweeping blue tail, grey belly
+		float belly = smoothstep(-0.95, -0.95 + max(fz, 0.01), p.y);
+		c = mix(vec3(0.30, 0.315, 0.33), vec3(0.56), belly);
+		float sweep = p.z - 10.5 - p.y * 1.5 + 0.6 * sin(p.y * 0.9);
+		c = mix(c, vec3(0.012, 0.11, 0.26), smoothstep(0.0, max(fz, 0.02), sweep));
+		float stripe = abs(sweep + 0.75) - 0.28;
+		c = mix(c, vec3(0.75, 0.22, 0.02), 1.0 - smoothstep(0.0, max(fz, 0.02), stripe));
+		// cabin windows
+		float far = smoothstep(0.12, 0.35, fz);
+		if (p.z > -13.2 && p.z < 12.2 && abs(p.x) > 1.0) {
+			float cell = fract(p.z / 0.51);
+			float d = rbox(vec2((cell - 0.5) * 0.51, p.y - 0.48), vec2(0.125, 0.18), 0.1);
+			float m = mix(fillm(d), step(abs(p.y - 0.48), 0.18) * 0.42, far);
+			c = mix(c, vec3(0.02, 0.025, 0.03), m); rough = mix(rough, 0.08, m);
+			float on = step(0.25, fract(sin(floor(p.z / 0.51) * 12.7) * 431.0));
+			e = vec3(1.0, 0.75, 0.45) * m * night * on * 0.9;
+		}
+		// doors
+		for (int i = 0; i < 4; i++) {
+			float z = float[4](-14.2, 12.9, -0.6, 0.9)[i]; vec2 h = i < 2 ? vec2(0.43, 0.92) : vec2(0.26, 0.5);
+			float d = abs(rbox(vec2(p.z - z, p.y - (i < 2 ? 0.2 : 0.35)), h, 0.12)) - 0.012;
+			if (abs(p.x) > 1.0) c = mix(c, vec3(0.25), fillm(d) * 0.7);
+		}
+		// flight deck windows
+		if (p.z < -15.3 && p.y > 0.2) {
+			float base = 0.62 + (p.z + 17.0) * 0.10;
+			float d = max(max(base - p.y, p.y - base - 0.62), max(p.z + 15.65 + (p.y - base) * -0.4, -17.65 - p.z));
+			float a = abs(p.x);
+			float posts = min(min(abs(a - 0.02), abs(a - 0.86)), min(abs(p.z + 16.35), 1.0)) - 0.045;
+			float m = fillm(max(d, -posts));
+			c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
+		}
+		float seam = abs(fract(p.z / 2.6) - 0.5) * 2.6;
+		c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.012 + fz, seam)) * (1.0 - far);
+		c *= mix(0.93, 1.03, g);
+	} else if (mode == 2) {
+		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
+		float cam = texture(noise_tex, p.zx * vec2(0.05, 0.06) + 0.37).r;
+		vec3 dk = vec3(0.115, 0.13, 0.145), lt = vec3(0.21, 0.23, 0.245);
+		float top = smoothstep(-0.25, 0.05, p.y - 0.02);
+		c = c.r > 0.9 ? mix(vec3(0.24, 0.255, 0.265), mix(lt, dk, smoothstep(0.45, 0.50, cam)), top) : c;
+		if (COLOR.r > 0.9) {
+			c = mix(c, vec3(0.10, 0.11, 0.115), 1.0 - smoothstep(-7.02, -7.0, p.z));
+			vec2 pl = abs(fract(vec2(p.z / 0.95, (p.x + p.y * 0.6) / 0.8)) - 0.5) * vec2(0.95, 0.8);
+			c *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 0.006 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - smoothstep(0.03, 0.15, fz));
+			c *= mix(0.80, 1.12, g);
+			c *= mix(1.0, 0.6, smoothstep(3.6, 5.6, p.z) * 0.6);
+			rough = 0.48;
+		}
+	} else c *= mix(0.92, 1.04, g);
+	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = 0.5; EMISSION = e;
+}

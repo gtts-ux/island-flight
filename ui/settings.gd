@@ -1,0 +1,85 @@
+extends Node
+# User settings, key bindings and graphics presets. Saved to user://settings.cfg.
+signal changed
+const PRESETS := {
+	"Low": {height = 600, auto_res = true, shadows = false, trees = 700, msaa = 0, detail = 1.2, clouds = true},
+	"Medium": {height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true},
+	"High": {height = 1080, auto_res = true, shadows = true, trees = 2000, msaa = 2, detail = 2.0, clouds = true},
+	"Ultra": {height = 2160, auto_res = false, shadows = true, trees = 2900, msaa = 4, detail = 2.8, clouds = true},
+}
+const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
+	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
+	plane = "b737", airport = 0, start = "Runway", tod = "Morning", easy = true}
+# action: [label, key, second key, pad button or -1, pad axis, axis sign]
+const ACTIONS := {
+	pitch_up = ["Nose up", KEY_S, KEY_DOWN, -1, JOY_AXIS_LEFT_Y, 1], pitch_down = ["Nose down", KEY_W, KEY_UP, -1, JOY_AXIS_LEFT_Y, -1],
+	roll_left = ["Roll left", KEY_A, KEY_LEFT, -1, JOY_AXIS_LEFT_X, -1], roll_right = ["Roll right", KEY_D, KEY_RIGHT, -1, JOY_AXIS_LEFT_X, 1],
+	yaw_left = ["Rudder / steer left", KEY_Q, 0, JOY_BUTTON_LEFT_SHOULDER, -1, 0], yaw_right = ["Rudder / steer right", KEY_E, 0, JOY_BUTTON_RIGHT_SHOULDER, -1, 0],
+	throttle_up = ["Throttle up", KEY_SHIFT, KEY_EQUAL, -1, JOY_AXIS_TRIGGER_RIGHT, 1], throttle_down = ["Throttle down", KEY_CTRL, KEY_MINUS, -1, JOY_AXIS_TRIGGER_LEFT, 1],
+	burner = ["Afterburner (fighter)", KEY_TAB, 0, JOY_BUTTON_LEFT_STICK, -1, 0], gear = ["Landing gear", KEY_G, 0, JOY_BUTTON_X, -1, 0],
+	flaps_down = ["Flaps down", KEY_F, 0, JOY_BUTTON_DPAD_DOWN, -1, 0], flaps_up = ["Flaps up", KEY_V, 0, JOY_BUTTON_DPAD_UP, -1, 0],
+	airbrake = ["Airbrake / spoilers", KEY_B, 0, JOY_BUTTON_B, -1, 0], brake = ["Wheel brakes", KEY_SPACE, 0, JOY_BUTTON_A, -1, 0],
+	trim_up = ["Trim nose up (Realistic 737)", KEY_PERIOD, 0, JOY_BUTTON_DPAD_LEFT, -1, 0], trim_down = ["Trim nose down (Realistic 737)", KEY_COMMA, 0, JOY_BUTTON_DPAD_RIGHT, -1, 0],
+	autopilot = ["Autopilot to the other airport", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
+	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
+	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
+	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, KEY_P, JOY_BUTTON_START, -1, 0],
+}
+var d := DEFAULTS.duplicate()
+var keys := {}
+var path := "user://settings.cfg"
+
+func _ready():
+	var c := ConfigFile.new()
+	if c.load(path) == OK:
+		for k in DEFAULTS:
+			var v = c.get_value("settings", k, DEFAULTS[k])
+			if typeof(v) == typeof(DEFAULTS[k]): d[k] = v
+		for a in ACTIONS:
+			if c.has_section_key("keys", a): keys[a] = int(c.get_value("keys", a))
+		for a in ACTIONS:            # actions added by an update must not steal a key already in use
+			if not keys.has(a): keys[a] = ACTIONS[a][1] if not ACTIONS[a][1] in keys.values() else 0
+	else:
+		for a in ACTIONS: keys[a] = ACTIONS[a][1]
+	if not Specs.ALL.has(d.plane): d.plane = DEFAULTS.plane
+	d.airport = clampi(d.airport, 0, 1); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)
+	bind()
+
+func save():
+	var c := ConfigFile.new()
+	for k in d: c.set_value("settings", k, d[k])
+	for a in keys: c.set_value("keys", a, keys[a])
+	c.save(path)
+
+func put(k: String, v):
+	d[k] = v
+	if k == "preset" and PRESETS.has(v): d.merge(PRESETS[v], true)
+	elif k in ["height", "auto_res", "shadows", "trees", "msaa", "detail", "clouds"]: d.preset = "Custom"
+	save(); changed.emit()
+
+func rebind(action: String, code: int):
+	for a in keys:                     # swap if the key is already in use
+		if a != action and keys[a] == code: keys[a] = keys[action]
+	keys[action] = code; bind(); save(); changed.emit()
+func reset_keys():
+	for a in ACTIONS: keys[a] = ACTIONS[a][1]
+	bind(); save(); changed.emit()
+
+func bind():
+	for a in ACTIONS:
+		var r = ACTIONS[a]
+		if InputMap.has_action(a): InputMap.erase_action(a)
+		InputMap.add_action(a, 0.12)
+		for k in [keys[a], r[2] if not r[2] in keys.values() else 0]:
+			if k == 0: continue
+			var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
+		if r[3] >= 0:
+			var b := InputEventJoypadButton.new(); b.button_index = r[3]; b.device = -1; InputMap.action_add_event(a, b)
+		if r[4] >= 0:
+			var m := InputEventJoypadMotion.new(); m.axis = r[4]; m.axis_value = r[5]; m.device = -1; InputMap.action_add_event(a, m)
+
+func key_name(a: String) -> String:
+	var k: int = keys[a]
+	if k == 0: return "Not set"
+	var n := OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(k) if k < KEY_SPECIAL and DisplayServer.get_name() != "headless" else k)
+	return {"Escape": "Esc", "Period": ".", "Comma": ",", "Equal": "=", "Minus": "-"}.get(n, n)
