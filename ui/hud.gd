@@ -34,7 +34,7 @@ func _draw():
 	if f == null: return
 	var W := size.x; var H := size.y; var met: bool = Settings.d.metric
 	if full:
-		var spd := f.ias() * (3.6 if met else 1.9438); var alt := maxf(f.pos.y, 0.0) * (1.0 if met else 3.2808)
+		var spd := f.shown_ias() * (3.6 if met else 1.9438); var alt := maxf(f.pos.y, 0.0) * (1.0 if met else 3.2808)
 		_tape(Rect2(40, H * 0.5 - 130, 78, 260), spd, 10, 2 if not met else 2, "km/h" if met else "kt", true)
 		_tape(Rect2(W - 128, H * 0.5 - 130, 88, 260), alt, 50 if met else 100, 2, "m" if met else "ft", false)
 		var vs := f.vel.y * (1.0 if met else 196.85)
@@ -114,7 +114,7 @@ func _ladder(W: float, H: float):
 		var m := Vector2(W, H) * 0.5 + Vector2(v.x, -v.y) / -v.z * (H * 0.5 / tan(deg_to_rad(cam.fov * 0.5)))
 		draw_arc(m, 8, 0, TAU, 20, G, 2.0); draw_line(m + Vector2(8, 0), m + Vector2(20, 0), G, 2.0); draw_line(m - Vector2(8, 0), m - Vector2(20, 0), G, 2.0); draw_line(m - Vector2(0, 8), m - Vector2(0, 15), G, 2.0)
 	var met: bool = Settings.d.metric; var q := clampf(0.649 / tan(deg_to_rad(cam.fov * 0.5)), 0.62, 1.6)     # stay inside the glass at any field of view
-	txt(c + Vector2(-148 * q, 8), str(roundi(f.ias() * (3.6 if met else 1.9438))), 22, G, 0, true); txt(c + Vector2(148 * q, 8), str(roundi(maxf(f.pos.y, 0) * (1.0 if met else 3.2808) / 10.0) * 10), 22, G, 2, true)
+	txt(c + Vector2(-148 * q, 8), str(roundi(f.shown_ias() * (3.6 if met else 1.9438))), 22, G, 0, true); txt(c + Vector2(148 * q, 8), str(roundi(maxf(f.pos.y, 0) * (1.0 if met else 3.2808) / 10.0) * 10), 22, G, 2, true)
 	txt(c + Vector2(-146 * q, 62), "G %.1f" % f.nz, 16, G); txt(c + Vector2(-146 * q, 80), "M %.2f" % f.mach, 16, G); txt(c + Vector2(0, -104 * q), "%03d" % (roundi(f.heading()) % 360), 20, G, 1)
 
 func _systems(H: float):

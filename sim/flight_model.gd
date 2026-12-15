@@ -70,6 +70,8 @@ func pitch() -> float: return asin(clampf((q * Vector3.FORWARD).y, -1, 1))
 func bank() -> float:              # right wing down is positive
 	return atan2(-(q * Vector3.RIGHT).y, (q * Vector3.UP).y)
 func gamma() -> float: return asin(clampf(vel.y / maxf(vel.length(), 1.0), -1, 1))
+var jolt := 0.0                 # 1 right after the sound barrier, fades. Only shakes the needles
+func shown_ias() -> float: return ias() + 9.0 * jolt * sin(jolt * 22.0)
 func ias() -> float: return V * sqrt(rho / 1.225)
 func lift0() -> float: return s.CL0 + s.flap_CL * flap + s.brake_CL * spoil
 func stall_deg() -> float: return s.stall - 2.0 * flap

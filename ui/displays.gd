@@ -22,6 +22,17 @@ func _draw():
 		"map": _map()
 		"eng": _eng()
 		"ap": _ap()
+		"dials": _dials()
+## Round gauges: one needle each, all real values.
+func _dials():
+	var met: bool = Settings.d.metric
+	for i in 4:
+		var g: Array = [["MACH", f.mach + f.jolt * 0.08 * sin(f.jolt * 22.0), 0.0, 3.5, 0.5, "%.1f"], ["KM" if met else "FT x1000", f.pos.y / (1000.0 if met else 304.8), 0.0, 30.0 if met else 90.0, 5.0 if met else 10.0, "%d"], ["CLIMB m/s" if met else "CLIMB x1000", f.vel.y * (1.0 if met else 0.19685), -60.0 if met else -12.0, 60.0 if met else 12.0, 20.0 if met else 4.0, "%d"], ["G", f.nz, -3.0, 9.0, 3.0, "%d"]][i]
+		var c := Vector2(100 + 200 * i, 100); draw_circle(c, 98, Color(0.010, 0.011, 0.013)); var n := roundi((g[3] - g[2]) / g[4])
+		for k in n * 5 + 1:
+			var d := Vector2.from_angle(PI * (0.75 + 1.5 * k / (n * 5.0))); draw_line(c + d * (78 if k % 5 == 0 else 84), c + d * 92, Color(0.9, 0.9, 0.84), 3.5 if k % 5 == 0 else 1.6)
+			if k % 5 == 0: txt(c + d * 60 + Vector2(0, 8), g[5] % (g[2] + g[4] * k / 5), 21, Color(0.9, 0.9, 0.84), 1, true)
+		txt(c + Vector2(0, 62), g[0], 17, Kit.DIM, 1, true); var v := Vector2.from_angle(PI * (0.75 + 1.5 * clampf((g[1] - g[2]) / (g[3] - g[2]), -0.02, 1.02))); draw_line(c - v * 18, c + v * 74, Color(1, 0.55, 0.15) if i == 0 and f.mach >= 1.0 else Color(0.95, 0.95, 0.9), 5.0); draw_circle(c, 11, Color(0.12, 0.12, 0.13))
 func _pfd():
 	var c := size * 0.5; var k := 7.5; var b := f.bank(); var p := rad_to_deg(f.pitch())
 	var up := Vector2(0, -1).rotated(-b); var rt := Vector2(1, 0).rotated(-b); var o := c - up * clampf(p, -60, 60) * k
@@ -34,7 +45,7 @@ func _pfd():
 	for s in [-1.0, 1.0]: draw_line(c + Vector2(s * 26, 0), c + Vector2(s * 78, 0), Kit.AMBER, 6.0); draw_line(c + Vector2(s * 26, 0), c + Vector2(s * 26, 12), Kit.AMBER, 6.0)
 	draw_circle(c, 4, Kit.AMBER)
 	var met: bool = Settings.d.metric
-	_tape(Rect2(4, 70, 74, 250), f.ias() * (3.6 if met else 1.9438), 10, 2, "", true); _tape(Rect2(size.x - 84, 70, 74, 250), maxf(f.pos.y, 0) * (1.0 if met else 3.2808), 50 if met else 100, 2, "", false)
+	_tape(Rect2(4, 70, 74, 250), f.shown_ias() * (3.6 if met else 1.9438), 10, 2, "", true); _tape(Rect2(size.x - 84, 70, 74, 250), maxf(f.pos.y, 0) * (1.0 if met else 3.2808), 50 if met else 100, 2, "", false)
 	draw_rect(Rect2(0, 0, size.x, 38), Color(0, 0, 0, 0.75)); txt(Vector2(c.x, 28), m.ap_text(), 24, Color(0.45, 1, 0.55) if m.pilot else Kit.INK, 1, true)
 	draw_rect(Rect2(0, size.y - 40, size.x, 40), Color(0, 0, 0, 0.75)); txt(Vector2(c.x, size.y - 11), "HDG %03d" % (roundi(f.heading()) % 360), 25, Kit.INK, 1, true)
 	txt(Vector2(size.x - 8, size.y - 12), ("%+.1f m/s" % f.vel.y) if met else "%+d fpm" % (roundi(f.vel.y * 196.85 / 50) * 50), 17, Kit.INK, 2)

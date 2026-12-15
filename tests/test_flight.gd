@@ -10,7 +10,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	f.place(Vector3(0, alt, 0), 90, v); f.gear_down = false; f.gear = 0.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 5.0
 	return [f, Assist.new()]
 func _ready():
-	if "voice" in OS.get_cmdline_user_args(): _voice(); get_tree().quit(1 if bad else 0); return
+	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
 	for id in Specs.ALL:
 		var s: Dictionary = Specs.ALL[id]
 		print(s.title)
@@ -80,7 +80,7 @@ func _ready():
 			var L := Map.to_local(dest, f.pos.x, f.pos.z)
 			ok(f.crashed == "" and pilot.phase == "done" and absf(L.y) < 20.0 and absf(L.x) < 1500.0,
 				"flies %s to %s and lands in %.0f s, touchdown %.1f m/s, stops at %s %s (%s; %.0f us/step)" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, t, sink, L.round(), f.crashed, pilot.phase, (Time.get_ticks_usec() - t0) / (t * 120.0)])
-	_four_engines(); _fast(); _voice(); _carrier()
+	_four_engines(); _fast(); _boom(); _voice(); _carrier()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -127,12 +127,31 @@ func _to_deck(hook: bool, full: bool, low := 0.0, easy := true) -> FlightModel:
 		a.update(f, 0.6 if touched and full and f.contact == 0 and f.agl < 60 else 0.0, 0, 0, DT); f.step(DT); t += DT
 		if touched and (f.V < 0.5 or full and f.air_time > 6.0): break
 	return f
+## Passing Mach 1: one bang each time, none while hovering around it, late on the ground.
+func _boom():
+	print("Sound barrier"); var b := Sonic.new(); var f := FlightModel.new(Specs.ALL.f16, func(_x, _z): return 0.0); var n := {}
+	var go := func(list: Array, ear):
+		n.now = 0; n.late = 0
+		for m in list: f.mach = m; var e := b.update(f, ear, 0.1); if e != "": n[e] += 1
+	b.reset(f); go.call([0.9, 0.99, 1.0, 1.02, 0.98, 1.01, 0.96, 1.03, 1.4], null); ok(n.now == 1, "wobbling around Mach 1 bangs once")
+	go.call([1.0, 0.94, 0.99, 1.01], null); ok(n.now == 1, "again after slowing below 0.95")
+	f.mach = 0.8; b.update(f, null, 0.1); f.pos = Vector3(0, 1000, 0); var t := 0.0; var at := -1.0; f.mach = 1.05
+	for i in 1200: var e := b.update(f, Vector3(2400, 1000, 0), 0.01); t += 0.01; if e == "late" and at < 0: at = t
+	ok(absf(at - 2400.0 / 340.0) < 0.05, "2400 m away it is heard after %.1f s" % at)
+	f.V = 900.0; b.reset(f); go.call([2.8, 2.9], null); ok(n.now == 0, "starting above Mach 1 is quiet"); f.V = 0.0
+	f.s = Specs.ALL.b747; b.reset(f); go.call([0.9, 1.02], null); ok(n.now == 0, "airliners never bang")
+	# flown for real: full burner, level at 9000 m
+	for id in ["f16", "sr71"]:
+		var g := FlightModel.new(Specs.ALL[id], func(_x, _z): return 0.0); g.place(Vector3(0, 9000, 0), 0.0, 270.0); g.gear_down = false; g.gear = 0.0; g.throttle = 1.0; g.burner = true
+		var a := Assist.new(); a.was_ground = false; b.reset(g); var c := 0; var m := 0.0
+		for i in 120 * 120: a.update(g, 0, 0, 0, DT); g.step(DT); c += int(b.update(g, null, DT) == "now"); m = maxf(m, g.mach)
+		ok(c == 1 and m > 1.1, "%s in level flight: %d bang, reaches Mach %.2f" % [id, c, m])
 ## Scripted descents and every warning, against what the voice really said.
 func _voice():
 	print("Voice"); var v := Voice.new(); add_child(v); var f := FlightModel.new(Specs.ALL.b737, func(_x, _z): return 0.0)
 	var miss := []
-	for n in v.clips: if v.length(n) < 0.3 or v.length(n) > 1.5: miss.append(n)
-	ok(v.clips.size() == 23 and miss.is_empty(), "23 recordings, 0.3 to 1.5 s each %s" % str(miss))
+	for n in v.clips: if v.length(n) < 0.3 or v.length(n) > 1.5 or v.clips[n].data.is_empty(): miss.append(n)
+	ok(v.clips.size() == 23 and miss.is_empty(), "16 recordings and 7 alarms, 0.3 to 1.5 s each %s" % str(miss))
 	var want := Voice.HEIGHTS.map(func(h): return str(h))
 	var fly := func(from: float, to: float, rate: float):      # feet, feet per second
 		var h := from; f.contact = 0; f.V = 75.0; f.vel = Vector3(0, rate * signf(to - from) * 0.3048, -75)
@@ -162,9 +181,10 @@ func _voice():
 		for i in 120 * 9: v.update(f, al[0], false, DT)
 		var list: Array = said.call(); var n := list.count(c[0]); v.heard.clear()
 		for i in 600: v.update(f, al[0], true, DT)
-		ok(al[0] == c[0] and list[1] == c[0] and n >= 2 and n <= 5 and v.heard.is_empty(), "%s: cuts in over a small message, %d times in 9 s, silent after the WARNING button" % [c[0], n])
+		var horn: bool = c[0] in Voice.ALARMS; var as_due := n >= 8 and n <= 9 if horn else n >= 2 and n <= 5
+		ok(al[0] == c[0] and list[1] == c[0] and as_due and v.heard.is_empty(), "%s: cuts in over a small message, %d times in 9 s, silent after the WARNING button" % [c[0], n])
 	v.reset(f); v.say("bank_angle", 2); ok(not v.say("500", 1) and v.say("pull_up", 3) and v.now == "pull_up", "the most urgent line wins")
-	Settings.d.voice = false; v.reset(f); ok(not v.say("stall", 3), "voice off is silent"); Settings.d.voice = true; hud.free(); v.queue_free()
+	Settings.d.voice = false; v.reset(f); ok(not v.say("pull_up", 3) and v.say("stall", 3) and v.out.bus == "Master", "voice off: no words, the stall horn still works"); Settings.d.voice = true; hud.free(); v.queue_free()
 func _carrier():
 	print("Carrier"); var s: Dictionary = Specs.ALL.f16
 	for easy in [true, false]:

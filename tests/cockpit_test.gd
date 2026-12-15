@@ -10,9 +10,9 @@ func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := fa
 func ok(c: bool, s: String): print("  PASS " if c else "  FAIL ", s); if not c: bad += 1
 func pics(dir: String):
 	for id in Specs.ALL:
-		for s in [["Air", "Midday"], ["Approach", "Night"]]:
+		for s in [["Air", "Midday"], ["Approach", "Sunset"], ["Approach", "Night"]]:
 			await go(id, s[0], s[1]); await wait(1.5); await h.snap("%s/p_%s_%s.jpg" % [dir, id, s[1]])
-			if s[1] == "Night" : continue
+			if s[1] != "Midday": continue
 			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if Specs.ALL[id].pit == "airliner" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
 				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
 func fovs(dir: String):

@@ -8,7 +8,7 @@ var state := MENU
 var p0 := Vector3.ZERO; var p1 := Vector3.ZERO; var q0 := Quaternion.IDENTITY; var q1 := Quaternion.IDENTITY
 var stick := Vector3.ZERO          # pitch, roll, yaw after smoothing
 var cam_i := 0; var look := Vector2.ZERO; var look_idle := 9.0; var cam_q := Quaternion.IDENTITY; var zoom := 1.0; var spy := []
-var menu_a := 2.3; var shake := 0.0; var since_crash := 0.0; var tower := Vector3.ZERO
+var menu_a := 2.3; var shake := 0.0; var sonic := Sonic.new(); var since_crash := 0.0; var tower := Vector3.ZERO
 var pilot: Autopilot               # flying when set
 var ap_mode := "route"; var ap_land := false; var sel_s := 130.0; var sel_h := 90.0; var sel_a := 900.0; var picked := {}; var rolled := 0.0
 var pits := {}; var pit: Cockpit; var bright := 0.8; var map_range := 14000.0; var lights := {landing = true, nav = true, strobe = true, beacon = true, cabin = true}
@@ -105,7 +105,7 @@ func spawn():
 	if d.start == "Air" and s.has("air"): f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
-	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f)
+	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
 	for k in lights: lights[k] = true
 	if pit: pit.visible = false
 	pit = pits[d.plane]; sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
@@ -259,13 +259,13 @@ func sel_angle(w: String) -> float: return {"hdg": sel_h / 5.0, "alt": sel_a / 3
 func _ap_off(why: String):
 	if pilot == null: return
 	if pilot.on: pilot.off()
-	pilot = null; picked = {}; snd.one("apoff", -12); snd.voice.say("you_have_control" if why == "yours" else "autopilot_off", 1); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
+	pilot = null; picked = {}; snd.voice.say("you_have_control" if why == "yours" else "autopilot_off", 1); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
 func _ap_events():
 	if pilot == null: return
 	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); return
 	var ev := pilot.event; pilot.event = ""
 	match ev:
-		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.one("beep", -10); snd.voice.say("your_landing", 1)
+		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.voice.say("your_landing", 1)
 		"yours": _ap_off("yours")
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
@@ -337,7 +337,16 @@ func _physics_process(dt: float):
 		var fl := f.flap_i; f.hold_on_cat(); f.flap_i = fl; f.flap = f.s.flaps[fl]; p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; snd.one("clunk", 0, 0.8); hud.say("On the catapult", 3)
 	if f.touched: f.touched = false; _touchdown()
 	var al: Array = hud.alert(); snd.voice.update(f, al[0], hud.muted == al[1] and al[1] != "", dt)
+	_barrier(dt)
 	if f.crashed != "": _crash()
+
+## The sound barrier: a thump inside, a double bang outside, a late one for a camera on the ground.
+func _barrier(dt: float):
+	f.jolt = move_toward(f.jolt, 0.0, dt * 0.9); var ev := sonic.update(f, tower if CAMS[cam_i] == "tower" else null, dt)
+	if ev == "": return
+	if inside():
+		if ev == "now": snd.one("thump", 2); shake = 1.3; f.jolt = 1.0
+	else: snd.one("sonic", 3 if ev == "now" else clampf(4.0 - tower.distance_to(f.pos) / 400.0, -10.0, 3.0)); shake = maxf(shake, 0.9 if ev == "now" else 0.6)
 
 func _touchdown():
 	snd.one("chirp", -4); smoke.visible = true; smoke.position = f.pos + f.q * Vector3(0, f.s.wheels[1].y, 1.0); smoke.restart(); shake = minf(f.last_sink * 0.25, 1.0)
@@ -372,7 +381,7 @@ func _process(dt: float):
 	if c:
 		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), pos + q * f.s.eye); pit.hover = held if held else _over(); pit.refresh(dt)
 	if state == FLY:
-		snd.mute = hud.muted != ""; snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.has("hud") and f.battery
+		snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
 		hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
 	_pace(dt)

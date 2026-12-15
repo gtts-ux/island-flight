@@ -2,6 +2,9 @@ class_name Shape
 extends RefCounted
 # Smooth surfaces from point grids: fuselage lofts, lathed parts and wing sections.
 var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
+# Cockpit parts also carry the place on each flat face and its size, so the shader can find edges. Their colour alpha is the material.
+static var detail := false
+var e1 := PackedVector2Array(); var e2 := PackedVector2Array()
 var off := Vector3.ZERO       # subtracted from every point, for hinged parts
 
 func tri(a: int, b: int, d: int):
@@ -32,7 +35,7 @@ func grid(rows: Array, wrap: bool, col: Color, out := Vector3.ZERO):
 			sum += m.dot(out if out != Vector3.ZERO else (rows[i][j] - ctr).normalized())
 	var s := 1.0 if sum >= 0.0 else -1.0
 	for i in R:
-		for j in C: v.append(rows[i][j] - off); n.append(nn[i * C + j] * s); c.append(col)
+		for j in C: v.append(rows[i][j] - off); n.append(nn[i * C + j] * s); c.append(col); if detail: e1.append(Vector2.ZERO); e2.append(Vector2.ZERO)
 	for i in R - 1:
 		for j in (C if wrap else C - 1):
 			var a := k + i * C + j; var b := k + i * C + (j + 1) % C
@@ -45,6 +48,10 @@ func quad(p: Array, col: Color, out: Vector3):
 	m = m.normalized() * (1.0 if m.dot(out) >= 0.0 else -1.0)
 	var k := v.size()
 	for q in p: v.append(q - off); n.append(m); c.append(col)
+	if detail:
+		var w: float = p[0].distance_to(p[1]); var h: float = p[0].distance_to(p[3])
+		e1.append_array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)])
+		for q in 4: e2.append(Vector2(w, h))
 	tri(k, k + 1, k + 2); tri(k, k + 2, k + 3)
 
 ## Stations are [z, centre y, half width, half height, squareness].
@@ -87,6 +94,15 @@ func box(t: Transform3D, size: Vector3, col: Color):
 			var pts := []
 			for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: pts.append(t * ((n0 + u * e[0] + w * e[1]) * h))
 			quad(pts, col, t.basis * n0)
+
+## Rounded cushion that fills a box. e: 1 is an egg, towards 0 is a box.
+func pillow(t: Transform3D, size: Vector3, col: Color, e := 0.35, rings := 9, seg := 20):
+	var h := size * 0.5; var rows := []
+	for i in rings:
+		var a := lerpf(-PI * 0.5, PI * 0.5, float(i) / (rings - 1)); var row := []; var r := pow(maxf(cos(a), 0.0), e); var y := signf(sin(a)) * pow(absf(sin(a)), e)
+		for j in seg: var b := TAU * j / seg; row.append(t * Vector3(signf(cos(b)) * pow(absf(cos(b)), e) * r * h.x, y * h.y, signf(sin(b)) * pow(absf(sin(b)), e) * r * h.z))
+		rows.append(row)
+	grid(rows, true, col)
 
 func rod(a: Vector3, b: Vector3, r: float, seg: int, col: Color, r2 := -1.0):
 	var d := (b - a).normalized(); var x := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized(); var y := d.cross(x)
@@ -143,6 +159,7 @@ func wing(st: Array, s0: float, s1: float, c0: float, c1: float, mir: float, col
 func node(mat: Material) -> MeshInstance3D:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix
+	if e1.size(): a[Mesh.ARRAY_TEX_UV] = e1; a[Mesh.ARRAY_TEX_UV2] = e2
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat
 	return mi

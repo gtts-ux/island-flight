@@ -96,7 +96,20 @@ void sounds(string d){int n=SR*4;
  mt19937 g(5);normal_distribution<float>G;vector<float>c(SR*.5),e(SR*3),st(SR),be(SR*.5),ck(SR*.35);float p=0,q=0;
  for(size_t i=0;i<c.size();i++){float t=i/(float)SR;c[i]=(sinf(6.28f*(1150-500*t)*t)*.7f+G(g)*.5f)*expf(-t*11)*min(1.f,t*200);}
  for(size_t i=0;i<e.size();i++){float t=i/(float)SR;float k=.35f*expf(-t*2)+.02f;p+=k*(G(g)-p);q+=.02f*(G(g)-q);e[i]=(p*1.4f+q*4)*expf(-t*1.6f);}
- for(size_t i=0;i<st.size();i++){float t=i/(float)SR;st[i]=(fmodf(t*8,1)<.55f)?(sinf(6.28318f*420*t)>0?1:-1)*.5f+.4f*sinf(6.28318f*840*t):0;}
+ // stall horn: a reed that wavers a little, pulsing
+ for(size_t i=0;i<st.size();i++){float t=i/(float)SR,u=fmodf(t*5,1),r=0;for(int h=1;h<9;h++)r+=sinf(6.28318f*h*(415*t+.35f*sinf(6.28318f*5*t)))/(h==1?1.6f:h);st[i]=r*min(1.f,u*25)*min(1.f,max(0.f,(.74f-u)*25));}
+ // overspeed clacker: 11 hard wooden knocks a second
+ vector<float> kl(SR);{float m=0;for(size_t i=0;i<kl.size();i++){float u=fmodf(i/(float)SR*11,1)/11;m+=.55f*(G(g)-m);kl[i]=(m*1.2f+sinf(6.28318f*1650*u)+.8f*sinf(6.28318f*2480*u)+.5f*sinf(6.28318f*760*u))*expf(-u*95)*min(1.f,u*3000);}}
+ // chimes: struck tones, each {start, pitch}
+ auto chime=[&](vector<pair<float,float>> l,float len){vector<float>o(SR*len);for(auto&q:l)for(size_t i=q.first*SR;i<o.size();i++){float t=i/(float)SR-q.first;o[i]+=(sinf(6.28318f*q.second*t)+.35f*sinf(6.28318f*q.second*2.01f*t)*expf(-t*5)+.12f*sinf(6.28318f*q.second*3.9f*t)*expf(-t*12))*expf(-t*4.5f)*min(1.f,t*300)*min(1.f,(len-t-q.first)*12);}return o;};
+ snd(d+"/snd_rotate.bin",chime({{0,1175}},.7),.5);snd(d+"/snd_your_landing.bin",chime({{0,784},{.18f,988},{.36f,1175},{.72f,1175}},1.4),.55);
+ snd(d+"/snd_you_have_control.bin",chime({{0,1175},{.22f,784}},1.0),.55);snd(d+"/snd_hook_down.bin",chime({{0,587}},.6),.45);
+ // sonic boom: two cracks from the nose and tail shock, then rumble. thump: the same from inside
+ vector<float> bo(SR*3),th(SR*.9);float b1=0,b2=0,r1=0,r2=0;
+ for(size_t i=0;i<bo.size();i++){float t=i/(float)SR,s=0,x=G(g);for(float at:{0.f,.14f}){float u=t-at;if(u<0)continue;float k=.55f*expf(-u*38)+.03f;b1+=k*(x-b1);s+=b1*expf(-u*13)*2.2f+sinf(6.28318f*(48*u+9*(1-expf(-u*9))))*expf(-u*6.5f)*min(1.f,u*500)*1.1f;}
+  r1+=.035f*(x-r1);r2+=.05f*(r1-r2);b2=r1*3+r2*5;s+=b2*(1-expf(-t*9))*expf(-t*1.9f)*.75f;bo[i]=tanhf(s*1.5f)*min(1.f,(3-t)*4);}
+ for(size_t i=0;i<th.size();i++){float t=i/(float)SR;r1+=.03f*(G(g)-r1);float s=0;for(float at:{0.f,.11f}){float u=t-at;if(u>0)s+=(sinf(6.28318f*(52*u+5*(1-expf(-u*12))))+.5f*sinf(6.28318f*128*u)*expf(-u*9))*expf(-u*8)*min(1.f,u*250);}th[i]=tanhf((s+r1*1.6f*expf(-t*7))*1.3f)*min(1.f,(.9f-t)*10);}
+ snd(d+"/snd_overspeed.bin",kl,.6);snd(d+"/snd_sonic.bin",bo,.97);snd(d+"/snd_thump.bin",th,.9);
  for(size_t i=0;i<be.size();i++){float t=i/(float)SR;be[i]=t<.2f?sinf(6.28318f*980*t)*min(1.f,(.2f-t)*50):0;}
  for(size_t i=0;i<ck.size();i++){float t=i/(float)SR;ck[i]=(sinf(6.28f*90*t)+.4f*G(g))*expf(-t*26);}
  vector<float> cl(SR*.06),ao(SR*.9);

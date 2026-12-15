@@ -8,8 +8,10 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--shots": await shots(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--prof-pit": var q = load("res://tests/prof_pit.gd").new(); q.main = main; add_child(q); await q.run()
 	elif a[0] == "--prof": var p = load("res://tests/prof.gd").new(); p.main = main; add_child(p); await p.run()
 	elif a[0] == "--keys": await keys(a[1])
+	elif a[0] == "--boom": await barrier(a[1])
 	elif a[0] in ["--pit", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
 		if a[0] == "--pit": await t.pics(a[1])
@@ -50,6 +52,21 @@ func look(dir: String):
 			main.spy = [eye - main.f.pos, to - main.f.pos]
 		else: main.cam_i = 1; main.hud.visible = true; await wait(14.0)
 		await wait(2.5); await snap("%s/l_%s.jpg" % [dir, c[0]]); main.spy = []
+## Through Mach 1 in three views, with pictures of the vapour cone.
+func barrier(dir: String):
+	for c in [["f16", "Midday", 0, "chase"], ["sr71", "Midday", 2, "orbit"], ["f16", "Midday", 1, "cockpit"], ["f16", "Midday", 3, "tower"], ["f16", "Night", 0, "night"]]:
+		for k in 5: Settings.d[["plane", "airport", "to", "start", "tod"][k]] = [c[0], 0, 1, "Air", c[1]][k]
+		main.apply(); main.start(); main.cam_i = c[2]; var f = main.f; f.place(Vector3(0, 2500, 9000), 90, 318.0); f.gear_down = false; f.gear = 0.0; f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0; f.air_time = 9.0
+		main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; main.cam_q = f.q; main.sonic.reset(f); main.assist.gamma_cmd = 0.0; main.snd.p.sonic.stop(); main.snd.p.thump.stop()
+		if c[2] == 2: main.look = Vector2(-1.4, 0.0)
+		var t := 0.0; var told := {}; var top := 0.0; var pic := false
+		if c[2] == 3: main.tower = f.pos + Vector3(900, -40, 60)
+		while t < 9.0:
+			await get_tree().process_frame; t += get_process_delta_time(); top = maxf(top, f.mach)
+			if f.mach >= 1.0 and not told.has("mach1"): told.mach1 = t
+			if f.mach >= 1.0 and not pic: pic = true; await snap("%s/b_%s.jpg" % [dir, c[3]])
+			for n in ["sonic", "thump"]: if main.snd.p[n].playing and not told.has(n): told[n] = t
+		say(told.has("mach1") and told.has("thump" if c[2] == 1 else "sonic") and not told.has("sonic" if c[2] == 1 else "thump"), "%s: %s, top Mach %.2f" % [c[3], told, top])
 ## Off the ship with the keys, then the autopilot back to it, hook down and stop.
 func carrier(dir: String):
 	Settings.d.plane = "f16"; Settings.d.start = "Runway"; Settings.d.airport = 4; Settings.d.to = 3; Settings.d.cockpit = true; main.apply(); main.start(); await wait(1.0); var f = main.f

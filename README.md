@@ -72,8 +72,13 @@ Pick From and To in the menu. In the air, N or the DEST button picks the next de
 4. Missed them? Full throttle, climb away and try again.
 
 ## Voice
-The voice calls your height above the ground or sea in feet (1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10) and warns you: pull up, stall, sink rate, too low, overspeed, bank angle.
-The WARNING button silences the current warning. Settings > Game turns the voice off or changes its volume.
+The voice calls your height above the ground or sea in feet (1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10) and warns you: pull up, sink rate, too low gear, too low flaps, bank angle.
+A stall is a horn, overspeed is a clacker, and take-off speed, your landing, autopilot off and hook down are chimes.
+The WARNING button silences the current warning. Settings > Game turns the voice off or changes its volume. The horn, clacker and chimes stay on.
+
+## Sonic boom
+The fighter and the Blackbird bang when they pass Mach 1, with a cloud around the plane. Inside it is a thump. In the ground view the bang arrives late.
+It can happen again after slowing down below Mach 0.95.
 
 ## Autopilot
 Switch it on in the air with Z or the AP button. ROUTE flies to your destination, lines up and starts the descent. At 300 ft you take over and land.
@@ -89,7 +94,8 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `world/` terrain, sea, sky, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `tools/bake.cpp` makes the islands and sounds in `baked/`
-- `tools/voice.py` records the voice lines
+- `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
+- `tools/fg_voice.py` converts the voice recordings in `audio/flightgear/`
 
 ## Tests
 ```
@@ -102,5 +108,5 @@ godot --path . -- --trip
 godot --path . -- --bench 1 Medium
 ```
 
-Ground textures come from ambientCG (CC0).
-The voice is made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its "norman" voice, trained on public domain LibriVox recordings.
+Ground and cockpit textures come from ambientCG (CC0).
+The voice comes from [FlightGear](https://www.flightgear.org), copyright its contributors, under the GNU GPL version 2 or later. See `audio/flightgear/` for the source and licence text.

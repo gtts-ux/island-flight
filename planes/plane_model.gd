@@ -6,6 +6,7 @@ var legs := []            # [pivot, slider, strut rest y, retract axis, retract 
 var fans := []
 var lamps := []
 var flames := []
+var vapour: MeshInstance3D; var vapour_mat: ShaderMaterial
 var hook: Node3D; var chute: Node3D
 var flame_mat: ShaderMaterial
 var landing: SpotLight3D
@@ -23,6 +24,8 @@ func build(which: String) -> PlaneModel:
 	id = which
 	paint = _mat(0, 0.3)
 	call("_" + id)
+	if id == "f16": _vapour(-1.6, 3.4, 0.9, 4.6)
+	elif id == "sr71": _vapour(-1.0, 7.5, 1.6, 8.2)
 	return self
 
 func _hinge(st: Array, s0: float, s1: float, c0: float, mir: float, col: Color, tag: String, mat: Material, vert := false, c1 := 1.0, col2 := Color(0, 0, 0, 0)):
@@ -265,6 +268,18 @@ func _sr71():
 	_lamp(Vector3(-8.5, 0.0, 9.6), Color(1, 0.05, 0.03), 0.7, "nav"); _lamp(Vector3(8.5, 0.0, 9.6), Color(0.05, 1, 0.25), 0.7, "nav"); _lamp(Vector3(0, -0.9, -2.0), Color(1, 0.04, 0.02), 1.2, "beacon"); _lamp(Vector3(0, 0.2, 13.3), Color.WHITE, 1.4, "strobe")
 	_lamp(Vector3(0, -1.3, -9.9), Color(1, 0.95, 0.85), 1.2, "land"); _beam(Vector3(0, -1.2, -20.5))
 
+## Cloud that flashes around the plane near Mach 1: from z0 to z1, opening from radius r0 to r1.
+func _vapour(z0: float, z1: float, r0: float, r1: float):
+	var rows := []
+	for layer in 2:
+		for i in 11:
+			var t := i / 10.0; var r := lerpf(r0, r1 * (1.0 - 0.28 * layer), pow(t, 0.75)); var row := []
+			for j in 40: row.append(Vector3(cos(TAU * j / 40) * r, sin(TAU * j / 40) * r * 0.92, lerpf(z0 + layer * 0.5, z1 - layer * 0.8, t)))
+			rows.append(row)
+	var a := Shape.new(); a.grid(rows.slice(0, 11), true, Color.WHITE); a.grid(rows.slice(11), true, Color.WHITE)
+	vapour_mat = ShaderMaterial.new(); vapour_mat.shader = load("res://planes/vapour.gdshader"); vapour_mat.set_shader_parameter("noise_tex", load("res://textures/noise.res")); vapour_mat.set_shader_parameter("ends", Vector2(z0, z1))
+	vapour = a.node(vapour_mat); vapour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vapour.visible = false; add_child(vapour)
+
 ## Afterburner plume
 func _flame(at: Vector3, k: float):
 	var rows := []
@@ -304,7 +319,7 @@ func parked():
 	for l in lamps: l[0].visible = false
 	set_process(false); _turn_fans(0.2)
 	for g in legs: g[1].position.y = 0.21
-	for x in flames + [chute]: if x: x.visible = false
+	for x in flames + [chute, vapour]: if x: x.visible = false
 
 func _turn_fans(a: float):
 	for f in fans: f.rotate_z(a)
@@ -340,6 +355,8 @@ func pose(f: FlightModel, dt: float, night: bool):
 	_spin_fans(f, dt)
 	for x in flames: x.visible = f.ab > 0.02
 	if flame_mat: flame_mat.set_shader_parameter("power", f.ab)
+	if vapour:
+		var k := smoothstep(0.95, 0.985, f.mach) * (1.0 - smoothstep(1.015, 1.05, f.mach)); vapour.visible = k > 0.02; vapour_mat.set_shader_parameter("power", k); vapour_mat.set_shader_parameter("tint", 0.22 if night else 0.95)
 	if hook: hook.rotation.x = f.hook_k * 0.62
 	if chute:
 		chute.visible = f.chute_k > 0.05

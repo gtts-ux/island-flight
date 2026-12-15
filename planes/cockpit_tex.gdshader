@@ -9,6 +9,7 @@ void vertex() {
 	POSITION = p;
 }
 void fragment() {
-	vec4 t = texture(tex, UV);
+	vec2 dx = dFdx(UV) * 0.25, dy = dFdy(UV) * 0.25;
+	vec4 t = screen ? (texture(tex, UV + dx + dy) + texture(tex, UV - dx + dy) + texture(tex, UV + dx - dy) + texture(tex, UV - dx - dy)) * 0.25 : texture(tex, UV);
 	ALBEDO = t.rgb * power; ALPHA = screen ? 1.0 : t.a;
 }
