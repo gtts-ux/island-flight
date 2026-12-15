@@ -7,12 +7,13 @@ var cam := Camera3D.new(); var hud; var menu; var snd
 var state := MENU
 var p0 := Vector3.ZERO; var p1 := Vector3.ZERO; var q0 := Quaternion.IDENTITY; var q1 := Quaternion.IDENTITY
 var stick := Vector3.ZERO          # pitch, roll, yaw after smoothing
-var cam_i := 0; var look := Vector2.ZERO; var look_idle := 9.0; var cam_q := Quaternion.IDENTITY; var zoom := 1.0
+var cam_i := 0; var look := Vector2.ZERO; var look_idle := 9.0; var cam_q := Quaternion.IDENTITY; var zoom := 1.0; var spy := []
 var menu_a := 2.3; var shake := 0.0; var since_crash := 0.0; var tower := Vector3.ZERO
 var pilot: Autopilot               # flying when set
 var ap_mode := "route"; var ap_land := false; var sel_s := 130.0; var sel_h := 90.0; var sel_a := 900.0; var picked := {}; var rolled := 0.0
 var pits := {}; var pit: Cockpit; var bright := 0.8; var map_range := 14000.0; var lights := {landing = true, nav = true, strobe = true, beacon = true, cabin = true}
 var helped := false; var vstick := Vector2.ZERO; var mp := Vector2.ZERO; var rmb := false; var held = null; var held_v := 0.0; var held_y := 0.0; var moved := 0.0; var cz := 1.0; var back_to := Vector2.ZERO; var pan := 0.0
+var home := 0                      # the place we took off from, or are standing at
 var smoke: CPUParticles3D; var fire: CPUParticles3D; var boom: CPUParticles3D
 var slow_n := 0; var fast_n := 0; var ft := 0.0; var ft_n := 0; var scale_k := 1.0; var gear_was := true; var was_air := false; var landed_said := false; var bodies := {}
 
@@ -20,26 +21,36 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	world = load("res://world/world.gd").new(); add_child(world); world.build()
-	add_child(cam); cam.far = 80000; cam.near = 2.0; cam.fov = 60; cam.current = true
+	add_child(cam); cam.far = 400000; cam.near = 2.0; cam.fov = 60; cam.current = true
 	smoke = _particles(Color(0.8, 0.8, 0.8, 0.35), 24, 1.6, 2.5, 7.0); boom = _particles(Color(0.16, 0.15, 0.145, 0.28), 60, 6.0, 26.0, 20.0); fire = _particles(Color(1.0, 0.45, 0.1, 0.9), 30, 1.1, 22.0, 18.0, true)
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.visible = false
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = load("res://audio/sound.gd").new(); add_child(snd)
 	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview)
-	for i in 2:      # parked traffic
-		for k in [[35.0 - 70.0, "b737"], [105.0, "b737"], [175.0, "b737"], [640.0, "f16"], [670.0, "f16"], [700.0, "f16"]]:
-			var m := PlaneModel.new().build(k[1]); add_child(m); m.parked()
-			var h := 3.53 if k[1] == "b737" else 1.81
-			m.transform = Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], -441.0 if k[1] == "b737" else -455.0, h))
-			Map.add_box(m.transform, Vector3(14, 3, 16) if k[1] == "b737" else Vector3(4.5, 1.8, 8))
-			for c in m.get_children():
-				if c is GeometryInstance3D: c.visibility_range_end = 2500
+	for i in Map.LAND:      # parked traffic: [along the runway, plane, distance from it]
+		var lot := [[-35.0, "b737", -441.0], [105.0, "b737", -441.0], [175.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0], [700.0, "f16", -455.0]]
+		if i == 1: lot[4] = [690.0, "sr71", -448.0]; lot.resize(5)
+		elif i == 2: lot = [[-35.0, "b737", -441.0], [140.0, "b747", -424.0]]
+		elif i == 3: lot = [[-35.0, "b747", -424.0], [105.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0]]
+		for k in lot: _park(k[1], Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], k[2])))
+	for k in [[-128.0, 27.0, 70.0], [-112.0, 27.0, 70.0], [-96.0, 27.0, 70.0], [-80.0, 27.0, 70.0]]: _park("f16", Map.ship_frame() * Transform3D(Basis(Vector3.UP, deg_to_rad(k[2])), Vector3(k[1], 0, -k[0])))
 	for k in Specs.ALL: pits[k] = Cockpit.new().build(self, k); pits[k].visible = false; add_child(pits[k])
 	Settings.changed.connect(apply); apply(); go_menu()
 	var args := OS.get_cmdline_user_args()
 	if args.size() and args[0].begins_with("--") and ResourceLoader.exists("res://tests/harness.gd"):
 		var t = load("res://tests/harness.gd").new(); t.main = self; add_child(t)
+
+var stock := {}                  # one built copy of each parked plane, the rest share its meshes
+func _park(id: String, t: Transform3D):
+	if not stock.has(id):
+		stock[id] = PlaneModel.new().build(id); stock[id].parked(); stock[id].visible = false; add_child(stock[id])
+		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id == "b747" else 2500
+	var n := Node3D.new(); add_child(n)
+	for c in stock[id].get_children():
+		if not c is Light3D: n.add_child(c.duplicate(0))
+	var s: Dictionary = Specs.ALL[id]; n.transform = t.translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
+	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "sr71": Vector3(7, 2, 15)}[id])
 
 func _particles(col: Color, n: int, life: float, speed: float, size: float, add := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 0.85; p.direction = Vector3.UP; p.spread = 80
@@ -72,7 +83,7 @@ func _scale():
 	if absf(get_viewport().scaling_3d_scale - s) > 0.004: get_viewport().scaling_3d_scale = s
 
 func spawn():
-	var d: Dictionary = Settings.d; var i: int = d.airport; var s: Dictionary = Specs.ALL[d.plane]
+	var d: Dictionary = Settings.d; Settings.route(); var i: int = d.airport; var to: int = d.to; var s: Dictionary = Specs.ALL[d.plane]
 	if model == null or model.id != d.plane:
 		if model: model.visible = false
 		if not bodies.has(d.plane): 
@@ -80,17 +91,21 @@ func spawn():
 			for n in bodies[d.plane].find_children("*", "VisualInstance3D", true, false):
 				if n is GeometryInstance3D: n.layers = 2     # hidden from the cockpit camera
 		model = bodies[d.plane]; model.lights = lights
-	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; hud.dest = 1 - i
+	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; hud.dest = to; home = i
 	match d.start:
 		"Runway":
-			f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg); f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+			if Map.is_ship(i): f.hold_on_cat()
+			else: f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg)
+			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
 		"Approach":
-			f.place(Map.to_world(i, -7600, 0, 6450 * tan(deg_to_rad(3.0)) - s.wheels[1].y), Map.ISLANDS[i].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; hud.dest = i; assist.trim = 0.06
+			f.place(Map.to_world(to, Map.aim(to) - 6450, 0, 6450 * tan(Map.glide(to)) - s.wheels[1].y), Map.ISLANDS[to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; assist.trim = 0.06; f.hook = Map.is_ship(to); f.hook_k = float(f.hook)
 		"Air":
-			f.place(Map.to_world(i, 5500, -600, 900), rad_to_deg(atan2(Map.ISLANDS[1 - i].center.x - Map.ISLANDS[i].center.x, -(Map.ISLANDS[1 - i].center.y - Map.ISLANDS[i].center.y))), s.cruise); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
+			var v: Vector2 = Map.ISLANDS[to].center - Map.ISLANDS[i].center; var air: Array = s.get("air", [900.0, s.cruise])
+			f.place(Map.to_world(i, 5500, -600, air[0]), rad_to_deg(atan2(v.x, -v.y)), air[1]); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
+	if d.start == "Air" and s.has("air"): f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
-	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""
+	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f)
 	for k in lights: lights[k] = true
 	if pit: pit.visible = false
 	pit = pits[d.plane]; sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
@@ -171,12 +186,31 @@ func set_gear(down: bool):
 func set_flaps(i: int): f.flap_i = clampi(i, 0, f.s.flaps.size() - 1)
 func set_throttle(i: int, v: float):
 	if pilot: _ap_off("you moved the throttle")
-	if f.s.ab > 0.0: f.burner = v > 0.94; f.throttle = minf(v / 0.88, 1.0)
-	else: f.thr[i] = v
+	f.thr[i] = minf(v / 0.88, 1.0) if f.s.ab > 0.0 else v
+	if f.s.ab > 0.0: f.burner = v > 0.96
+	if f.burner: f.throttle = 1.0
 func set_reverse(on: bool):
 	if on and f.contact < 2: hud.say("Reverse thrust only works on the ground", 2.5); return
 	if on: f.throttle = 0.0
 	f.rev_lever = on
+func set_hook(on: bool):
+	if f.hook == on: return
+	f.hook = on; snd.one("clunk", -10); if on: snd.voice.say("hook_down", 0)
+func set_chute(on: bool):
+	if on and f.contact == 0: hud.say("The drag parachute only opens on the ground", 2.5); return
+	if f.chute != on: f.chute = on; snd.one("clunk", -4, 0.7)
+func launch():
+	if f.cat != 1: hud.say("The catapult throws you off the ship. Taxi onto it first", 3); return
+	if f.launch(): snd.one("clunk", 2, 0.6); shake = 1.2
+	else: hud.say("Full throttle first", 2)
+## Next place on the list: N key and the DEST button.
+func next_dest():
+	var here := Map.place_at(f.pos.x, f.pos.z) if f.contact > 0 else -1
+	for k in range(1, Map.ISLANDS.size()):
+		var i: int = (hud.dest + k) % Map.ISLANDS.size()
+		if i != here and (not Map.is_ship(i) or f.s.has("hook")): hud.dest = i; break
+	hud.say("Going to " + Map.ISLANDS[hud.dest].name, 2.5)
+	if pilot: pilot.to = hud.dest; pilot.warned = false; if ap_mode == "route": pilot.phase = "cruise"; pilot.end = 0.0
 func turn_trim(n: int):
 	if assist.easy: hud.say("Easy flying trims for you. Switch to Realistic with %s" % Settings.key_name("mode"), 3)
 	else: assist.trim = clampf(assist.trim + n * 0.01, -0.5, 0.5)
@@ -190,6 +224,7 @@ func toggle_ap():
 	if pilot: _ap_off("off"); return
 	if f.contact > 0 or f.agl < 30.0: hud.say("Take off first, then switch the autopilot on", 3); return
 	if not f.battery or not f.any_lit(): hud.say("The autopilot needs the battery and a running engine", 3); return
+	if ap_land and Map.is_ship(hud.dest): hud.say("No autoland on the carrier: you land", 3)
 	pilot = Autopilot.new(f, assist, Map, hud.dest, ap_land); vstick = Vector2.ZERO; snd.one("beep", -10)
 	if ap_mode == "hold": _hold_now()
 	else: hud.say("Autopilot flies you to " + Map.ISLANDS[hud.dest].name, 4)
@@ -207,12 +242,12 @@ func _sel_out(): pilot.hdg_sel = sel_h; pilot.alt_sel = sel_a; pilot.spd_sel = s
 func toggle_land():
 	ap_land = not ap_land
 	if pilot: pilot.autoland = ap_land; if ap_land: pilot.warned = false
-	hud.say("Autoland on: the autopilot lands and stops" if ap_land else "Autoland off: you take over at 300 ft", 3)
+	hud.say("Autoland works at airports, not on the carrier" if ap_land and Map.is_ship(hud.dest) else "Autoland on: the autopilot lands and stops" if ap_land else "Autoland off: you take over at 300 ft", 3)
 func turn_sel(which: String, n: int):
 	picked[which] = true
 	match which:
 		"hdg": sel_h = fposmod(sel_h + n * 5.0, 360.0)
-		"alt": sel_a = clampf(sel_a + n * (50.0 if Settings.d.metric else 30.48), 150.0, 9000.0)
+		"alt": sel_a = clampf(sel_a + n * (50.0 if Settings.d.metric else 30.48) * (5.0 if f.s.has("air") else 1.0), 150.0, 24500.0 if f.s.has("air") else 9000.0)
 		"spd": sel_s = clampf(sel_s + n * 5.0 / (3.6 if Settings.d.metric else 1.9438), f.s.vref * 1.2, f.s.vne * 0.9)
 	if pilot:
 		if ap_mode != "hold": ap_select("hold")
@@ -224,13 +259,13 @@ func sel_angle(w: String) -> float: return {"hdg": sel_h / 5.0, "alt": sel_a / 3
 func _ap_off(why: String):
 	if pilot == null: return
 	if pilot.on: pilot.off()
-	pilot = null; picked = {}; snd.one("apoff", -6); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
+	pilot = null; picked = {}; snd.one("apoff", -12); snd.voice.say("you_have_control" if why == "yours" else "autopilot_off", 1); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
 func _ap_events():
 	if pilot == null: return
 	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); return
 	var ev := pilot.event; pilot.event = ""
 	match ev:
-		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.one("beep", -4)
+		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.one("beep", -10); snd.voice.say("your_landing", 1)
 		"yours": _ap_off("yours")
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
@@ -247,6 +282,12 @@ func _unhandled_input(e: InputEvent):
 	elif e.is_action_pressed("flaps_down"): set_flaps(f.flap_i + 1)
 	elif e.is_action_pressed("flaps_up"): set_flaps(f.flap_i - 1)
 	elif e.is_action_pressed("airbrake"): f.airbrake = not f.airbrake
+	elif e.is_action_pressed("brake") and f.cat == 1: launch()
+	elif e.is_action_pressed("hook"):
+		if f.s.has("hook"): set_hook(not f.hook)
+		elif f.s.has("chute"): set_chute(not f.chute)
+		else: hud.say("This plane has no hook or parachute", 2)
+	elif e.is_action_pressed("dest"): next_dest()
 	elif e.is_action_pressed("burner") and f.s.ab > 0.0:
 		if pilot: _ap_off("you used the afterburner")
 		f.burner = not f.burner; f.throttle = 1.0 if f.burner else f.throttle
@@ -272,8 +313,8 @@ func _physics_process(dt: float):
 		if want.length() > 0.3 or Settings.d.mouse_fly and vstick.length() > 0.35: _ap_off("you moved the stick")
 		elif absf(gas) > 0.1: _ap_off("you moved the throttle")
 	if f.contact > 0: rolled += dt
-	elif f.agl > 30.0:                  # airborne: the goal is the island we did not leave from
-		if rolled > 1.0: hud.dest = 1 - Map.island_at(f.pos.x)
+	elif f.agl > 30.0 or f.contact == 0 and Map.on_deck(p0.x, p0.z):      # airborne
+		if rolled > 1.0: home = Map.place_at(f.pos.x, f.pos.z); if hud.dest == home: next_dest()
 		if not was_air: landed_said = false
 		rolled = 0.0; was_air = true
 	if pilot: pilot.update(dt); _ap_events()
@@ -287,21 +328,30 @@ func _physics_process(dt: float):
 		f.brake = Input.get_action_strength("brake")
 		if not f.s.fbw and not assist.easy: assist.trim = clampf(assist.trim + Input.get_axis("trim_down", "trim_up") * dt * 0.08, -0.5, 0.5)
 		assist.update(f, stick.x, stick.y, stick.z, dt)
+	var held_by := f.wire > 0.0; var rest := f.cat
 	f.step(dt); p1 = f.pos; q1 = f.q
+	if f.wire > 0.0 and not held_by: snd.one("clunk", 2, 0.6); shake = 1.4
+	if rest == 2 and f.cat == 0: shake = 0.8; rolled = 2.0
+	# close enough to the catapult, pointing the right way: hook on
+	if f.contact == 3 and f.cat == 0 and f.wire == 0.0 and f.s.has("hook") and f.V < 4.0 and Map.on_deck(f.pos.x, f.pos.z) and Map.to_ship(f.pos.x, f.pos.z).distance_to(Map.CAT) < 9.0 and absf(angle_difference(deg_to_rad(f.heading()), deg_to_rad(Map.HULL_HDG))) < 0.45:
+		var fl := f.flap_i; f.hold_on_cat(); f.flap_i = fl; f.flap = f.s.flaps[fl]; p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; snd.one("clunk", 0, 0.8); hud.say("On the catapult", 3)
 	if f.touched: f.touched = false; _touchdown()
+	var al: Array = hud.alert(); snd.voice.update(f, al[0], hud.muted == al[1] and al[1] != "", dt)
 	if f.crashed != "": _crash()
 
 func _touchdown():
 	snd.one("chirp", -4); smoke.visible = true; smoke.position = f.pos + f.q * Vector3(0, f.s.wheels[1].y, 1.0); smoke.restart(); shake = minf(f.last_sink * 0.25, 1.0)
-	var r := f.last_sink; hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
+	var r := f.last_sink
+	if f.hook and Map.on_deck(f.pos.x, f.pos.z): hud.say("On deck, %d ft/min" % int(r * 196.85), 3); return
+	hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
 func _crash():
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); model.visible = false; look = Vector2.ZERO; shake = 1.5
 	for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
 
 func _tower():
 	var best := 1e9
-	for i in 2:
-		var t := Map.to_world(i, 250, 70, 6)
+	for i in Map.ISLANDS.size():
+		var t := Map.ship_world(20, 33, 30) if Map.is_ship(i) else Map.to_world(i, 250, 70, 6)
 		if t.distance_to(f.pos) < best: best = t.distance_to(f.pos); tower = t
 	if best > 3500.0:       # away from airports: a fly-by spot ahead of the plane
 		tower = f.pos + f.vel.normalized() * 420.0 + (f.q * Vector3(1, 0, 0)) * 60.0; tower.y = maxf(tower.y, maxf(Map.height(tower.x, tower.z), 0.0) + 6.0)
@@ -322,9 +372,9 @@ func _process(dt: float):
 	if c:
 		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), pos + q * f.s.eye); pit.hover = held if held else _over(); pit.refresh(dt)
 	if state == FLY:
-		snd.mute = hud.muted != ""; snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.fbw and f.battery
+		snd.mute = hud.muted != ""; snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
-		hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
+		hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
 	_pace(dt)
 
 func _camera(dt: float, pos: Vector3, q: Quaternion):
@@ -355,8 +405,9 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 		"orbit":
 			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - 0.2); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
 		"tower":
-			if tower.distance_to(pos) > 1500.0 and Map.to_local(Map.island_at(pos.x), pos.x, pos.z).length() > 3000.0 and f.vel.dot(tower - pos) < 0: _tower()
+			if tower.distance_to(pos) > 1500.0 and Map.to_local(Map.place_at(pos.x, pos.z), pos.x, pos.z).length() > 3000.0 and f.vel.dot(tower - pos) < 0: _tower()
 			eye = tower; fov = clampf(rad_to_deg(2.0 * atan(R * 1.1 / maxf(eye.distance_to(pos), 1.0))), 3.0, 60.0)
+	if spy.size(): eye = pos + spy[0]; target = pos + spy[1]; fov = 60.0; near = 2.0      # test pictures
 	if c != "menu": cam.h_offset = 0.0
 	if c != "cockpit": eye.y = maxf(eye.y, maxf(Map.height(eye.x, eye.z), 0.0) + 1.6)
 	if state != CRASHED: model.visible = true; cam.cull_mask = 0xFFFFD if c == "cockpit" else 0xFFFFF
@@ -371,7 +422,9 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 func _hints():
 	var K := func(a): return Settings.key_name(a)
 	var s := f.s; var h := ""
-	if f.contact > 0 and not was_air:
+	var sea: bool = Map.is_ship(hud.dest)
+	if f.cat == 1: h = "Hold %s for full throttle" % K.call("throttle_up") if f.throttle < 0.95 or f.n1 < 0.85 else "Press %s to launch, then hold %s" % [K.call("brake"), K.call("pitch_up" if not Settings.d.invert else "pitch_down")]
+	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
 		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the orange speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
 		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
@@ -380,12 +433,18 @@ func _hints():
 		if f.agl > 40 and f.gear_down and f.vel.y > 2.0: h = "Press %s to raise the landing gear" % K.call("gear")
 		elif f.agl > 120 and f.flap_i > 0 and f.vel.y > 2.0 and f.V > s.vr * 1.15: h = "Press %s to raise the flaps" % K.call("flaps_up")
 		elif d > 9000 and f.agl > 250 and f.V > s.vr * 1.15 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
-		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear and %s for flaps" % [K.call("gear"), K.call("flaps_down")]
+		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
+		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the pink cross centred and fly it onto the deck. Missed the wires? Full throttle"
+		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
 		elif d < 9000 and f.gear_down and f.agl > 60: h = "Follow the pink cross. Aim for %d kt" % roundi(s.vref * 1.944)
 		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
-	elif f.V > 8.0: h = "Hold %s to brake" % K.call("brake")
-	elif not landed_said and f.V < 2.0:
-		landed_said = true; hud.say("Welcome to " + Map.ISLANDS[Map.island_at(f.pos.x)].name, 6); was_air = false; hud.dest = 1 - Map.island_at(f.pos.x)
+	elif f.contact > 0 and f.V > 45.0 and s.has("chute") and not f.chute: h = "Press %s for the drag parachute" % K.call("hook")
+	elif f.contact > 0 and f.V > 8.0: h = "Hold %s to brake" % K.call("brake")
+	elif f.contact > 0 and not landed_said and f.V < 2.0:
+		var here := Map.place_at(f.pos.x, f.pos.z); landed_said = true; was_air = false
+		hud.say("Caught wire %d. Taxi to the catapult on your right, or press %s" % [f.wire_no, K.call("restart")] if Map.is_ship(here) else "Welcome to " + Map.ISLANDS[here].name, 6)
+		if here != home: hud.dest = home       # back where we came from
+		home = here
 	if pilot: helped = true
 	hud.hint = h
 

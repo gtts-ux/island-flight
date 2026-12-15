@@ -28,9 +28,24 @@ func rwy_hdg() -> float: return deg_to_rad(map.ISLANDS[to].hdg) + (PI if end < 0
 ## Position seen from the chosen runway end: x grows towards touchdown and along the runway, y to the right.
 func loc() -> Vector2: return map.to_local(to, f.pos.x, f.pos.z) * end
 func spot(x: float, y: float) -> Vector3: return map.to_world(to, x * end, y * end)
-func far() -> float: return (10500.0 if f.s.fbw else 13000.0) + maxf(f.pos.y - 800.0, 0.0) * 14.0
+## Height to be at with this much way left to the start of the approach.
+func plan(left: float) -> float: return clampf(760.0 + maxf(left - 4000.0, 0.0) * 0.04, 760.0, f.s.ap.alt)
+## Distance from the runway where the approach starts. Too high for that: start further out.
+func far() -> float:
+	var p := spot(-f.s.ap.far, 0.0); var left := Vector2(p.x - f.pos.x, p.z - f.pos.z).length()
+	return f.s.ap.far + maxf(f.pos.y - plan(left) - 40.0, 0.0) * (14.0 if f.s.ap.dn > -0.1 else 7.0)
+
+## Already on the approach to the chosen end: close to the line, the slope and the right speed.
+func lined_up() -> bool:
+	var L := loc(); var x: float = map.aim(to) - L.x
+	var slope: float = map.ISLANDS[to].elev + x * tan(map.glide(to)) - f.s.wheels[1].y
+	return x > 1500.0 and x < f.s.ap.far + 1500.0 and absf(L.y) < minf(x * 0.08, 400.0) and absf(angle_difference(deg_to_rad(f.heading()), rwy_hdg())) < 0.2 and absf(f.pos.y - slope) < 40.0 + x * 0.015 and f.ias() < f.s.vref * 1.5
 
 func pick_end():
+	for e in ([1.0] if map.is_ship(to) else [1.0, -1.0]):
+		end = e
+		if lined_up(): return
+	if map.is_ship(to): return            # only one way onto a ship
 	var best := 1e12
 	for e in [1.0, -1.0]:
 		end = e
@@ -55,7 +70,7 @@ func _avoid(h: float, dt: float) -> float:
 	scan -= dt
 	if scan <= 0.0:
 		scan = 0.25
-		var limit := 0.16 if f.s.fbw else 0.07
+		var limit: float = f.s.ap.climb
 		var now := _clear(deg_to_rad(f.heading()))
 		turn = PI
 		var keep := signf(turn)
@@ -69,14 +84,14 @@ func update(dt: float):
 	if not on: return
 	a.ap = true
 	var s := f.s; var v: float = f.ias(); var elev: float = map.ISLANDS[to].elev
-	var blim := 0.85 if s.fbw else 0.5
+	var blim: float = s.ap.bank
 	var R: float = f.V * f.V / (f.G * tan(blim * 0.85))
 	if end == 0.0: pick_end()
 	var L := loc(); var want: float = s.cruise; var hd := 0.0; var yaw := 0.0
 	match phase:
 		"roll":          # takeoff, used by the tests
 			f.throttle = 1.0; tell("flap_i", s.start_flap); a.ap_gamma = deg_to_rad(8.0) if f.V > s.vr else 0.0
-			var from: int = map.island_at(f.pos.x); var e := 1.0 if cos(deg_to_rad(f.heading() - map.ISLANDS[from].hdg)) > 0.0 else -1.0
+			var from: int = map.place_at(f.pos.x, f.pos.z); var e := 1.0 if cos(deg_to_rad(f.heading() - map.ISLANDS[from].hdg)) > 0.0 else -1.0
 			yaw = clampf(-map.to_local(from, f.pos.x, f.pos.z).y * e * 0.04 + f.w.y * 2.0, -1, 1)
 			if f.agl > 15.0: phase = "climb"; tell("gear_down", false)
 			a.update(f, 0, 0, yaw, dt); return
@@ -89,6 +104,7 @@ func update(dt: float):
 			if mode == "hold":
 				hd = deg_to_rad(hdg_sel); want = spd_sel; _level(alt_sel)
 			else:
+				if lined_up(): phase = "final"; return update(dt)
 				var out := far()
 				var join := L.x < -out
 				var p := spot(-out - 1500.0, clampf(absf(L.y), R * 1.3, 6000.0) * (1.0 if L.y >= 0.0 else -1.0))
@@ -97,22 +113,22 @@ func update(dt: float):
 				if join:
 					hd = rwy_hdg() - signf(L.y) * _intercept(absf(L.y), R)
 					if absf(L.y) < 500.0 and absf(angle_difference(deg_to_rad(f.heading()), rwy_hdg())) < 0.5: phase = "final"
-				want = minf(s.cruise, 125.0) if join or left < 9000.0 else s.cruise
+				want = minf(s.cruise, s.ap.slow) if join or left < s.ap.slow_d else s.cruise
 				hd = _avoid(hd, dt)
-				_level(maxf(760.0, safe_alt))
+				_level(maxf(plan(0.0 if join else left), safe_alt))
 			if v > s.vr * 1.3: tell("flap_i", 0)
-			elif v < s.vr * 1.12 and v < s.vfe * 0.95: tell("flap_i", maxi(f.flap_i, 1))
+			elif v < s.vr * 1.12 and v < s.vfe * 0.95: tell("flap_i", mini(maxi(f.flap_i, 1), s.flaps.size() - 1))
 			if f.agl > 60.0 and v > s.vr * 1.1: tell("gear_down", false)
 		"final":
-			var x: float = -1150.0 - L.x           # distance to the aim point
-			want = s.vref * 1.08 if x < 8500.0 else minf(s.vfe * 0.92, 120.0)
-			if v < s.vfe * 0.96: tell("flap_i", s.flaps.size() - 1 if x < 9500.0 else 1)
+			var x: float = map.aim(to) - L.x; var gl: float = map.glide(to)          # distance to the aim point, and the slope
+			want = s.vref * 1.08 if x < 8500.0 else minf(s.vfe * 0.92, s.ap.slow - 5.0)
+			if v < s.vfe * 0.96: tell("flap_i", s.flaps.size() - 1 if x < 9500.0 else mini(1, s.flaps.size() - 1))
 			if x < 8500.0 and v < s.vle: tell("gear_down", true)
 			hd = rwy_hdg() + clampf(-L.y * 0.0011, -0.6, 0.6) - clampf(f.vel.dot(Vector3(-map.dir(to).y, 0, map.dir(to).x)) * end * 0.006, -0.3, 0.3)
-			var tgt: float = elev + maxf(x, 0.0) * tan(deg_to_rad(3.0)) - s.wheels[1].y
-			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (0.052 if f.pos.y > tgt - 30.0 else 0.0), -0.085, 0.02)
+			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
+			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
 			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"      # missed it: go round
-			if not autoland:
+			if not autoland or map.is_ship(to):
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
 				if f.agl < HAND: event = "yours"; off(); return
 			if f.agl < 12.0: want = s.vref * 0.8
@@ -120,6 +136,7 @@ func update(dt: float):
 			if f.contact > 0: phase = "rollout"
 		"rollout":
 			f.throttle = 0.0; f.burner = false; f.brake = 1.0; a.ap_gamma = 0.0
+			if s.has("chute") and f.V > 30.0: tell("chute", true)
 			yaw = clampf(-L.y * 0.03 + f.w.y * 2.0 + angle_difference(deg_to_rad(f.heading()), rwy_hdg()) * 2.0, -1, 1)
 			a.update(f, 0, 0, yaw, dt)
 			if f.V < 1.0: phase = "done"; event = "landed"
@@ -134,8 +151,8 @@ func update(dt: float):
 
 func _intercept(y: float, R: float) -> float: return minf(minf(acos(clampf(1.0 - y / (R * 1.3), -1.0, 1.0)), 1.4), y * 0.0022)
 func _level(alt: float):
-	var up := 0.22 if f.s.fbw else 0.105
-	a.ap_gamma = clampf((alt - f.pos.y) * 0.0012 * 130.0 / maxf(f.V, 60.0), -0.075, up)
+	var up: float = f.s.ap.up
+	a.ap_gamma = clampf((alt - f.pos.y) * 0.0012 * 130.0 / maxf(f.V, 60.0), f.s.ap.dn, up)
 
 func off():
 	on = false; tell("airbrake", false); a.release(f)

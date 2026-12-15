@@ -17,9 +17,11 @@ void fragment() {
 	float patch_ = texture(noise_tex, wp.xz / 5200.0 + t * 0.0008).r;
 	vec2 s = (a * mix(0.05, 0.20, near) + b * 0.10) * mix(0.6, 1.4, patch_);
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
-	vec2 uv = wp.x < 0.0 ? (wp.xz - o_a) / 12288.0 : (wp.xz - o_b) / 12288.0;
+	// the two islands nearest to the camera
+	vec2 ua = (wp.xz - o_a) / 12288.0, ub = (wp.xz - o_b) / 12288.0;
 	float h = -70.0;
-	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) h = wp.x < 0.0 ? textureLod(h_a, uv, 0.0).r : textureLod(h_b, uv, 0.0).r;
+	if (ua.x > 0.0 && ua.y > 0.0 && ua.x < 1.0 && ua.y < 1.0) h = textureLod(h_a, ua, 0.0).r;
+	else if (ub.x > 0.0 && ub.y > 0.0 && ub.x < 1.0 && ub.y < 1.0) h = textureLod(h_b, ub, 0.0).r;
 	float depth = max(-h, 0.0);
 	float light = dot(sun_col, vec3(0.33)) * max(sun_dir.y, 0.0) * 0.75 + dot(sky_top, vec3(0.5)) + dot(sky_hor, vec3(0.06));
 	vec3 deep = vec3(0.008, 0.045, 0.072), shal = vec3(0.035, 0.20, 0.20), bed = vec3(0.34, 0.33, 0.23);

@@ -11,7 +11,7 @@ func _ready():
 		["facing mountain B", 11700, 4500, 500, 0, 0.8], ["behind mountain B", 13500, -7800, 450, 190, 0.8], ["facing mountain A", -10500, 3500, 250, 0, 0.8], ["far corner", 24000, 15000, 1500, 120, 1.0], ["on final, too high", -18500, 2200, 1400, 90, 0.8]]
 	for id in Specs.ALL:
 		var s: Dictionary = Specs.ALL[id]; print(s.title)
-		for k in starts.size():
+		for k in (0 if "near" in OS.get_cmdline_user_args() else starts.size()):
 			for dest in [0, 1]:
 				var easy: bool = (k + dest) % 2 == 0; var land := k % 3 == 0; var c = starts[k]
 				var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = easy
@@ -32,6 +32,14 @@ func _ready():
 					var b0 := f.bank(); var p0 := f.pitch(); var jump := 0.0
 					for i in 360: a.update(f, 0, 0, 0, DT); f.step(DT); jump = maxf(jump, maxf(absf(f.bank() - b0), absf(f.pitch() - p0)))
 					ok(good and jump < 0.10, "HANDOVER " + info + " off centre %.0f m, %.0f deg, %.0f kt, then drifts %.1f deg" % [L.y, e, f.ias() * 1.944, rad_to_deg(jump)])
+		# switched on during an approach: straight in, no circle
+		for dest in ([0, 3, 4] if s.has("hook") else [1, 2]):
+			var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); q.ship = Map; q.place(Map.to_world(dest, Map.aim(dest) - 6450, 60, 6450 * tan(Map.glide(dest)) - s.wheels[1].y), Map.ISLANDS[dest].hdg, s.vref * 1.12)
+			q.flap_i = s.flaps.size() - 1; q.flap = 1.0; q.throttle = 0.5; q.n1 = 0.5; q.vel.y = -4.0; q.air_time = 9.0; q.step(DT)
+			var qp := Autopilot.new(q, qa, Map, dest, true); var qt := 0.0
+			while qt < 400.0 and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
+			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 and (qp.phase == "done" or dest == 4 and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
+		if "near" in OS.get_cmdline_user_args(): continue
 		# hold mode
 		var h := FlightModel.new(s, Map.height, Map.on_pavement); var ha := Assist.new(); h.place(Vector3(0, 900, 8000), 90, s.cruise); h.gear_down = false; h.gear = 0.0; h.n1 = 0.5; h.air_time = 9
 		var hp := Autopilot.new(h, ha, Map, 1); hp.mode = "hold"; hp.hdg_sel = 200.0; hp.alt_sel = 1500.0; hp.spd_sel = s.cruise * 0.9

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin
 uniform float gloss = 0.28;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 global uniform float night;
@@ -62,6 +62,42 @@ void fragment() {
 			c *= mix(1.0, 0.6, smoothstep(3.6, 5.6, p.z) * 0.6);
 			rough = 0.48;
 		}
+	} else if (mode == 3) {
+		float fz = max(fwidth(p.z), fwidth(p.y)); float w = max(fz, 0.015); float far = smoothstep(0.15, 0.45, fz);
+		c = mix(vec3(0.30, 0.315, 0.33), vec3(0.56), smoothstep(-1.6, -1.6 + w, p.y));
+		// wine red tail with a gold edge, and a thin line along the body
+		float sweep = p.z - 19.0 - p.y * 1.7;
+		c = mix(c, vec3(0.27, 0.018, 0.022), smoothstep(0.0, w, sweep)); c = mix(c, vec3(0.62, 0.40, 0.08), 1.0 - smoothstep(0.0, w, abs(sweep + 0.9) - 0.4));
+		c = mix(c, vec3(0.27, 0.018, 0.022), (1.0 - smoothstep(0.0, w, abs(p.y + 0.75) - 0.16)) * step(sweep, -1.3));
+		for (int i = 0; i < 2; i++) { // main deck and upper deck windows
+			float y = i == 0 ? 0.55 : 3.75; float z0 = i == 0 ? -26.5 : -23.8, z1 = i == 0 ? 25.0 : -7.0;
+			if (p.z > z0 && p.z < z1 && abs(p.x) > 1.2) {
+				float d = rbox(vec2((fract(p.z / 0.51) - 0.5) * 0.51, p.y - y), vec2(0.13, 0.19), 0.1);
+				float m = mix(fillm(d), step(abs(p.y - y), 0.19) * 0.42, far);
+				c = mix(c, vec3(0.02, 0.025, 0.03), m); rough = mix(rough, 0.08, m);
+				e += vec3(1.0, 0.75, 0.45) * m * night * 0.9 * step(0.25, fract(sin(floor(p.z / 0.51) * 12.7 + y) * 431.0));
+			}
+		}
+		for (int i = 0; i < 5; i++) { float d = abs(rbox(vec2(p.z - float[5](-24.0, -13.0, -1.0, 11.5, 23.2)[i], p.y - 0.15), vec2(0.55, 1.0), 0.14)) - 0.015; if (abs(p.x) > 1.0) c = mix(c, vec3(0.25), fillm(d) * 0.7); }
+		if (p.z < -26.2 && p.y > 3.0) { // flight deck
+			float d = max(max(4.02 + (p.z + 28.0) * 0.06 - p.y, p.y - 4.72 - (p.z + 28.0) * 0.06), p.z + 26.6);
+			float posts = min(min(abs(abs(p.x) - 0.03), abs(abs(p.x) - 1.02)), abs(p.z + 27.55)) - 0.05;
+			float m = fillm(max(d, -posts)); c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
+		}
+		c *= mix(0.93, 1.03, g);
+	} else if (mode == 4) {
+		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
+		if (COLOR.r > 0.9) {
+			c = vec3(0.030, 0.033, 0.040) * mix(0.8, 1.35, g);
+			vec2 pl = abs(fract(vec2(p.z / 1.3, p.x / 1.1)) - 0.5) * vec2(1.3, 1.1);
+			c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.008 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - smoothstep(0.04, 0.2, fz));
+			// cabin glass
+			if (p.z < -11.0 && p.z > -15.2 && p.y > 0.82 && abs(p.x) < 0.6) {
+				float d = max(max(0.86 - p.y, p.z + 13.0 - 0.0), -14.9 - p.z); float b = max(max(0.92 - p.y, p.z + 11.25), -12.45 - p.z);
+				float m = max(fillm(max(d, 0.03 - abs(p.x))), fillm(b) * step(0.25, abs(p.x))); c = mix(c, vec3(0.05, 0.06, 0.075), m); rough = mix(0.42, 0.04, m);
+			} else rough = 0.55;
+			c = mix(c, vec3(0.35, 0.02, 0.015), 0.8 * (1.0 - smoothstep(0.0, 0.02 + fz, abs(abs(p.x) - 3.4) - 0.02)) * step(-1.0, p.z) * step(p.z, 7.0) * step(0.0, p.y)); // walkway lines
+		}
 	} else c *= mix(0.92, 1.04, g);
-	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = 0.5; EMISSION = e;
+	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e;
 }

@@ -4,16 +4,16 @@ extends Node
 # -- --mouse        mouse flying, pointer and autopilot keys
 var main; var h; var bad := 0
 func wait(t: float): await get_tree().create_timer(t, true).timeout
-func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := false):
-	for k in {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = 1 if start == "Approach" else 0}.keys(): Settings.d[k] = {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = 1 if start == "Approach" else 0}[k]
+func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := false, from := 0):
+	for k in {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = from, to = 1 if from != 1 else 0}.keys(): Settings.d[k] = {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = from, to = 1 if from != 1 else 0}[k]
 	main.apply(); main.start(); await wait(0.4)
 func ok(c: bool, s: String): print("  PASS " if c else "  FAIL ", s); if not c: bad += 1
 func pics(dir: String):
-	for id in ["b737", "f16"]:
+	for id in Specs.ALL:
 		for s in [["Air", "Midday"], ["Approach", "Night"]]:
 			await go(id, s[0], s[1]); await wait(1.5); await h.snap("%s/p_%s_%s.jpg" % [dir, id, s[1]])
 			if s[1] == "Night" : continue
-			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if id == "b737" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
+			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if Specs.ALL[id].pit == "airliner" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
 				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
 func fovs(dir: String):
 	main.menu.tab = "Game"; main.menu.show_page("settings"); await wait(0.3)
@@ -29,7 +29,7 @@ func move(p: Vector2, rel := Vector2.ZERO):
 func button(b: int, down: bool, p: Vector2):
 	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = px(p); e.global_position = e.position; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
 func state() -> String:
-	var f = main.f; return str([f.thr, f.burner, f.flap_i, f.airbrake, f.rev_lever, main.assist.trim, f.parking, f.battery, f.run, f.gear_down, main.bright, main.map_range, Settings.d.metric, main.hud.muted, main.pilot != null, main.ap_mode, main.ap_land, main.sel_h, main.sel_a, main.sel_s, main.lights])
+	var f = main.f; return str([f.thr, f.burner, f.flap_i, f.airbrake, f.rev_lever, main.assist.trim, f.parking, f.battery, f.run, f.gear_down, main.bright, main.map_range, Settings.d.metric, main.hud.muted, main.pilot != null, main.ap_mode, main.ap_land, main.hud.dest, f.hook, f.chute, f.cat, main.sel_h, main.sel_a, main.sel_s, main.lights])
 ## The part a hand would reach for: the grip of a lever, the middle of anything else.
 func grip(c) -> Vector3:
 	var b: AABB = c.box; return c.node.transform * (b.get_center() if c.kind != "lever" else Vector3(b.get_center().x, b.get_center().y, b.end.z - 0.018))
@@ -39,13 +39,16 @@ func aim(c) -> Vector2:
 	await get_tree().process_frame; await get_tree().process_frame
 	return main.cam.unproject_position(main.pit.global_transform * p)
 func clicks():
-	for id in ["b737", "f16"]:
+	for id in Specs.ALL:
 		await go(id, "Air"); var pit = main.pit; var tri: TriangleMesh = pit.stat.mesh.generate_triangle_mesh(); print(Specs.ALL[id].title, ": ", pit.ctl.size(), " controls")
 		for c in pit.ctl:
-			var ground: bool = c.name == "Reverse thrust"
-			await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
+			var ground: bool = c.name in ["Reverse thrust", "Drag parachute"]
+			if c.name == "Catapult launch": await go(id, "Runway", "Midday", true, false, 4); main.f.throttle = 1.0; await wait(3.0)
+			else:
+				await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
 			if c.name == "Warning light": main.f.gear_down = false; main.f.gear = 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)
-			if c.name == "Fly to the other airport": main.ap_mode = "hold"
+			if c.name == "Fly to the destination": main.ap_mode = "hold"
+			if c.name == "Drag parachute": main.f.vel = main.f.q * Vector3(0, 0, -60)
 			if c.name == "Trim wheel": main.assist.easy = false
 			var p := await aim(c); await move(p)
 			var r := get_viewport().get_visible_rect(); var seen: bool = main.pit.hover == c
@@ -101,7 +104,7 @@ func trip():
 	for id in ["b737", "f16"]:
 		print(Specs.ALL[id].title); await go(id, "Runway"); Engine.time_scale = 4.0
 		for leg in 2:
-			var f = main.f; var from := Map.island_at(f.pos.x); f.throttle = 1.0; main.set_flaps(1)
+			var f = main.f; var from: int = Map.place_at(f.pos.x, f.pos.z); f.throttle = 1.0; main.set_flaps(1)
 			if leg == 1:      # turn round on the runway: placed by hand, the test is about the goal afterwards
 				f.place(Map.to_world(from, -1440, 0, f.rest_height()), Map.ISLANDS[from].hdg); f.flap_i = f.s.start_flap; f.throttle = 1.0; main.p1 = f.pos; main.q1 = f.q; main.rolled = 2.0
 			var t := 0.0

@@ -1,29 +1,68 @@
 extends Node
-# Where everything is. Values must match tools/bake.cpp.
+# Where everything is. Island values must match tools/bake.cpp. Islands come first, the ship is last.
 const N := 1536
 const CELL := 8.0
 const SIZE := N * CELL
+const LAND := 4                      # places 0..3 are islands
+const SHIP := 4
 const ISLANDS := [
 	{id = "a", name = "Verdant Bay", code = "VRB", center = Vector2(-11000, 0), rwy = Vector2(0, 2200), hdg = 90.0, elev = 14.0,
 		town = Vector2(-2300, 200), town_half = Vector2(520, 330), rock = Color(0.36, 0.33, 0.29), grass = Color(0.125, 0.158, 0.06), num = [9, 27]},
 	{id = "b", name = "Stonehaven", code = "STH", center = Vector2(11000, -2000), rwy = Vector2(-2500, 2750), hdg = 135.0, elev = 12.0,
 		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.40, 0.37, 0.34), grass = Color(0.155, 0.158, 0.07), num = [13, 31]},
+	{id = "c", name = "Coral Atoll", code = "CRL", center = Vector2(-34000, 46000), rwy = Vector2(0, 1500), hdg = 60.0, elev = 6.0, palms = true, sand = 3.4,
+		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.42, 0.38, 0.31), grass = Color(0.115, 0.175, 0.055), num = [6, 24]},
+	{id = "d", name = "Frostpeak", code = "FRP", center = Vector2(38000, 46000), rwy = Vector2.ZERO, hdg = 20.0, elev = 22.0, snow = 150.0,
+		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
+	# The ship's "runway" is its angled landing strip. The hull points 9 degrees further right.
+	{id = "ship", name = "Carrier", code = "CVN", ship = true, center = Vector2(2000, 28000), rwy = Vector2.ZERO, hdg = 80.0, elev = 20.0, num = [8, 26],
+		half = 115.0, aim = -46.0, glide = 3.6},
 ]
+# Ship frame: s along the hull towards the bow, t to starboard, origin amidships.
+const HULL_HDG := 89.0
+const STRIP := Vector2(-45.0, -12.0)                # middle of the landing strip in the ship frame
+const DECK := [Vector2(-165, -24), Vector2(-110, -33), Vector2(-60, -39), Vector2(45, -39), Vector2(70, -30), Vector2(100, -20), Vector2(165, -14), Vector2(165, 17), Vector2(110, 24), Vector2(70, 37), Vector2(-120, 37), Vector2(-135, 28), Vector2(-165, 26)]
+const WIRES := [-64.0, -52.0, -40.0, -28.0]         # along the landing strip
+const CAT := Vector2(58.0, 6.0); const CAT_LEN := 96.0   # catapult start in the ship frame, and its length
+var deck_poly := PackedVector2Array(DECK)
 const RWY_HALF := 1500.0
 const RWY_W := 22.5
 var h: Array[PackedFloat32Array] = []
 var grid := {}                       # 64 m cell -> building boxes
 
 func _ready():
-	for i in ISLANDS:
-		h.append(FileAccess.get_file_as_bytes("res://baked/%s_height.bin" % i.id).to_float32_array())
+	for i in LAND: h.append(FileAccess.get_file_as_bytes("res://baked/%s_height.bin" % ISLANDS[i].id).to_float32_array())
 
 func origin(i: int) -> Vector2: return ISLANDS[i].center - Vector2(SIZE, SIZE) * 0.5
-func island_at(x: float) -> int: return 0 if x < 0.0 else 1
+## The island whose quarter of the sea this is. Cheap, because the physics asks many times per step.
+func quarter(x: float, z: float) -> int: return (0 if x < 0.0 else 1) + (2 if z > 24000.0 else 0)
+func is_ship(i: int) -> bool: return i == SHIP
+## Nearest place.
+func place_at(x: float, z: float) -> int:
+	var p := Vector2(x, z); var i := quarter(x, z)
+	return SHIP if p.distance_squared_to(ISLANDS[SHIP].center) < p.distance_squared_to(ISLANDS[i].center) else i
+func aim(i: int) -> float: return ISLANDS[i].get("aim", -1150.0)        # touchdown point along the runway
+func glide(i: int) -> float: return deg_to_rad(ISLANDS[i].get("glide", 3.0))
+func half(i: int) -> float: return ISLANDS[i].get("half", RWY_HALF)
+func runway_name(i: int, e: float) -> String: return "Flight deck" if is_ship(i) else "Runway %02d" % ISLANDS[i].num[0 if e > 0.0 else 1]
+func dist(a: int, b: int) -> float: return ISLANDS[a].center.distance_to(ISLANDS[b].center)
+
+# ---- the ship
+func to_ship(x: float, z: float) -> Vector2:
+	var a := deg_to_rad(HULL_HDG); var d := Vector2(sin(a), -cos(a)); var p: Vector2 = Vector2(x, z) - ISLANDS[SHIP].center
+	return Vector2(p.dot(d), p.dot(Vector2(-d.y, d.x))) + STRIP
+func ship_world(s: float, t: float, y := 0.0) -> Vector3:
+	var a := deg_to_rad(HULL_HDG); var d := Vector2(sin(a), -cos(a)); var q := Vector2(s, t) - STRIP; var p: Vector2 = ISLANDS[SHIP].center + d * q.x + Vector2(-d.y, d.x) * q.y
+	return Vector3(p.x, ISLANDS[SHIP].elev + y, p.y)
+func ship_frame() -> Transform3D: return Transform3D(Basis(Vector3.UP, -deg_to_rad(HULL_HDG)), ship_world(0, 0))
+func on_deck(x: float, z: float) -> bool:
+	if absf(x - 2000.0) > 260.0 or absf(z - 28000.0) > 260.0: return false
+	return Geometry2D.is_point_in_polygon(to_ship(x, z), deck_poly)
 
 ## Terrain height, negative under the sea.
 func height(x: float, z: float) -> float:
-	var i := 0 if x < 0.0 else 1
+	if on_deck(x, z): return ISLANDS[SHIP].elev
+	var i := quarter(x, z)
 	var o: Vector2 = ISLANDS[i].center
 	var fx := (x - o.x + SIZE * 0.5) / CELL
 	var fz := (z - o.y + SIZE * 0.5) / CELL
@@ -51,7 +90,8 @@ func frame(i: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -deg_to_rad(ISLANDS[i].hdg)), to_world(i, 0, 0))
 
 func on_pavement(x: float, z: float) -> bool:
-	var p := to_local(island_at(x), x, z)
+	if on_deck(x, z): return true
+	var p := to_local(quarter(x, z), x, z)
 	if absf(p.x) < RWY_HALF + 60.0 and absf(p.y) < RWY_W + 7.0: return true
 	if absf(p.x) < 1495.0 and absf(p.y + 180.0) < 14.0: return true
 	if p.y < 0.0 and p.y > -190.0:

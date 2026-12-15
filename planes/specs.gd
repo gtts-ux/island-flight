@@ -1,9 +1,11 @@
 class_name Specs
 # All plane numbers live here. Axes: x right, y up, z back. Control power is per full deflection.
 # Inertia order: pitch (x), yaw (y), roll (z).
+# ap: autopilot habits. far: where the final approach starts, up/dn: steepest climb and descent, alt: highest cruise, slow: speed before the approach, from slow_d metres out.
+# wave: transonic drag, wcap its limit, wfall how fast it fades again when supersonic. ram: thrust gained per Mach above 0.8. mne: highest Mach.
 const ALL := {
 	"b737": {
-		title = "Boeing 737", kind = "Airliner", blurb = "65 tonnes, two engines. Heavy and steady: plan ahead and use flaps.",
+		title = "Boeing 737", short = "737", kind = "Airliner", blurb = "65 tonnes, two engines. Heavy and steady: plan ahead and use flaps.",
 		mass = 65000.0, I = Vector3(3.8e6, 4.9e6, 1.25e6), S = 124.6, b = 34.3, c = 3.96,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.022, K = 0.042, flap_CL = 1.0, flap_CD = 0.055, gear_CD = 0.020,
 		brake_CD = 0.05, brake_CL = -0.35, mcrit = 0.78, wave = 12.0, CYb = 0.9,
@@ -13,10 +15,11 @@ const ALL := {
 		wheels = [Vector3(0, -3.75, -14.2), Vector3(-2.86, -3.75, 1.15), Vector3(2.86, -3.75, 1.15)], k = [5.0e5, 1.3e6, 1.3e6], steer = 0.9,
 		body = [Vector3(0, -0.4, -18.5), Vector3(0, -0.9, 13.5), Vector3(0, 1.2, 19.5), Vector3(-17.1, 0.2, 4.6), Vector3(17.1, 0.2, 4.6), Vector3(-4.9, -2.75, -3.2), Vector3(4.9, -2.75, -3.2), Vector3(0, -2.05, 0), Vector3(0, 9.4, 18.5)],
 		nmax = 2.3, nmin = 0.2, dn = 0.55, gam = 22.0, bank = 35.0, pmax = 22.0, amax = 11.5, tail = 9.0, sink_ok = 4.2, fbw = false,
-		vr = 74.0, vref = 72.0, cruise = 135.0, chase = 46.0, eye = Vector3(-0.42, 1.15, -16.2), start_flap = 1,
+		vr = 74.0, vref = 72.0, cruise = 135.0, chase = 46.0, eye = Vector3(-0.42, 1.15, -16.2), start_flap = 1, pit = "airliner", wcap = 0.4,
+		ap = {far = 13000.0, bank = 0.5, climb = 0.07, up = 0.105, dn = -0.075, alt = 2600.0, slow = 125.0, slow_d = 9000.0},
 	},
 	"f16": {
-		title = "F-16 style fighter", kind = "Jet fighter", blurb = "12 tonnes with afterburner. Fast, sharp and happy upside down.",
+		title = "F-16 style fighter", short = "Fighter", kind = "Jet fighter", blurb = "12 tonnes with afterburner. Fast, sharp and happy upside down.",
 		mass = 12000.0, I = Vector3(75700.0, 85500.0, 12900.0), S = 27.87, b = 9.14, c = 3.45,
 		CL0 = 0.05, CLa = 3.7, stall = 25.0, CD0 = 0.019, K = 0.125, flap_CL = 0.25, flap_CD = 0.03, gear_CD = 0.028,
 		brake_CD = 0.085, brake_CL = 0.0, mcrit = 0.9, wave = 1.6, CYb = 1.1,
@@ -26,6 +29,35 @@ const ALL := {
 		wheels = [Vector3(0, -2.02, -3.3), Vector3(-1.2, -2.02, 0.62), Vector3(1.2, -2.02, 0.62)], k = [9.0e4, 2.6e5, 2.6e5], steer = 0.6,
 		body = [Vector3(0, -0.1, -8.6), Vector3(0, -0.35, 5.9), Vector3(-4.7, 0.05, 1.8), Vector3(4.7, 0.05, 1.8), Vector3(0, -1.05, -1.5), Vector3(0, 3.1, 5.2)],
 		nmax = 9.0, nmin = -3.0, dn = 3.2, gam = 65.0, bank = 68.0, pmax = 150.0, amax = 19.0, tail = 11.0, sink_ok = 4.8, fbw = true,
-		vr = 74.0, vref = 80.0, cruise = 210.0, chase = 19.0, eye = Vector3(0, 0.95, -4.3), start_flap = 1,
+		vr = 74.0, vref = 80.0, cruise = 210.0, chase = 19.0, eye = Vector3(0, 0.95, -4.3), start_flap = 1, pit = "fighter", wcap = 0.035, hud = true, hook = true,
+		ap = {far = 10500.0, bank = 0.85, climb = 0.16, up = 0.22, dn = -0.075, alt = 3200.0, slow = 125.0, slow_d = 9000.0},
+	},
+	"b747": {
+		title = "Boeing 747", short = "747", kind = "Airliner", blurb = "290 tonnes, four engines. Enormous and slow to react: start every turn early.",
+		mass = 290000.0, I = Vector3(4.5e7, 6.7e7, 2.5e7), S = 525.0, b = 64.4, c = 8.3,
+		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.019, K = 0.045, flap_CL = 1.05, flap_CD = 0.055, gear_CD = 0.018,
+		brake_CD = 0.045, brake_CL = -0.35, mcrit = 0.84, wave = 12.0, CYb = 0.9,
+		Cm0 = 0.052, Cma = -1.0, Cmq = -22.0, Cmde = 0.58, Clb = -0.10, Clp = -0.45, Clda = 0.046, Cnb = 0.14, Cnr = -0.22, Cndr = 0.085, Cnda = -0.007,
+		engines = [-20.8, -11.7, 11.7, 20.8], start_time = 16.0, thrust = 1080000.0, ab = 0.0, reverse = 0.38, spool = 0.28, thrust_y = -2.0,
+		flaps = [0.0, 0.35, 0.65, 1.0], flap_names = ["UP", "10", "20", "30"], vfe = 110.0, vle = 139.0, vne = 190.0, gear_time = 8.0,
+		wheels = [Vector3(0, -5.45, -24.0), Vector3(-4.6, -5.45, 2.2), Vector3(4.6, -5.45, 2.2)], k = [2.2e6, 5.8e6, 5.8e6], steer = 0.9,
+		body = [Vector3(0, -0.6, -31.0), Vector3(0, -1.2, 22.0), Vector3(0, 1.8, 36.5), Vector3(-32.0, 1.9, 13.2), Vector3(32.0, 1.9, 13.2), Vector3(-20.8, -2.9, 0.0), Vector3(20.8, -2.9, 0.0), Vector3(-11.7, -3.9, -7.5), Vector3(11.7, -3.9, -7.5), Vector3(0, -3.5, 0), Vector3(0, 13.4, 34.0)],
+		nmax = 2.2, nmin = 0.2, dn = 0.5, gam = 20.0, bank = 32.0, pmax = 15.0, amax = 11.5, tail = 9.5, sink_ok = 4.2, fbw = false,
+		vr = 82.0, vref = 77.0, cruise = 140.0, chase = 88.0, eye = Vector3(-0.52, 4.75, -26.6), start_flap = 1, pit = "airliner", wcap = 0.4,
+		ap = {far = 14500.0, bank = 0.45, climb = 0.06, up = 0.09, dn = -0.07, alt = 2600.0, slow = 125.0, slow_d = 12000.0},
+	},
+	"sr71": {
+		title = "Blackbird", short = "Blackbird", kind = "Spy plane", blurb = "Faster than Mach 3, but only above 60,000 ft. Turns need a lot of sky.",
+		mass = 45000.0, I = Vector3(2.4e6, 2.7e6, 3.5e5), S = 167.0, b = 16.9, c = 11.5,
+		CL0 = 0.02, CLa = 2.4, stall = 24.0, CD0 = 0.0095, K = 0.34, flap_CL = 0.0, flap_CD = 0.0, gear_CD = 0.012,
+		brake_CD = 0.03, brake_CL = 0.0, mcrit = 0.92, wave = 0.6, CYb = 0.7,
+		Cm0 = 0.0, Cma = -0.10, Cmq = -2.4, Cmde = 0.17, Clb = -0.05, Clp = -0.26, Clda = 0.034, Cnb = 0.10, Cnr = -0.26, Cndr = 0.055, Cnda = 0.0,
+		engines = [-5.45, 5.45], start_time = 12.0, thrust = 230000.0, ab = 250000.0, reverse = 0.0, spool = 0.45, thrust_y = 0.0, ram = 0.75, mne = 3.35, chute = 36.0,
+		flaps = [0.0], flap_names = ["NONE"], vfe = 160.0, vle = 160.0, vne = 275.0, gear_time = 5.0,
+		wheels = [Vector3(0, -2.95, -9.6), Vector3(-2.7, -2.95, 1.7), Vector3(2.7, -2.95, 1.7)], k = [3.4e5, 9.2e5, 9.2e5], steer = 0.8,
+		body = [Vector3(0, 0.0, -19.4), Vector3(0, 0.1, 12.4), Vector3(-8.3, 0.0, 8.0), Vector3(8.3, 0.0, 8.0), Vector3(-5.45, -0.85, 1.0), Vector3(5.45, -0.85, 1.0), Vector3(0, -0.75, -4.0), Vector3(-4.9, 3.2, 9.5), Vector3(4.9, 3.2, 9.5)],
+		nmax = 3.0, nmin = -0.5, dn = 1.1, gam = 40.0, bank = 45.0, pmax = 55.0, amax = 16.0, tail = 12.0, sink_ok = 4.4, fbw = true,
+		vr = 95.0, vref = 98.0, cruise = 210.0, chase = 44.0, eye = Vector3(0, 0.98, -13.1), start_flap = 0, pit = "fighter", wcap = 0.026, wfall = 2.6, gear_arm = 1.7, air = [21000.0, 840.0],
+		ap = {far = 22000.0, bank = 0.6, climb = 0.16, up = 0.20, dn = -0.16, alt = 6000.0, slow = 135.0, slow_d = 26000.0},
 	},
 }

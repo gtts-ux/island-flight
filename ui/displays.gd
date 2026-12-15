@@ -5,7 +5,7 @@ static var land := []
 func _ready(): clip_contents = true; font = Kit.font(); bold = Kit.font(true)
 static func coast() -> Array:     # small land pictures for the map
 	if land.is_empty():
-		for i in 2:
+		for i in Map.LAND:
 			var im := Image.create(96, 96, false, Image.FORMAT_RGBA8)
 			for y in 96:
 				for x in 96:
@@ -45,7 +45,9 @@ func _pfd():
 func _map():
 	var c := size * 0.5; var k: float = size.x * 0.5 / m.map_range; var at := Vector2(f.pos.x, f.pos.z)
 	for r in [0.5, 1.0]: draw_arc(c, size.x * 0.5 * r - 2, 0, TAU, 48, Color(1, 1, 1, 0.22), 1.5)
-	for i in 2:
+	for i in Map.ISLANDS.size():
+		if Map.is_ship(i):
+			var S := (Vector2(Map.ISLANDS[i].center) - at) * k + c; var hd := deg_to_rad(Map.HULL_HDG); draw_line(S - Vector2(0, 7).rotated(hd), S + Vector2(0, 7).rotated(hd), Color.WHITE, 5.0); txt(S + Vector2(0, -12), Map.ISLANDS[i].code, 20, Color(0.35, 0.9, 1) if i == dest else Kit.INK, 1, true); continue
 		var o := (Map.origin(i) - at) * k + c; draw_texture_rect(coast()[i], Rect2(o, Vector2.ONE * Map.SIZE * k), false)
 		var a := Map.to_world(i, -1500, 0); var b := Map.to_world(i, 1500, 0); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c
 		draw_line(A, B, Color.WHITE, 4.0); txt((A + B) * 0.5 + Vector2(0, -12), Map.ISLANDS[i].code, 20, Color(0.35, 0.9, 1) if i == dest else Kit.INK, 1, true)
@@ -63,14 +65,18 @@ func _map():
 func _eng():
 	var n := f.thr.size(); var G := Color(0.45, 1, 0.55); txt(Vector2(size.x * 0.5, 24), "ENGINE", 19, Kit.DIM, 1)
 	for i in n:
-		var x := size.x * (0.5 if n == 1 else 0.28 + 0.44 * i); var c := Vector2(x, 88); var on := f.lit(i)
-		draw_arc(c, 46, PI * 0.75, PI * 2.25, 30, Color(1, 1, 1, 0.25), 8.0); var v: float = (0.2 + 0.8 * f.en1[i]) * f.spin[i]
-		if v > 0.02: draw_arc(c, 46, PI * 0.75, PI * (0.75 + 1.5 * v), 30, Color(1, 0.35, 0.1) if f.ab > 0.1 else G if on else Kit.AMBER, 8.0)
-		txt(c + Vector2(0, 8), "%d" % roundi(v * 100), 26, Kit.INK, 1, true)
-		var st := "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, 52), st, 18, G if st == "RUN" else Kit.AMBER, 1)
+		var wide := 46.0 if n < 3 else 31.0; var x := size.x * (0.5 if n == 1 else 0.28 + 0.44 * i if n == 2 else 0.13 + 0.247 * i); var c := Vector2(x, 88); var on := f.lit(i)
+		draw_arc(c, wide, PI * 0.75, PI * 2.25, 30, Color(1, 1, 1, 0.25), 8.0); var v: float = (0.2 + 0.8 * f.en1[i]) * f.spin[i]
+		if v > 0.02: draw_arc(c, wide, PI * 0.75, PI * (0.75 + 1.5 * v), 30, Color(1, 0.35, 0.1) if f.ab > 0.1 else G if on else Kit.AMBER, 8.0)
+		txt(c + Vector2(0, 8), "%d" % roundi(v * 100), 26 if n < 3 else 20, Kit.INK, 1, true)
+		var st := "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, 52), st, 18 if n < 3 else 14, G if st == "RUN" else Kit.AMBER, 1)
 	var y := 176.0
-	for r in [["FLAPS", "JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i], f.flap > 0.01], ["GEAR", "JAMMED" if f.gear_broken else "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING", f.gear > 0.98], ["AIRBRAKE", "OUT" if f.spoil > 0.1 else "IN", f.spoil > 0.1], ["PARK BRAKE", "SET" if f.parking else "OFF", f.parking], ["LIGHTS", "ON" if m.lights.landing else "OFF", m.lights.landing]]:
+	var first := ["FLAPS", "JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i], f.flap > 0.01]
+	if f.s.has("chute"): first = ["PARACHUTE", "OUT" if f.chute else "PACKED", f.chute]
+	for r in [first, ["GEAR", "JAMMED" if f.gear_broken else "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING", f.gear > 0.98], ["AIRBRAKE", "OUT" if f.spoil > 0.1 else "IN", f.spoil > 0.1], ["PARK BRAKE", "SET" if f.parking else "OFF", f.parking], ["LIGHTS", "ON" if m.lights.landing else "OFF", m.lights.landing]]:
 		txt(Vector2(12, y), r[0], 18, Kit.DIM); txt(Vector2(size.x - 10, y), r[1], 20, G if r[2] else Kit.INK, 2, true); y += 29
+	if f.s.has("hook"): txt(Vector2(12, y), "HOOK", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "DOWN" if f.hook else "UP", 20, G if f.hook else Kit.INK, 2, true)
+	if f.s.has("chute"): txt(Vector2(12, y), "MACH", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "%.2f" % f.mach, 22, G if f.mach > 1.0 else Kit.INK, 2, true)
 	if not f.s.fbw: txt(Vector2(12, y), "TRIM", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "%+d" % roundi(m.assist.trim * 100), 20, Kit.INK, 2, true)
 	if m.warn_on(): draw_rect(Rect2(0, size.y - 34, size.x, 34), Color(0.7, 0.08, 0.04)); txt(Vector2(size.x * 0.5, size.y - 10), m.warning(), 19, Color.WHITE, 1, true)
 func _ap():

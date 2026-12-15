@@ -8,7 +8,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec2 origin; uniform vec2 ap_pos; uniform vec2 ap_dir;
 uniform vec2 town_pos; uniform vec2 town_half;
 uniform vec3 rock_col : source_color; uniform vec3 grass_col;
-uniform int num_a; uniform int num_b;
+uniform int num_a; uniform int num_b; uniform float snow = 9999.0; uniform float sand_h = 3.0;
 global uniform float night;
 const float SIZE = 12288.0;
 varying vec3 wp;
@@ -62,7 +62,13 @@ void fragment() {
 	float rk = smoothstep(0.13, 0.27, slope + (ns.r - 0.5) * 0.16 + max(h - 620.0, 0.0) / 2600.0);
 	vec3 c = mix(g, r, rk);
 	vec3 sand = vec3(0.50, 0.41, 0.27) * dt.b;
-	c = mix(c, sand, (1.0 - smoothstep(3.0, 6.5, h + (ns.r - 0.5) * 4.0)) * (1.0 - smoothstep(0.1, 0.25, slope)));
+	c = mix(c, sand, (1.0 - smoothstep(sand_h, sand_h + 3.5, h + (ns.r - 0.5) * 4.0)) * (1.0 - smoothstep(0.1, 0.25, slope)));
+	if (snow < 9000.0) { // patches low down, a full cover high up, bare rock where it is too steep to hold
+		float line = h + (ns.r - 0.5) * 130.0 + (nz.g - 0.5) * 160.0 + (dt.r - 1.0) * 40.0;
+		float sn = smoothstep(snow - 90.0, snow + 110.0, line) * (1.0 - smoothstep(0.24, 0.42, slope + (d2.g - 0.5) * 0.12 - h / 9000.0));
+		sn = max(sn, smoothstep(0.53, 0.66, ns.g * 0.6 + nm.r * 0.45) * 0.55 * smoothstep(6.0, 20.0, h) * (1.0 - forest) * mix(1.0, 0.3, smoothstep(400.0, 3000.0, length(wp - CAMERA_POSITION_WORLD))));
+		c = mix(c, vec3(0.66, 0.71, 0.78) * mix(0.9, 1.06, d1.g), sn);
+	}
 	c *= mix(0.55, 1.0, smoothstep(-0.3, 1.3, h)); // wet edge
 	c *= mix(0.45, 1.0, sf.b);
 	vec3 emi = vec3(0.0);

@@ -124,7 +124,7 @@ func _systems(H: float):
 	txt(Vector2(86, y + 14), "Throttle %d%%" % roundi(f.throttle * 100) + ("  BURNER" if f.ab > 0.1 else "  REVERSE" if f.reverse > 0.3 else ""), 16)
 	var gs := "JAMMED" if f.gear_broken else "moving" if f.gear > 0.02 and f.gear < 0.98 else "DOWN" if f.gear > 0.5 else "up"
 	txt(Vector2(86, y + 37), "Gear " + gs, 16, Color(0.45, 1, 0.55) if gs == "DOWN" else Kit.INK)
-	txt(Vector2(86, y + 60), "Flaps " + ("JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i]), 16)
+	txt(Vector2(86, y + 60), ("Hook " + ("DOWN" if f.hook else "up") + "   " if f.s.has("hook") else "Mach %.2f" % f.mach if f.s.has("chute") else "") + ("" if f.s.flaps.size() < 2 else "Flaps " + ("JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i])), 16)
 	txt(Vector2(86, y + 83), "Airbrake " + ("OUT" if f.spoil > 0.1 else "in"), 16, Kit.AMBER if f.spoil > 0.1 else Kit.INK)
 	txt(Vector2(86, y + 106), ("Easy" if mode_easy else "Realistic") + ("   Trim %+d" % roundi(trim * 100) if not mode_easy and not f.s.fbw else "") + ("   BRAKE" if f.brake > 0.1 else ""), 16, Kit.DIM)
 
@@ -134,7 +134,8 @@ func _nav(W: float, H: float):
 	txt(r.position + Vector2(14, 46), ("%.1f km" % (d / 1000.0)) if Settings.d.metric else ("%.1f nm" % (d / 1852.0)), 16)
 	# approach guide for the runway end we are facing
 	var L := Map.to_local(dest, f.pos.x, f.pos.z); var hd := deg_to_rad(Map.ISLANDS[dest].hdg); var s := 1.0 if cos(deg_to_rad(f.heading()) - hd) > 0 else -1.0
-	txt(r.position + Vector2(14, 68), "Runway %02d" % Map.ISLANDS[dest].num[0 if s > 0 else 1], 16, Kit.DIM)
+	if Map.is_ship(dest): s = 1.0
+	txt(r.position + Vector2(14, 68), Map.runway_name(dest, s), 16, Kit.DIM)
 	var c := r.position + Vector2(180, 72)
 	draw_rect(Rect2(c - Vector2(44, 44), Vector2(88, 88)), Color(1, 1, 1, 0.07))
 	draw_line(c - Vector2(44, 0), c + Vector2(44, 0), Color(1, 1, 1, 0.25), 1.0); draw_line(c - Vector2(0, 44), c + Vector2(0, 44), Color(1, 1, 1, 0.25), 1.0)
@@ -147,9 +148,9 @@ func _nav(W: float, H: float):
 
 ## Where the approach path is, seen from the plane: [right, down] from -1 to 1, or empty when not lined up.
 func guide() -> Array:
-	var L := Map.to_local(dest, f.pos.x, f.pos.z); var s := 1.0 if cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0; var x := -1150.0 - L.x * s
-	if x < 100.0 or x > 22000.0 or absf(L.y) > x * 0.7 + 200.0: return []
-	var lat := rad_to_deg(atan2(L.y * s, x + 2500.0)); var gl := rad_to_deg(atan2(f.pos.y + f.s.wheels[1].y - Map.ISLANDS[dest].elev, x)) - 3.0
+	var L := Map.to_local(dest, f.pos.x, f.pos.z); var s := 1.0 if Map.is_ship(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0; var x := Map.aim(dest) - L.x * s
+	if x < (30.0 if Map.is_ship(dest) else 100.0) or x > 22000.0 or absf(L.y) > x * 0.7 + 200.0: return []
+	var lat := rad_to_deg(atan2(L.y * s, x + (250.0 if Map.is_ship(dest) else 2500.0))); var gl := rad_to_deg(atan2(f.pos.y + f.s.wheels[1].y - Map.ISLANDS[dest].elev, x)) - rad_to_deg(Map.glide(dest))
 	return [clampf(-lat / 4.0, -1, 1), clampf(gl / 1.5, -1, 1)]
 
 func _overlay(W: float, H: float):
@@ -163,16 +164,22 @@ func _overlay(W: float, H: float):
 		var p := tip_at + Vector2(18, 26); var w := width(tip, 18, font); p.x = minf(p.x, W - w - 24); p.y = minf(p.y, H - 20)
 		draw_rect(Rect2(p - Vector2(9, 20), Vector2(w + 18, 29)), Color(Kit.NAVY, 0.92)); txt(p, tip, 18)
 
-func warning() -> String:
-	var w := ""
-	if f == null: return w
-	if f.stalled: w = "STALL: push the nose down"
-	elif f.contact == 0 and f.V > 30:
-		if f.vel.y < -6.0 and f.agl / -f.vel.y < (6.0 if f.gear < 0.9 else 3.0) and f.agl > 0: w = "PULL UP"
-		elif not mode_easy and (f.flap > 0.3 and f.ias() > f.s.vfe or f.gear > 0.1 and f.ias() > f.s.vle): w = "TOO FAST for " + ("flaps" if f.flap > 0.3 and f.ias() > f.s.vfe else "landing gear")
-		elif f.agl < 150 and f.gear < 0.5 and f.vel.y < -1.0 and f.V < f.s.vref * 1.4: w = "LANDING GEAR IS UP"
-		elif f.ias() > f.s.vne: w = "OVERSPEED"
-	return w
+func warning() -> String: return alert()[1]
+## The most urgent problem: [voice line, text], or two empty strings.
+func alert() -> Array:
+	if f == null: return ["", ""]
+	if f.stalled: return ["stall", "STALL: push the nose down"]
+	if f.contact > 0 or f.V < 30 or f.agl <= 0: return ["", ""]
+	var down := -f.vel.y; var n: int = f.s.flaps.size()
+	if down > 6.0 and f.agl / down < (6.0 if f.gear < 0.9 else 3.0): return ["pull_up", "PULL UP"]
+	if down > 6.5 + f.agl * 0.035 and f.agl < 300: return ["sink_rate", "SINK RATE"]
+	if not mode_easy and f.flap > 0.3 and f.ias() > f.s.vfe: return ["overspeed", "TOO FAST for flaps"]
+	if not mode_easy and f.gear > 0.1 and f.ias() > f.s.vle: return ["overspeed", "TOO FAST for landing gear"]
+	if f.agl < 150 and f.gear < 0.5 and down > 1.0 and f.V < f.s.vref * 1.4: return ["too_low_gear", "LANDING GEAR IS UP"]
+	if f.agl < 75 and down > 1.0 and n > 1 and f.flap_i < maxi(n - 2, 1) and f.V < f.s.vref * 1.6 and not f.flaps_broken: return ["too_low_flaps", "FLAPS ARE NOT DOWN"]
+	if not f.s.fbw and absf(f.bank()) > deg_to_rad(42.0 if f.agl > 60 else 25.0): return ["bank_angle", "BANK ANGLE"]
+	if f.ias() > f.s.vne or f.mach > f.s.get("mne", 9.0): return ["overspeed", "OVERSPEED"]
+	return ["", ""]
 var muted := ""
 func _warn(W: float, H: float):
 	var w := warning()

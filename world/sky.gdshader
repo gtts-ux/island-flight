@@ -1,10 +1,11 @@
 shader_type sky;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir; uniform vec3 sun_col; uniform vec3 sky_top; uniform vec3 sky_hor; uniform vec3 fog_col;
+global uniform float high;   // 0 low down, 1 at the edge of space
 uniform float stars = 0.0; uniform float cover = 0.5;
 void sky() {
 	vec3 d = EYEDIR; float y = max(d.y, 0.0);
-	vec3 c = mix(sky_hor, sky_top, 1.0 - exp(-y * 3.6));
+	vec3 c = mix(sky_hor, sky_top, 1.0 - exp(-y * mix(3.6, 9.0, high))); c *= mix(1.0, 0.14, high * smoothstep(0.0, 0.45, y));
 	float sd = max(dot(d, sun_dir), 0.0);
 	c += sun_col * (pow(sd, 6.0) * 0.06 + pow(sd, 60.0) * 0.14);
 	if (!AT_CUBEMAP_PASS) {
@@ -14,11 +15,11 @@ void sky() {
 			vec3 f = fract(d * 210.0) - 0.5;
 			c += step(0.9965, h) * smoothstep(0.35, 0.0, length(f)) * stars * fract(h * 771.0) * 0.9 * smoothstep(0.02, 0.3, y);
 		}
-		if (y > 0.015) { // thin high cloud layer
+		if (y > 0.015 && high < 0.95) { // thin high cloud layer
 			vec2 p = d.xz / (d.y + 0.07);
 			float n = texture(noise_tex, p * vec2(0.055, 0.11)).r * 0.65 + texture(noise_tex, p * vec2(0.23, 0.37) + 0.3).r * 0.35;
 			float m = smoothstep(0.50, 0.80, n + (cover - 0.5) * 0.5) * smoothstep(0.015, 0.22, y);
-			c = mix(c, sky_hor * 0.7 + sun_col * (0.22 + 0.5 * pow(sd, 8.0)), m * 0.62);
+			c = mix(c, sky_hor * 0.7 + sun_col * (0.22 + 0.5 * pow(sd, 8.0)), m * 0.62 * (1.0 - high));
 		}
 	}
 	c = mix(fog_col, c, smoothstep(-0.005, 0.075, d.y));

@@ -9,18 +9,19 @@ const PRESETS := {
 }
 const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
-	plane = "b737", airport = 0, start = "Runway", tod = "Morning", easy = true}
+	voice = true, voice_vol = 0.9, plane = "b737", airport = 0, to = 1, start = "Runway", tod = "Morning", easy = true}
 # action: [label, key, second key, pad button or -1, pad axis, axis sign]
 const ACTIONS := {
 	pitch_up = ["Nose up", KEY_S, KEY_DOWN, -1, JOY_AXIS_LEFT_Y, 1], pitch_down = ["Nose down", KEY_W, KEY_UP, -1, JOY_AXIS_LEFT_Y, -1],
 	roll_left = ["Roll left", KEY_A, KEY_LEFT, -1, JOY_AXIS_LEFT_X, -1], roll_right = ["Roll right", KEY_D, KEY_RIGHT, -1, JOY_AXIS_LEFT_X, 1],
 	yaw_left = ["Rudder / steer left", KEY_Q, 0, JOY_BUTTON_LEFT_SHOULDER, -1, 0], yaw_right = ["Rudder / steer right", KEY_E, 0, JOY_BUTTON_RIGHT_SHOULDER, -1, 0],
 	throttle_up = ["Throttle up", KEY_SHIFT, KEY_EQUAL, -1, JOY_AXIS_TRIGGER_RIGHT, 1], throttle_down = ["Throttle down", KEY_CTRL, KEY_MINUS, -1, JOY_AXIS_TRIGGER_LEFT, 1],
-	burner = ["Afterburner (fighter)", KEY_TAB, 0, JOY_BUTTON_LEFT_STICK, -1, 0], gear = ["Landing gear", KEY_G, 0, JOY_BUTTON_X, -1, 0],
+	burner = ["Afterburner", KEY_TAB, 0, JOY_BUTTON_LEFT_STICK, -1, 0], gear = ["Landing gear", KEY_G, 0, JOY_BUTTON_X, -1, 0],
 	flaps_down = ["Flaps down", KEY_F, 0, JOY_BUTTON_DPAD_DOWN, -1, 0], flaps_up = ["Flaps up", KEY_V, 0, JOY_BUTTON_DPAD_UP, -1, 0],
-	airbrake = ["Airbrake / spoilers", KEY_B, 0, JOY_BUTTON_B, -1, 0], brake = ["Wheel brakes", KEY_SPACE, 0, JOY_BUTTON_A, -1, 0],
-	trim_up = ["Trim nose up (Realistic 737)", KEY_PERIOD, 0, JOY_BUTTON_DPAD_LEFT, -1, 0], trim_down = ["Trim nose down (Realistic 737)", KEY_COMMA, 0, JOY_BUTTON_DPAD_RIGHT, -1, 0],
-	autopilot = ["Autopilot to the other airport", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
+	airbrake = ["Airbrake / spoilers", KEY_B, 0, JOY_BUTTON_B, -1, 0], brake = ["Wheel brakes / catapult launch", KEY_SPACE, 0, JOY_BUTTON_A, -1, 0],
+	hook = ["Carrier hook / drag parachute", KEY_J, 0, -1, -1, 0], dest = ["Next destination", KEY_N, 0, -1, -1, 0],
+	trim_up = ["Trim nose up (Realistic airliners)", KEY_PERIOD, 0, JOY_BUTTON_DPAD_LEFT, -1, 0], trim_down = ["Trim nose down (Realistic airliners)", KEY_COMMA, 0, JOY_BUTTON_DPAD_RIGHT, -1, 0],
+	autopilot = ["Autopilot on / off", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
 	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
 	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, KEY_P, JOY_BUTTON_START, -1, 0],
@@ -42,8 +43,14 @@ func _ready():
 	else:
 		for a in ACTIONS: keys[a] = ACTIONS[a][1]
 	if not Specs.ALL.has(d.plane): d.plane = DEFAULTS.plane
-	d.airport = clampi(d.airport, 0, 1); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)
+	route(); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)
 	bind()
+
+## Keeps From and To possible: two different places, and the carrier only for planes with a hook.
+func route():
+	var last := Map.SHIP if Specs.ALL[d.plane].has("hook") else Map.LAND - 1
+	if d.airport < 0 or d.airport > last: d.airport = 0
+	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0][d.airport]
 
 func save():
 	var c := ConfigFile.new()

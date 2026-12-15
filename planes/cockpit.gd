@@ -18,8 +18,8 @@ func build(main, which: String) -> Cockpit:
 		if s == 0: smat = q; q.set_shader_parameter("screen", true)
 		else: lmat = q
 	_screens()
-	if id == "b737": _b737()
-	else: _f16()
+	if Specs.ALL[id].pit == "airliner": _airliner(id == "b747")
+	else: _fighter(id == "sr71")
 	stat = st.node(mat); add_child(stat); solid = stat.mesh.generate_triangle_mesh()
 	_quads(scr, smat); _print_words()
 	for n in find_children("*", "GeometryInstance3D", true, false): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -80,10 +80,11 @@ func _ap_panel(t: Transform3D, w: float):
 	plate(t, 0, 0.018, w * 3 - 0.004, 0.034, DARK.darkened(0.4), 0.003, 0.006); scr.append([t * Transform3D(Basis(), Vector3(0, 0.018, 0.0045)), Vector2(w * 3 - 0.012, (w * 3 - 0.012) / 510.0 * 64.0), Rect2(0, 408.0 / 480.0, 510.0 / 1104.0, 64.0 / 480.0)])
 func _ap_buttons(t: Transform3D, x: float, y: float, dx: float, dy: float, cols: int):
 	var l := [["AP", "Autopilot", func(): return "ON" if m.pilot else "OFF", func(): m.toggle_ap(), func(): return m.pilot != null],
-		["ROUTE", "Fly to the other airport", func(): return Map.ISLANDS[m.hud.dest].name + (", selected" if m.ap_mode == "route" else ""), func(): m.ap_select("route"), func(): return m.ap_mode == "route"],
+		["ROUTE", "Fly to the destination", func(): return Map.ISLANDS[m.hud.dest].name + (", selected" if m.ap_mode == "route" else ""), func(): m.ap_select("route"), func(): return m.ap_mode == "route"],
 		["HOLD", "Hold heading, height, speed", func(): return "selected" if m.ap_mode == "hold" else "off", func(): m.ap_select("hold"), func(): return m.ap_mode == "hold"],
-		["LAND", "Autoland", func(): return "lands by itself" if m.ap_land else "you land", func(): m.toggle_land(), func(): return m.ap_land]]
-	for i in 4: push(t, x + (i % cols) * dx, y - (i / cols) * dy, l[i][1], l[i][0], l[i][2], l[i][3], l[i][4], 0.036, 0.018)
+		["LAND", "Autoland", func(): return "lands by itself" if m.ap_land else "you land", func(): m.toggle_land(), func(): return m.ap_land],
+		["DEST", "Next destination", func(): return Map.ISLANDS[m.hud.dest].name, func(): m.next_dest(), null]]
+	for i in 5: push(t, x + (i % cols) * dx, y - (i / cols) * dy, l[i][1], l[i][0], l[i][2], l[i][3], l[i][4], 0.036, 0.018)
 func _gear(t: Transform3D, x: float, y: float):
 	var s := stalk(0.085, Vector3(0.012, 0.012, 0.012), PALE);
 	s.rod(Vector3(-0.011, 0, 0.088), Vector3(0.011, 0, 0.088), 0.020, 18, Color(0.75, 0.75, 0.73))
@@ -91,7 +92,7 @@ func _gear(t: Transform3D, x: float, y: float):
 	for i in 3: lamp(t, x + [0.0, -0.016, 0.016][i], y + [0.103, 0.083, 0.083][i], 0.013, 0.013, func(): return m.f.gear > 0.02, Color(0.02, 0.75, 0.08))
 func _panel_knobs(t: Transform3D, p: Array):
 	knob(t, p[0].x, p[0].y, "Screen brightness", "BRIGHT", func(): return "%d%%" % roundi(m.bright * 100), func(n): m.bright = clampf(m.bright + n * 0.1, 0.1, 1.5), func(): return (m.bright - 0.8) * 3.0)
-	knob(t, p[1].x, p[1].y, "Map range", "MAP", func(): return "%d km" % int(m.map_range / 1000), func(n): m.map_range = clampf(m.map_range * pow(1.5, -n), 4000, 46000), func(): return -log(m.map_range / 14000.0) * 1.2)
+	knob(t, p[1].x, p[1].y, "Map range", "MAP", func(): return "%d km" % int(m.map_range / 1000), func(n): m.map_range = clampf(m.map_range * pow(1.5, -n), 4000, 90000), func(): return -log(m.map_range / 14000.0) * 1.2)
 	push(t, p[2].x, p[2].y, "Units", "UNITS", func(): return "km/h, metres" if Settings.d.metric else "knots, feet", func(): Settings.put("metric", not Settings.d.metric))
 func _reset(t: Transform3D, x: float, y: float):
 	push(t, x, y, "Warning light", "WARNING", func(): return m.warning() + ", click to silence" if m.warn_on() else "no warnings", func(): m.mute_warning(), null, 0.044, 0.026, Color(0.16, 0.03, 0.02)); ctl[-1].alarm = true
@@ -100,9 +101,10 @@ func _lights(t: Transform3D, x: float, y: float, dx: float, dy: float, cols: int
 	for i in 5:
 		var k: String = l[i][0]; toggle(t, x + (i % cols) * dx, y - (i / cols) * dy, l[i][2], l[i][1], func(): return m.lights[k], func(v): m.lights[k] = v)
 func _engine(t: Transform3D, x: float, y: float, dx: float):
+	var n: int = Specs.ALL[id].engines.size()
 	toggle(t, x, y, "Battery", "BATT", func(): return m.f.battery, func(v): m.f.battery = v, YEL)
-	for i in Specs.ALL[id].engines.size():
-		toggle(t, x + dx * (i + 1), y, "Engine %d" % (i + 1) if id == "b737" else "Engine", "ENG %d" % (i + 1) if id == "b737" else "ENGINE", func(): return m.f.run[i] if i < m.f.run.size() else true, func(v): m.f.run[i] = v, RED)
+	for i in n:
+		toggle(t, x + dx * (i + 1), y, "Engine %d" % (i + 1) if n > 1 else "Engine", "ENG %d" % (i + 1) if n > 1 else "ENGINE", func(): return m.f.run[i] if i < m.f.run.size() else true, func(v): m.f.run[i] = v, RED)
 		ctl[-1].text = func(): return "running" if m.f.lit(i) else "needs the battery" if m.f.run[i] and not m.f.battery else "starting" if m.f.run[i] else "off"
 
 func _screens():
@@ -129,9 +131,10 @@ func _print_words():
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
 	var im := v.get_texture().get_image(); im.generate_mipmaps(); lmat.set_shader_parameter("tex", ImageTexture.create_from_image(im)); v.queue_free()
 
-# ---- Boeing 737: captain's seat, plane centre line at x = 0.42
-func _b737():
-	var CX := 0.42; var L := -0.56; var R := 1.40; var ivory := Color(0.22, 0.225, 0.22); var trimc := Color(0.085, 0.088, 0.094)
+# ---- airliners: captain's seat, plane centre line at x = CX. The 747 is wider, browner and has four of everything
+func _airliner(big: bool):
+	var CX := 0.52 if big else 0.42; var L := -0.56; var R := 2.0 * CX + 0.56; var ivory := Color(0.22, 0.225, 0.22); var trimc := Color(0.10, 0.088, 0.072) if big else Color(0.085, 0.088, 0.094); var GREY := Color(0.165, 0.140, 0.112) if big else Cockpit.GREY
+	var eng := 4 if big else 2
 	# glareshield and main panel
 	st.quad([Vector3(L, -0.150, -0.60), Vector3(R, -0.150, -0.60), Vector3(R, -0.185, -1.25), Vector3(L, -0.185, -1.25)], DARK, Vector3.UP)
 	st.rod(Vector3(L, -0.160, -0.60), Vector3(R, -0.160, -0.60), 0.011, 10, DARK)
@@ -143,21 +146,22 @@ func _b737():
 	screen(p, 0.560, -0.172, 0.180, 0.237, _src("eng"))
 	_gear(p, 0.725, -0.19); _panel_knobs(p, [Vector2(-0.225, -0.10), Vector2(-0.225, -0.17), Vector2(-0.225, -0.24)])
 	# autopilot panel under the glareshield
-	_ap_panel(g * Transform3D(Basis(), Vector3(-0.14, -0.003, 0)), 0.095); _ap_buttons(g, 0.045, -0.010, 0.048, 0, 4); _reset(g, -0.40, -0.010)
+	_ap_panel(g * Transform3D(Basis(), Vector3(-0.14, -0.003, 0)), 0.095); _ap_buttons(g, 0.045, -0.010, 0.048, 0, 5); _reset(g, -0.40, -0.010)
 	# pedestal
-	var q := panel(Vector3(CX, -0.515, -0.36), -78); plate(q, 0, 0, 0.30, 0.46, GREY, 0.0, 0.05); st.box(Transform3D(Basis(), Vector3(CX, -0.89, -0.36)), Vector3(0.29, 0.66, 0.44), trimc)
-	for i in 2:
-		var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.062)), Vector3(0.010, 0.020, 0.124), PALE); h.rod(Vector3(-0.019 - 0.004 * (1 - i), 0, 0.130), Vector3(0.019 + 0.004 * i, 0, 0.130), 0.0135, 14, Color(0.80, 0.80, 0.78))
-		lever(q, -0.024 + 0.048 * i, 0.10, "Throttle %d" % (i + 1), "", h, 34, -34, 0, func(): return m.f.thr[mini(i, m.f.thr.size() - 1)], func(v): m.set_throttle(i, v), func(): return "%d%%" % roundi(m.f.thr[i] * 100))
+	var q := panel(Vector3(CX, -0.515, -0.36), -78); var wide := 0.04 if big else 0.0; plate(q, 0, 0, 0.30 + wide * 2.0, 0.46, GREY, 0.0, 0.05); st.box(Transform3D(Basis(), Vector3(CX, -0.89, -0.36)), Vector3(0.29 + wide * 2.0, 0.66, 0.44), trimc)
+	for i in eng:
+		var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.062)), Vector3(0.010, 0.020, 0.124), PALE); var g0 := 0.0155 if big else 0.019
+		h.rod(Vector3(-g0 - (0.004 if i == 0 else 0.0), 0, 0.130), Vector3(g0 + (0.004 if i == eng - 1 else 0.0), 0, 0.130), 0.0135, 14, Color(0.80, 0.80, 0.78))
+		lever(q, (i - (eng - 1) * 0.5) * (0.037 if big else 0.048), 0.10, "Throttle %d" % (i + 1), "", h, 34, -34, 0, func(): return m.f.thr[mini(i, m.f.thr.size() - 1)], func(v): m.set_throttle(i, v), func(): return "%d%%" % roundi(m.f.thr[i] * 100))
 	word(q, 0, 0.025, "THROTTLE")
-	lever(q, -0.098, 0.10, "Speedbrake", "BRAKE", stalk(0.095, Vector3(0.016, 0.020, 0.024), Color(0.16, 0.16, 0.17)), 30, -30, 1, func(): return 0.0 if m.f.airbrake else 1.0, func(v): m.f.airbrake = v < 0.5, func(): return "OUT" if m.f.airbrake else "in")
-	lever(q, 0.104, 0.045, "Flaps", "FLAPS", stalk(0.095, Vector3(0.030, 0.010, 0.022), Color(0.80, 0.80, 0.78)), 32, -32, 3, func(): return 1.0 - m.f.flap_i / float(m.f.s.flaps.size() - 1), func(v): m.set_flaps(roundi((1.0 - v) * (m.f.s.flaps.size() - 1))), func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i])
+	lever(q, -0.098 - wide, 0.10, "Speedbrake", "BRAKE", stalk(0.095, Vector3(0.016, 0.020, 0.024), Color(0.16, 0.16, 0.17)), 30, -30, 1, func(): return 0.0 if m.f.airbrake else 1.0, func(v): m.f.airbrake = v < 0.5, func(): return "OUT" if m.f.airbrake else "in")
+	lever(q, 0.104 + wide, 0.045, "Flaps", "FLAPS", stalk(0.095, Vector3(0.030, 0.010, 0.022), Color(0.80, 0.80, 0.78)), 32, -32, 3, func(): return 1.0 - m.f.flap_i / float(m.f.s.flaps.size() - 1), func(v): m.set_flaps(roundi((1.0 - v) * (m.f.s.flaps.size() - 1))), func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i])
 	var tr := Shape.new(); tr.rod(Vector3(-0.009, 0, 0), Vector3(0.009, 0, 0), 0.068, 30, DARK); tr.box(Transform3D(Basis(), Vector3(0, 0, 0.064)), Vector3(0.0195, 0.014, 0.012), Color(0.85, 0.85, 0.85))
 	for a in [2.1, 4.2]: tr.box(Transform3D(Basis(Vector3.RIGHT, a), Basis(Vector3.RIGHT, a) * Vector3(0, 0, 0.064)), Vector3(0.0195, 0.014, 0.012), Color(0.85, 0.85, 0.85))
-	for sx in [-1.0, 1.0]: _add("Trim wheel", "knob", q * Transform3D(Basis(), Vector3(0.158 * sx, 0.06, -0.01)), tr, func(v): return Transform3D(Basis(Vector3.RIGHT, v), Vector3.ZERO), func(): return -m.assist.trim * 14.0, func(n): m.turn_trim(n), func(): return "%+d" % roundi(m.assist.trim * 100) + ("" if not m.assist.easy else " (Easy trims for you)"), 0)
-	lever(q, -0.098, -0.10, "Parking brake", "PARK", stalk(0.045, Vector3(0.020, 0.016, 0.016), RED), 26, -26, 1, func(): return 0.0 if m.f.parking else 1.0, func(v): m.f.parking = v < 0.5, func(): return "SET" if m.f.parking else "released")
-	lever(q, 0.098, -0.10, "Reverse thrust", "REVERSE", stalk(0.045, Vector3(0.020, 0.016, 0.016), YEL), 26, -26, 1, func(): return 0.0 if m.f.rev_lever else 1.0, func(v): m.set_reverse(v < 0.5), func(): return "ON" if m.f.rev_lever else "off")
-	_engine(q, -0.045, -0.15, 0.045)
+	for sx in [-1.0, 1.0]: _add("Trim wheel", "knob", q * Transform3D(Basis(), Vector3((0.158 + wide) * sx, 0.06, -0.01)), tr, func(v): return Transform3D(Basis(Vector3.RIGHT, v), Vector3.ZERO), func(): return -m.assist.trim * 14.0, func(n): m.turn_trim(n), func(): return "%+d" % roundi(m.assist.trim * 100) + ("" if not m.assist.easy else " (Easy trims for you)"), 0)
+	lever(q, -0.098 - wide, -0.10, "Parking brake", "PARK", stalk(0.045, Vector3(0.020, 0.016, 0.016), RED), 26, -26, 1, func(): return 0.0 if m.f.parking else 1.0, func(v): m.f.parking = v < 0.5, func(): return "SET" if m.f.parking else "released")
+	lever(q, 0.098 + wide, -0.10, "Reverse thrust", "REVERSE", stalk(0.045, Vector3(0.020, 0.016, 0.016), YEL), 26, -26, 1, func(): return 0.0 if m.f.rev_lever else 1.0, func(v): m.set_reverse(v < 0.5), func(): return "ON" if m.f.rev_lever else "off")
+	_engine(q, -0.045 * eng * 0.5, -0.15, 0.045)
 	# overhead panel, read while looking up
 	var o := panel(Vector3(CX, 0.355, -0.52), 58); plate(o, 0, 0, 0.36, 0.20, GREY); _lights(o, -0.13, 0.0, 0.065, 0.08, 5); word(o, 0, 0.075, "LIGHTS", 0.016)
 	# windows, roof, walls, floor
@@ -194,30 +198,41 @@ func _pedal(x: float):
 	for k in [-1.0, 1.0]:
 		var s := Shape.new(); s.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3.ZERO), Vector3(0.095, 0.13, 0.02), PALE.darkened(0.4)); var n := s.node(mat); n.position = Vector3(x + 0.10 * k, -0.98, -0.86); add_child(n); pedals.append([n, n.position, k])
 
-# ---- fighter: single seat, side stick on the right, throttle on the left
-func _f16():
-	var d := Color(0.055, 0.058, 0.062)
-	st.loft([[-1.35, -0.31, 0.10, 0.10, 2.2], [-1.05, -0.30, 0.30, 0.155, 2.3], [-0.72, -0.31, 0.37, 0.175, 2.4], [-0.60, -0.315, 0.375, 0.17, 2.4]], 28, DARK, 3)
+# ---- fighter: single seat, side stick on the right, throttle on the left. The Blackbird shares it, with two throttles, a centre stick and a framed windscreen
+func _fighter(spy: bool):
+	var d := Color(0.040, 0.046, 0.056) if spy else Color(0.055, 0.058, 0.062)
+	st.loft([[-1.35, -0.37, 0.10, 0.06, 2.2], [-1.05, -0.355, 0.30, 0.125, 2.3], [-0.72, -0.325, 0.37, 0.165, 2.4], [-0.60, -0.315, 0.375, 0.17, 2.4]], 28, DARK, 3)
 	var p := panel(Vector3(0, -0.205, -0.66), -14); plate(p, 0, -0.23, 0.78, 0.46, d)
 	screen(p, -0.185, -0.20, 0.225, 0.225, _src("pfd")); screen(p, 0.185, -0.20, 0.225, 0.225, _src("map")); screen(p, 0.0, -0.305, 0.130, 0.171, _src("eng"))
 	# HUD stand with the autopilot panel under it
 	var u := panel(Vector3(0, -0.175, -0.565), -12); st.box(u * Transform3D(Basis(), Vector3(0, -0.02, -0.045)), Vector3(0.262, 0.135, 0.085), DARK)
-	_ap_panel(u * Transform3D(Basis(), Vector3(0, 0.016, 0)), 0.080); _ap_buttons(u, -0.087, -0.058, 0.058, 0, 4)
-	for s in [-1.0, 1.0]: st.rod(Vector3(0.165 * s, -0.17, -0.64), Vector3(0.160 * s, 0.115, -0.70), 0.005, 8, DARK)
-	st.rod(Vector3(-0.160, 0.115, -0.70), Vector3(0.160, 0.115, -0.70), 0.004, 8, DARK)
-	_gear(p, -0.342, -0.185); _reset(p, 0.0, -0.175); _panel_knobs(p, [Vector2(0.340, -0.095), Vector2(0.340, -0.152), Vector2(0.340, -0.205)])
+	_ap_panel(u * Transform3D(Basis(), Vector3(0, 0.016, 0)), 0.080); _ap_buttons(u, -0.096, -0.058, 0.048, 0, 5)
+	if spy:           # heavy windscreen frames, no head-up glass
+		st.rod(Vector3(0, -0.16, -1.12), Vector3(0, 0.42, -0.52), 0.016, 8, d)
+		for s in [-1.0, 1.0]: st.rod(Vector3(0.36 * s, -0.19, -0.80), Vector3(0.22 * s, 0.34, -0.38), 0.026, 8, d); st.rod(Vector3(0.22 * s, 0.34, -0.38), Vector3(0, 0.42, -0.50), 0.026, 8, d); st.rod(Vector3(0.22 * s, 0.34, -0.38), Vector3(0.24 * s, 0.36, 0.34), 0.030, 8, d)
+	else:
+		for s in [-1.0, 1.0]: st.rod(Vector3(0.165 * s, -0.17, -0.64), Vector3(0.160 * s, 0.115, -0.70), 0.005, 8, DARK)
+		st.rod(Vector3(-0.160, 0.115, -0.70), Vector3(0.160, 0.115, -0.70), 0.004, 8, DARK)
+	if spy: push(p, 0.033, -0.178, "Drag parachute", "CHUTE", func(): return "OUT" if m.f.chute else "packed", func(): m.set_chute(not m.f.chute), func(): return m.f.chute, 0.044, 0.026, YEL)
+	else: push(p, 0.033, -0.178, "Catapult launch", "LAUNCH", func(): return "ready" if m.f.cat == 1 else "not on the catapult", func(): m.launch(), func(): return m.f.cat == 1, 0.044, 0.026, YEL)
+	_gear(p, -0.342, -0.185); _reset(p, -0.033, -0.178); _panel_knobs(p, [Vector2(0.340, -0.095), Vector2(0.340, -0.152), Vector2(0.340, -0.205)])
 	# consoles
 	var l := panel(Vector3(-0.37, -0.44, -0.235), -84); var r := panel(Vector3(0.37, -0.40, -0.18), -84)
 	for q in [l, r]: plate(q, 0, 0, 0.196, 0.62, GREY, 0.0, 0.05); st.box(Transform3D(Basis(), Vector3(q.origin.x, q.origin.y - 0.345, -0.2)), Vector3(0.19, 0.6, 0.72), d)
-	var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.016, 0.03, 0.09), PALE.darkened(0.4)); h.rod(Vector3(-0.022, 0, 0.105), Vector3(0.045, 0.006, 0.108), 0.021, 16, Color(0.07, 0.07, 0.075))
-	lever(l, -0.02, 0.135, "Throttle", "THROTTLE", h, 38, -38, 0, func(): return m.f.throttle * 0.88 + (0.12 if m.f.burner else 0.0), func(v): m.set_throttle(0, v), func(): return "AFTERBURNER" if m.f.burner else "%d%%" % roundi(m.f.throttle * 100))
-	lever(l, -0.055, -0.03, "Flaps", "FLAPS", stalk(0.05, Vector3(0.026, 0.010, 0.018), PALE), 26, -26, 1, func(): return 1.0 - float(m.f.flap_i), func(v): m.set_flaps(0 if v > 0.5 else 1), func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i])
+	var n_eng := 2 if spy else 1
+	for i in n_eng:
+		var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.016, 0.03, 0.09), PALE.darkened(0.4)); h.rod(Vector3(-0.022, 0, 0.105), Vector3(0.022 if spy else 0.045, 0.006, 0.108), 0.021, 16, Color(0.07, 0.07, 0.075))
+		lever(l, -0.02 if not spy else -0.032 + 0.056 * i, 0.135, "Throttle" if not spy else "Throttle %d" % (i + 1), "THROTTLE" if not spy else "THR %d" % (i + 1), h, 38, -38, 0, func(): return m.f.thr[mini(i, m.f.thr.size() - 1)] * 0.88 + (0.12 if m.f.burner else 0.0), func(v): m.set_throttle(i, v), func(): return "AFTERBURNER" if m.f.burner else "%d%%" % roundi(m.f.thr[i] * 100))
+	if not spy: lever(l, -0.055, -0.03, "Flaps", "FLAPS", stalk(0.05, Vector3(0.026, 0.010, 0.018), PALE), 26, -26, 1, func(): return 1.0 - float(m.f.flap_i), func(v): m.set_flaps(0 if v > 0.5 else 1), func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i])
 	lever(l, 0.0, -0.03, "Airbrake", "BRAKE", stalk(0.05, Vector3(0.014, 0.018, 0.020), PALE), 26, -26, 1, func(): return 0.0 if m.f.airbrake else 1.0, func(v): m.f.airbrake = v < 0.5, func(): return "OUT" if m.f.airbrake else "in")
 	lever(l, 0.055, -0.03, "Parking brake", "PARK", stalk(0.05, Vector3(0.014, 0.018, 0.018), RED), 26, -26, 1, func(): return 0.0 if m.f.parking else 1.0, func(v): m.f.parking = v < 0.5, func(): return "SET" if m.f.parking else "released")
-	_engine(r, -0.035, 0.245, 0.065); _lights(l, -0.06, -0.175, 0.06, 0.075, 3)
+	if not spy: lever(r, 0.045, 0.150, "Carrier hook", "HOOK", stalk(0.05, Vector3(0.012, 0.018, 0.026), YEL), 26, -26, 1, func(): return 0.0 if m.f.hook else 1.0, func(v): m.set_hook(v < 0.5), func(): return "DOWN" if m.f.hook else "up", 0.066)
+	_engine(r, -0.055 if spy else -0.035, 0.245, 0.052 if spy else 0.065); _lights(l, -0.06, -0.175, 0.06, 0.075, 3)
 	# side stick
 	var k := Shape.new(); k.rod(Vector3.ZERO, Vector3(0, 0.05, 0), 0.030, 14, DARK, 0.014); k.rod(Vector3(0, 0.05, 0), Vector3(0, 0.15, -0.012), 0.016, 12, Color(0.045, 0.045, 0.05), 0.021); k.rod(Vector3(0, 0.15, -0.012), Vector3(0, 0.172, -0.020), 0.023, 12, Color(0.045, 0.045, 0.05), 0.015)
-	var n := k.node(mat); n.position = Vector3(0.37, -0.39, -0.19); add_child(n); yokes.append([n, n.position, null]); _pedal(0.0)
+	var n := k.node(mat); n.position = Vector3(0, -0.60, -0.36) if spy else Vector3(0.37, -0.39, -0.19); add_child(n)
+	if spy: st.rod(Vector3(0, -1.1, -0.36), Vector3(0, -0.60, -0.36), 0.022, 10, GREY)
+	yokes.append([n, n.position, null]); _pedal(0.0)
 	# tub, sills, seat and the canopy bow behind the pilot
 	for s in [-1.0, 1.0]:
 		st.rod(Vector3(0.375 * s, -0.215, -0.74), Vector3(0.43 * s, -0.175, -0.2), 0.028, 10, d); st.rod(Vector3(0.43 * s, -0.175, -0.2), Vector3(0.43 * s, -0.165, 0.75), 0.028, 10, d)

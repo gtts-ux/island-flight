@@ -46,10 +46,22 @@ func _main():
 	var v := _col(430)
 	v.add_child(Kit.label("Island Flight", 46, Kit.INK, true))
 	var s: Dictionary = Specs.ALL[Settings.d.plane]
-	_pick(v, "Plane", "plane", ["b737", "f16"], ["Boeing 737", "Fighter jet"], true)
+	_pick(v, "Plane", "plane", Specs.ALL.keys(), Specs.ALL.values().map(func(x): return x.short), true)
 	var bl := Kit.label(s.blurb, 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(374, 42); v.add_child(bl)
-	_pick(v, "Airport", "airport", [0, 1], [Map.ISLANDS[0].name, Map.ISLANDS[1].name])
-	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["On the runway", "Landing", "In the air"])
+	Settings.route()
+	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); v.add_child(r)
+	for k in [["From", "airport"], ["To", "to"]]:
+		var c := VBoxContainer.new(); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.add_theme_constant_override("separation", 8); r.add_child(c); c.add_child(Kit.label(k[0], 14, Kit.DIM))
+		var o := OptionButton.new(); o.custom_minimum_size = Vector2(0, 38); c.add_child(o)
+		for i in Map.ISLANDS.size():
+			if not Map.is_ship(i) or s.has("hook"): o.add_item(Map.ISLANDS[i].name, i)
+		o.select(Settings.d[k[1]])
+		o.item_selected.connect(func(i):
+			var other: String = "to" if k[1] == "airport" else "airport"
+			if Settings.d[other] == i: Settings.d[other] = Settings.d[k[1]]      # picked the same place twice: swap them
+			Settings.put(k[1], i); preview.emit(); show_page.call_deferred("main"))
+	v.add_child(Kit.label(("%.0f km" % (Map.dist(Settings.d.airport, Settings.d.to) / 1000.0) if Settings.d.metric else "%.0f nautical miles" % (Map.dist(Settings.d.airport, Settings.d.to) / 1852.0)), 14, Kit.DIM))
+	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["Takeoff", "Landing", "In the air"])
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])
 	_pick(v, "Flying", "easy", [true, false], ["Easy", "Realistic"], true)
 	var t := "Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane."
@@ -112,6 +124,8 @@ func _settings():
 			_opt(b, "Invert pitch", "invert", yn, off)
 			_opt(b, "Flying tips", "hints", yn, off)
 			_slide(b, "Volume", "volume", 0.0, 1.0)
+			_opt(b, "Voice warnings and heights", "voice", yn, off)
+			_slide(b, "Voice volume", "voice_vol", 0.0, 1.0)
 			_slide(b, "Mouse look speed", "mouse", 0.2, 3.0)
 		"Controls":
 			for a in Settings.ACTIONS:

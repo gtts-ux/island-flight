@@ -1,5 +1,5 @@
 extends Node3D
-# Sun, sky, sea, clouds and both islands.
+# Sun, sky, sea, clouds, the islands and the ship.
 const TOD := {
 	"Morning": {el = 24.0, az = 70.0, sun = Color(1.0, 0.86, 0.68), e = 1.9, top = Color(0.10, 0.24, 0.52), hor = Color(0.56, 0.66, 0.76), amb = 0.75, night = 0.0},
 	"Midday": {el = 58.0, az = 160.0, sun = Color(1.0, 0.96, 0.89), e = 2.2, top = Color(0.075, 0.22, 0.55), hor = Color(0.50, 0.66, 0.82), amb = 0.85, night = 0.0},
@@ -12,7 +12,7 @@ var terrains := []
 var airports := []
 var forests := []
 var ocean := MeshInstance3D.new()
-var clouds := MultiMeshInstance3D.new()
+var clouds := Node3D.new()
 var sky_mat := ShaderMaterial.new()
 var sea_mat := ShaderMaterial.new()
 var cloud_mat := ShaderMaterial.new()
@@ -38,20 +38,21 @@ func build():
 	sun.directional_shadow_max_distance = 160.0
 	sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.5
 	add_child(sun)
-	for i in 2:
+	for i in Map.LAND:
 		var t = load("res://world/terrain.gd").new()
 		add_child(t); t.setup(i); terrains.append(t)
 	_build_ocean(); _build_clouds()
 	var bmat := ShaderMaterial.new(); bmat.shader = load("res://world/building.gdshader"); bmat.set_shader_parameter("noise_tex", noise)
 	var AP = load("res://world/airport.gd")
-	for i in 2:
+	for i in Map.LAND:
 		var a = AP.new(); add_child(a); a.setup(i, bmat); airports.append(a)
 		AP.town(self, i, bmat)
 		var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(i); forests.append(sc)
+	var ship = load("res://world/carrier.gd").new(); add_child(ship); ship.setup(bmat, noise)
 
 func _build_ocean():
 	var v := PackedVector3Array(); var ix := PackedInt32Array()
-	var seg := 48; var rings := [0.0, 60.0, 250.0, 900.0, 3000.0, 9000.0, 25000.0, 70000.0]
+	var seg := 48; var rings := [0.0, 60.0, 250.0, 900.0, 3000.0, 9000.0, 25000.0, 70000.0, 380000.0]
 	for r in rings.size():
 		for s in seg:
 			var a: float = TAU * s / seg
@@ -65,18 +66,33 @@ func _build_ocean():
 	ocean.mesh = m
 	sea_mat.shader = load("res://world/ocean.gdshader")
 	sea_mat.set_shader_parameter("noise_tex", noise)
-	for i in 2:
-		sea_mat.set_shader_parameter(["h_a", "h_b"][i], terrains[i].mat.get_shader_parameter("height_map"))
-		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(i))
+	_coasts(Vector3.ZERO)
 	ocean.material_override = sea_mat
 	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ocean)
 
+var near := []
+## The sea only knows the two nearest shores; that is all anyone can see close enough.
+func _coasts(cam: Vector3):
+	var l := range(Map.LAND); var at := Vector2(cam.x, cam.z)
+	l.sort_custom(func(a, b): return at.distance_squared_to(Map.ISLANDS[a].center) < at.distance_squared_to(Map.ISLANDS[b].center))
+	l.resize(2)
+	if l == near: return
+	if near.size() and l[0] == near[1] and l[1] == near[0]: return
+	near = l
+	for i in 2:
+		sea_mat.set_shader_parameter(["h_a", "h_b"][i], terrains[l[i]].mat.get_shader_parameter("height_map"))
+		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(l[i]))
+
 func _build_clouds():
-	var rng := RandomNumberGenerator.new(); rng.seed = 12
+	cloud_mat.shader = load("res://world/clouds.gdshader"); cloud_mat.set_shader_parameter("noise_tex", noise); add_child(clouds)
+	_cloud_field(Vector2.ZERO, Vector2(24000, 17000), 42, 12)
+	_cloud_field(Vector2(2000, 31000), Vector2(22000, 13000), 22, 5); _cloud_field(Vector2(-34000, 46000), Vector2(13000, 13000), 14, 8); _cloud_field(Vector2(38000, 46000), Vector2(13000, 13000), 20, 9)
+func _cloud_field(at: Vector2, half: Vector2, count: int, seed_: int):
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_
 	var inst := []
-	for c in 42:
-		var ctr := Vector3(rng.randf_range(-24000, 24000), rng.randf_range(1500, 2100), rng.randf_range(-17000, 17000))
+	for c in count:
+		var ctr := Vector3(rng.randf_range(-half.x, half.x), rng.randf_range(1500, 2100), rng.randf_range(-half.y, half.y))
 		var w := rng.randf_range(350, 1150)
 		for k in int(w / 42.0):
 			var t := rng.randf()
@@ -89,11 +105,8 @@ func _build_clouds():
 	for i in inst.size():
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * inst[i][1]), inst[i][0]))
 		mm.set_instance_custom_data(i, inst[i][2])
-	clouds.multimesh = mm
-	cloud_mat.shader = load("res://world/clouds.gdshader"); cloud_mat.set_shader_parameter("noise_tex", noise)
-	clouds.material_override = cloud_mat
-	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(clouds)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = cloud_mat; mi.position = Vector3(at.x, 0, at.y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; clouds.add_child(mi)
 
 func set_tod(name: String):
 	tod = name
@@ -119,7 +132,11 @@ func set_tod(name: String):
 	cloud_mat.set_shader_parameter("amb", col.call(t.hor.lerp(t.top, 0.25)))
 	RenderingServer.global_shader_parameter_set("night", t.night)
 
+var high := 0.0
 func update(cam: Vector3):
-	ocean.position = Vector3(cam.x, 0, cam.z)
+	ocean.position = Vector3(cam.x, 0, cam.z); _coasts(cam)
+	# thinner, darker air high up
+	var up := clampf((cam.y - 9000.0) / 14000.0, 0.0, 1.0)
+	if absf(up - high) > 0.004 or up == 0.0 and high != 0.0: high = up; RenderingServer.global_shader_parameter_set("high", up); env.fog_density = lerpf(0.000042, 0.000019, up)
 	for t in terrains: t.update(cam)
 	for f in forests: f.update(cam)

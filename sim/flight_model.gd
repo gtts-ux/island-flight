@@ -57,6 +57,7 @@ func place(p: Vector3, hdg_deg: float, speed := 0.0):
 	flap_i = 0; gear_down = true; gear = 1.0; airbrake = false; spoil = 0.0; reverse = 0.0; burner = false; ab = 0.0
 	de = 0.0; da = 0.0; dr = 0.0; brake = 0.0; steer = 0.0; touched = false; air_time = 0.0; scraping = 0.0; contact = 0
 	throttle = 0.0; n1 = 0.0; flap = 0.0; run.fill(true); spin.fill(1.0); battery = true; parking = false; rev_lever = false; cn_asym = 0.0
+	chute = false; chute_k = 0.0; cat = 0; wire = 0.0; wire_no = 0
 
 func rest_height() -> float:      # CG height with the wheels settled
 	var main: float = s.mass * G * 0.46 / s.k[1]
@@ -80,7 +81,7 @@ func step(dt: float):
 	var vb := q.inverse() * vel
 	V = vel.length()
 	rho = 1.225 * exp(-maxf(pos.y, 0.0) / 8800.0)
-	mach = V / (340.0 - 0.0039 * maxf(pos.y, 0.0))
+	mach = V / maxf(340.0 - 0.0039 * maxf(pos.y, 0.0), 295.0)      # the air stops getting colder at 11 km
 	qbar = 0.5 * rho * V * V
 	alpha = atan2(-vb.y, maxf(-vb.z, 0.01)) if V > 2.0 else 0.0
 	if vb.z > 0.0 and V > 2.0: alpha = atan2(-vb.y, -vb.z)
@@ -98,13 +99,14 @@ func step(dt: float):
 	var ge := hb * hb / (1.0 + hb * hb)
 	var CD: float = s.CD0 + s.K * ge * cl_lin * cl_lin * (1.0 - sg) + sg * 2.0 * sa * sa + s.gear_CD * gear + s.flap_CD * flap + s.brake_CD * spoil + 0.35 * beta * beta
 	var dm := maxf(mach - s.mcrit, 0.0)
-	CD += minf(s.wave * dm * dm, 0.035 if s.wave < 5.0 else 0.4)
+	CD += minf(s.wave * dm * dm, s.wcap) / (1.0 + s.get("wfall", 0.0) * maxf(mach - 1.2, 0.0))
 	var F := Vector3.ZERO
 	if V > 0.5:
 		var vh := vb / V
 		F = Vector3.RIGHT.cross(vh).normalized() * (qbar * s.S * CL) - vh * (qbar * s.S * CD)
 		F.x -= qbar * s.S * s.CYb * beta
 	nz = F.y / (s.mass * G)
+	if chute_k > 0.0: F.z += qbar * s.get("chute", 0.0) * chute_k
 	# ---- moments
 	var p := -w.z; var r := -w.y
 	var iv := 0.5 / maxf(V, 8.0)
@@ -119,7 +121,7 @@ func step(dt: float):
 	var T := 0.0; var yawT := 0.0
 	for i in thr.size():
 		var t := thrust_of(i); T += t; yawT += t * s.engines[i]
-	F.z -= T
+	F.z -= T; thrust_now = T
 	M.y += yawT; cn_asym = -yawT / maxf(qbar * s.S * s.b, 1.0)
 	M.x += -T * s.thrust_y * 0.35
 	# ---- wheels
@@ -135,12 +137,13 @@ func step(dt: float):
 	if contact > 0:
 		if was == 0 and air_time > 1.5:
 			last_sink = -vel.y; touched = true
-			var lim: float = 9.0 if forgiving else s.sink_ok
+			var lim: float = 9.0 if forgiving else s.sink_ok * (1.6 if hook else 1.0)     # carrier planes are flown onto the deck
 			if last_sink > lim: _crash("Landing too hard (%d ft/min)" % int(last_sink * 196.85))
 		air_time = 0.0
 	else: air_time += dt
 	# ---- integrate
 	vel += Fw / s.mass * dt
+	if ship: _deck_gear(dt)
 	var I: Vector3 = s.I
 	var Iw := Vector3(I.x * w.x, I.y * w.y, I.z * w.z)
 	var tq := M - w.cross(Iw)
@@ -154,12 +157,13 @@ func step(dt: float):
 var _acc_f := Vector3.ZERO
 var _acc_m := Vector3.ZERO
 func thrust_of(i: int) -> float:
-	var lapse := pow(rho / 1.225, 0.75) * (1.0 - 0.28 * minf(mach, 1.0))
+	var lapse := pow(rho / 1.225, 0.75) * (1.0 - 0.28 * minf(mach, 1.0)); var ram := 1.0
+	if s.has("ram"): ram = (1.0 + s.ram * maxf(mach - 0.8, 0.0) * (1.0 - smoothstep(45000.0, 75000.0, qbar))) * clampf((s.mne - mach) / 0.2, 0.0, 1.0)      # the intakes do the work at speed, up to a limit
 	var n: float = en1[i]; var top: float = s.thrust / thr.size()
 	if not lit(i): return -qbar * s.S * 0.0035 / thr.size()      # windmilling drag
-	var t: float = top * (0.025 + 0.975 * n * n * (0.35 + 0.65 * n)) * lapse
+	var t: float = top * (0.025 + 0.975 * n * n * (0.35 + 0.65 * n)) * lapse * ram
 	if s.reverse > 0.0 and reverse > 0.0: t = lerpf(t, -top * s.reverse * clampf(V / 35.0, 0, 1), reverse)
-	return t + s.ab * ab * pow(rho / 1.225, 0.6) * (1.0 + 0.25 * minf(mach, 1.4))
+	return t + s.ab * ab / thr.size() * pow(rho / 1.225, 0.6) * (1.0 + 0.25 * minf(mach, 1.4)) * ram
 
 func _systems(dt: float):
 	for i in thr.size():
@@ -168,6 +172,8 @@ func _systems(dt: float):
 		en1[i] = move_toward(en1[i], thr[i] if lit(i) else 0.0, s.spool * dt * (0.45 + en1[i]))
 	ab = move_toward(ab, 1.0 if burner and s.ab > 0.0 and n1 > 0.93 and any_lit() else 0.0, dt * 1.6)
 	if not flaps_broken: flap = move_toward(flap, s.flaps[flap_i], dt * 0.14 * (2.0 if s.fbw else 1.0))
+	if chute and (contact == 0 and air_time > 1.0 or contact > 0 and V < 16.0): chute = false
+	chute_k = move_toward(chute_k, 1.0 if chute else 0.0, dt * (1.2 if chute else 4.0)); hook_k = move_toward(hook_k, 1.0 if hook else 0.0, dt * 1.2)
 	var gt := 1.0 if gear_down else 0.0
 	if contact == 0 and not gear_broken: gear = move_toward(gear, gt, dt / s.gear_time)
 	var auto: bool = contact >= 2 and throttle < 0.05 and V > 12.0
@@ -186,6 +192,7 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	if gear < 0.98 or gr < 0.0: return
 	var c := gr - p.y
 	if c <= 0.0: return
+	if c > 0.9 and ship and ship.on_deck(p.x, p.z): _crash("Hit the ship"); return
 	contact += 1
 	comp[i] = c
 	var vp := vel + B * w.cross(s.wheels[i])
@@ -211,6 +218,7 @@ func _collide():
 	for b in s.body:
 		var p: Vector3 = pos + q * b
 		var g: float = ground.call(p.x, p.z)
+		if ship and p.y < g - 0.3 and ship.on_deck(p.x, p.z): _crash("Hit the ship"); return
 		if g < 0.0:
 			if p.y < 0.0: _crash("Crashed into the sea"); return
 		elif p.y < g:
@@ -221,10 +229,38 @@ func _collide():
 			if b.z > 5.0 and absf(b.x) < 0.1 and contact > 0: _crash("Tail strike")
 			elif absf(b.x) > 3.0 and contact > 0: _crash("Wing hit the ground")
 			elif gear < 0.98 and vel.y > -6.0 and absf(bank()) < 0.3: _crash("Landed without landing gear")
-			else: _crash("Hit the ground")
+			else: _crash("Hit the ship" if ship and ship.on_deck(p.x, p.z) else "Hit the ground")
 			return
-		if blocked.is_valid() and blocked.call(p): _crash("Hit a building"); return
+		if blocked.is_valid() and blocked.call(p): _crash("Hit a building" if ship == null or not ship.on_deck(p.x, p.z) else "Hit the ship"); return
 	if ground.call(pos.x, pos.z) < 0.0 and pos.y + s.wheels[1].y * gear < -0.5: _crash("Crashed into the sea")
+
+# ---- carrier gear. `ship` is the Map, set by the game when there is a ship to use
+var ship = null; var hook := false; var hook_k := 0.0; var chute := false; var chute_k := 0.0
+var cat := 0                     # 1 held on the catapult, 2 being thrown
+var cat_dir := Vector3.ZERO; var cat_run := 0.0
+var wire := 0.0; var wire_no := 0; var hook_u := 0.0     # wire: braking while a wire holds us, m/s2
+const CAT_V := 86.0
+func hold_on_cat():
+	var h := deg_to_rad(ship.HULL_HDG); place(ship.ship_world(ship.CAT.x, ship.CAT.y, rest_height()), ship.HULL_HDG); cat = 1; cat_run = 0.0; cat_dir = Vector3(sin(h), 0, -cos(h)); wire = 0.0; hook = false; hook_k = 0.0
+func launch() -> bool:
+	if cat != 1 or n1 < 0.85: return false
+	cat = 2; parking = false; return true
+func _deck_gear(dt: float):
+	var fl := Vector3(vel.x, 0, vel.z)
+	if cat == 1: vel = Vector3(0, vel.y, 0); w.y = 0.0; return
+	if cat == 2:
+		var v: float = fl.dot(cat_dir) + CAT_V * CAT_V / (2.0 * ship.CAT_LEN) * dt; cat_run += v * dt; vel = cat_dir * v + Vector3(0, vel.y, 0); w.y = 0.0
+		if cat_run >= ship.CAT_LEN: cat = 0
+		return
+	var at := pos + q * Vector3(0, -2.0, 5.2); var L: Vector2 = ship.to_local(ship.SHIP, at.x, at.z)
+	if wire > 0.0:
+		var v := fl.length(); var k := maxf(v - (wire + thrust_now / s.mass) * dt, 0.0) / maxf(v, 0.01); vel.x *= k; vel.z *= k; w.y *= 0.9
+		if v < 1.0: wire = 0.0; hook = false; parking = true
+	elif hook and hook_k > 0.9 and contact >= 2 and absf(L.y) < 14.0 and ship.on_deck(at.x, at.z):
+		for i in 4:
+			if hook_u < ship.WIRES[i] and L.x >= ship.WIRES[i]: wire = fl.length_squared() / 190.0; wire_no = i + 1; break
+	hook_u = L.x
+var thrust_now := 0.0
 
 func _crash(why: String):
 	if crashed == "": crashed = why

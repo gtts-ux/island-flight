@@ -24,7 +24,7 @@ func setup(i: int):
 	var p := {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
 		detail = load("res://textures/detail.res"), noise_tex = load("res://textures/noise.res"), origin = Map.origin(i),
 		ap_pos = m.center + m.rwy, ap_dir = d, town_pos = m.center + m.town, town_half = m.town_half,
-		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1]}
+		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0)}
 	for k in p: mat.set_shader_parameter(k, p[k])
 	_make_mesh(); _make_tops()
 

@@ -1,7 +1,7 @@
 extends Node
-var p := {}; var mute := false
+var p := {}; var mute := false; var voice: Voice
 func _ready():
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; voice = Voice.new(); add_child(voice)
 	for n in ["roar", "fan", "wind", "burner", "stall", "chirp", "crash", "beep", "clunk", "click", "apoff"]:
 		var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = 22050; s.data = FileAccess.get_file_as_bytes("res://baked/snd_%s.bin" % n)
 		var loop: bool = n in ["roar", "fan", "wind", "burner", "stall"]
@@ -12,6 +12,7 @@ func one(n: String, db := 0.0, pitch := 1.0): p[n].volume_db = db; p[n].pitch_sc
 func _loop(n: String, vol: float, pitch := 1.0):
 	var a: AudioStreamPlayer = p[n]; a.stream_paused = vol < 0.004; a.volume_db = linear_to_db(maxf(vol, 0.001)); a.pitch_scale = clampf(pitch, 0.1, 4.0)
 func quiet():
+	voice.hush()
 	for n in ["roar", "fan", "wind", "burner", "stall"]: _loop(n, 0)
 func update(f: FlightModel, inside: bool):
 	var sp := f._avg(f.spin); var k := (0.55 if inside else 1.0) * sp; var jet: bool = f.s.fbw

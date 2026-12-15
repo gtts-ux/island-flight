@@ -2,10 +2,12 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Two planes, two islands, two airports.
+A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands with airports, and an aircraft carrier.
 
 ![The 737 cockpit](docs/cockpit.jpg)
-![The fighter from outside](docs/fighter.jpg)
+![The aircraft carrier](docs/carrier.jpg)
+![The 747 at Coral Atoll](docs/747.jpg)
+![The Blackbird](docs/blackbird.jpg)
 
 ## Play
 Download `Island-Flight-mac.zip` from [Releases](https://github.com/gtts-ux/island-flight/releases), unzip it and open the app.
@@ -22,12 +24,15 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Roll | A / D, or Left / Right | Left stick |
 | Rudder, steer on the ground | Q / E | LB / RB |
 | Throttle up / down | Shift / Ctrl, or = / - | RT / LT |
-| Afterburner (fighter) | Tab | Press left stick |
+| Afterburner (fighter, Blackbird) | Tab | Press left stick |
 | Landing gear | G | X |
 | Flaps down / up | F / V | D-pad down / up |
 | Airbrake | B | B |
-| Wheel brakes (737 also reverses its engines) | Space | A |
-| Trim (Realistic 737) | . / , | D-pad left / right |
+| Wheel brakes (airliners also reverse their engines) | Space | A |
+| Catapult launch, on the ship | Space | A |
+| Carrier hook (fighter), drag parachute (Blackbird) | J | |
+| Next destination | N | |
+| Trim (Realistic airliners) | . / , | D-pad left / right |
 | Autopilot on / off | Z | Press right stick |
 | Autoland on / off | X | |
 | Camera: outside, cockpit, orbit, ground | C, wheel to zoom | Y, right stick |
@@ -40,16 +45,38 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 1. Hold Shift for full throttle and steer with Q and E.
 2. When the speed reaches the orange mark, hold S.
 3. Press G to raise the gear, then V for the flaps.
-4. Follow the blue marker on the compass to the other island.
+4. Follow the blue marker on the compass to your destination.
 5. To land: slow down, gear down (G), flaps down (F), and keep the pink cross centred.
 
 ## Cockpit
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.
-The 737 has its lights above you and the throttles, flaps and engine switches to your lower right. In the fighter they are on the left and right consoles.
+The airliners have their lights above you and the throttles, flaps and engine switches to your lower right. In the fighter and the Blackbird they are on the left and right consoles.
 An engine that is off needs the battery to start again.
 
+## Planes
+| Plane | |
+|---|---|
+| Boeing 737 | The easy one to start with |
+| F-16 style fighter | The only one that can use the ship |
+| Boeing 747 | Four engines, slow and heavy. Start the descent early |
+| Blackbird | Passes Mach 3 above 70,000 ft. Turns are very wide, and it lands fast: press J for the parachute |
+
+## Places
+Verdant Bay and Stonehaven are 22 km apart. Coral Atoll and Frostpeak are 50 to 70 km from them, with the ship in between.
+Pick From and To in the menu. In the air, N or the DEST button picks the next destination.
+
+## Aircraft carrier
+1. **Launch:** hold Shift for full throttle, press Space (or the LAUNCH button), then hold S.
+2. **Land:** pick the ship as To. J lowers the hook. The autopilot lines you up and hands over at 300 ft.
+3. Keep the pink cross centred and fly it onto the deck without raising the nose. One of four wires stops you.
+4. Missed them? Full throttle, climb away and try again.
+
+## Voice
+The voice calls your height above the ground or sea in feet (1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10) and warns you: pull up, stall, sink rate, too low, overspeed, bank angle.
+The WARNING button silences the current warning. Settings > Game turns the voice off or changes its volume.
+
 ## Autopilot
-Switch it on in the air with Z or the AP button. ROUTE flies to the airport you did not take off from, lines up and starts the descent. At 300 ft you take over and land.
+Switch it on in the air with Z or the AP button. ROUTE flies to your destination, lines up and starts the descent. At 300 ft you take over and land.
 LAND (or X) lets it land and stop by itself. HOLD keeps the heading, height and speed on the three knobs. Moving the stick or throttle gives you control at once.
 
 ## Mouse flying
@@ -62,6 +89,7 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `world/` terrain, sea, sky, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `tools/bake.cpp` makes the islands and sounds in `baked/`
+- `tools/voice.py` records the voice lines
 
 ## Tests
 ```
@@ -75,3 +103,4 @@ godot --path . -- --bench 1 Medium
 ```
 
 Ground textures come from ambientCG (CC0).
+The voice is made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its "norman" voice, trained on public domain LibriVox recordings.
