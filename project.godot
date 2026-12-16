@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Island Flight"
-config/version="1.4"
+config/version="1.5"
 config/icon="res://icon.svg"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -32,3 +32,6 @@ high={
 "value": 0.0
 }
 night={"type":"float","value":0.0}
+haze={"type":"float","value":0.0}
+sky_low={"type":"vec3","value":Vector3(0.5, 0.6, 0.7)}
+sky_up={"type":"vec3","value":Vector3(0.1, 0.2, 0.5)}

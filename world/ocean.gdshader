@@ -5,7 +5,7 @@ uniform sampler2D h_a : filter_linear, repeat_disable;
 uniform sampler2D h_b : filter_linear, repeat_disable;
 uniform vec2 o_a; uniform vec2 o_b;
 uniform vec3 sun_dir; uniform vec3 sun_col; uniform vec3 sky_top; uniform vec3 sky_hor;
-uniform vec3 beam_at; uniform vec3 beam_dir; uniform float beam = 0.0; uniform vec2 beam_cos;       // the plane's front light
+uniform vec3 beam_at; uniform vec3 beam_dir; uniform float beam = 0.0; uniform vec2 beam_cos; uniform float storm = 0.0;       // the plane's front light
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec2 wv(vec2 uv) { return texture(noise_tex, uv).ba * 2.0 - 1.0; }
@@ -16,7 +16,7 @@ void fragment() {
 	vec2 b = wv(wp.xz / 310.0 + vec2(t * 0.004, -t * 0.003)) + wv(wp.zx / 1270.0 + t * 0.001);
 	float near = exp(-dist / 900.0);
 	float patch_ = texture(noise_tex, wp.xz / 5200.0 + t * 0.0008).r;
-	vec2 s = (a * mix(0.05, 0.20, near) + b * 0.10) * mix(0.6, 1.4, patch_);
+	vec2 s = (a * mix(0.05, 0.20, near) + b * 0.10) * mix(0.6, 1.4, patch_) * (1.0 + storm * 0.9);
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	// the two islands nearest to the camera
 	vec2 ua = (wp.xz - o_a) / 12288.0, ub = (wp.xz - o_b) / 12288.0;
@@ -39,7 +39,7 @@ void fragment() {
 	float fn = texture(noise_tex, wp.xz / 46.0 + t * 0.01).g;
 	float band = sin(depth * 2.6 + t * 0.8 + fn * 5.0) * 0.5 + 0.5;
 	float foam = (1.0 - smoothstep(0.0, 2.6, depth)) * smoothstep(0.35, 0.7, band * 0.6 + fn * 0.6) ;
-	foam += smoothstep(0.66, 0.78, fn * 0.6 + patch_ * 0.5) * 0.25 * near;
+	foam += smoothstep(0.66 - storm * 0.10, 0.78 - storm * 0.06, fn * 0.6 + patch_ * 0.5) * (0.25 + 0.35 * storm) * near;
 	c = mix(c, vec3(0.85) * light, clamp(foam, 0.0, 0.85));
 	if (beam > 0.0) {
 		vec3 l = beam_at - wp; float d = length(l); l /= d; float w = max(1.0 - pow(d / 1500.0, 4.0), 0.0);

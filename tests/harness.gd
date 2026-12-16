@@ -13,6 +13,11 @@ func _ready():
 	elif a[0] == "--keys": await keys(a[1])
 	elif a[0] == "--nightfps": await night_fps()
 	elif a[0] == "--walk": await walk()
+	elif a[0] == "--hitch": await hitch()
+	elif a[0] == "--jobs": await jobs(a[1])
+	elif a[0] == "--replay": await replay(a[1])
+	elif a[0] == "--planes": await planes_pics(a[1])
+	elif a[0] == "--sky": await sky_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
 	elif a[0] == "--back": await back(a[1])
 	elif a[0] == "--night": await night(a[1])
@@ -129,6 +134,68 @@ func back(dir: String):
 func ms(nm: String):
 	await wait(1.5); var a := Time.get_ticks_usec(); for k in 150: await get_tree().process_frame
 	print("%-34s %.1f ms  (%d px high)" % [nm, (Time.get_ticks_usec() - a) / 150000.0, int(get_viewport().scaling_3d_scale * get_window().size.y)])
+## What a change of light costs: the longest frames while the clock runs, for each way of updating the sky.
+func hitch():
+	fly_start("b737", "Runway"); Settings.d.merge(Settings.PRESETS.Medium, true); Settings.d.auto_res = false; Settings.d.fps = 999; Settings.d.fullscreen = true; main.apply(); await wait(2.0)
+	for c in [["clock runs", 0], ["clock stands", 1]]:
+		Settings.d.time_moves = c[1] == 0; await wait(0.5); var fr := []
+		for k in 300: var a := Time.get_ticks_usec(); await get_tree().process_frame; fr.append((Time.get_ticks_usec() - a) / 1000.0)
+		fr.sort(); print("%-20s middle %.1f ms, 99%% %.1f ms, longest %.1f ms" % [c[0], fr[150], fr[296], fr[299]])
+## Missions in the real game: menus, flying one to the end, the result page, and the saved choices staying as they were.
+func jobs(dir: String):
+	Missions.path = "user://missions_test.cfg"; DirAccess.remove_absolute(ProjectSettings.globalize_path(Missions.path)); Missions.load_saved(); Settings.d.plane = "f16"; Settings.d.airport = 3; Settings.d.to = 2; Settings.d.tod = "Sunset"; main.apply(); main.go_menu(); await wait(0.5); await snap(dir + "/j_main.jpg")
+	main.menu.show_page("missions"); await wait(0.3); await snap(dir + "/j_list.jpg"); main.mission(0); await wait(1.5); var f = main.f; ok(f.s.short == "737" and main.hud.dest == 0 and main.job != null and main.sky.kind == "Clear", "the mission brings its own plane and place"); await snap(dir + "/j_fly.jpg")
+	main.ap_land = true; main.toggle_ap(); var t := 0.0
+	while not main.job.over and t < 200.0: await wait(0.5); t += 0.5
+	await wait(0.6); ok(main.job.won and main.menu.page == "mission" and get_tree().paused, "flown to the end: %d stars" % main.job.count); await snap(dir + "/j_done.jpg")
+	main.replay(); await wait(0.5); ok(main.state == main.REPLAY, "replay from the result"); main.end_replay(); ok(main.menu.page == "mission" and get_tree().paused, "back to the result")
+	main.mission(1); await wait(0.5); ok(main.job.i == 1 and main.job.t < 1.0 and main.f.contact > 0, "next one starts on the runway"); main.start(); ok(main.job.i == 1, "restart keeps the mission"); await wait(0.3); main.f._crash("Hit the ground"); await wait(2.5); ok(main.menu.page == "crash" and main.job.over and not main.job.won, "crash fails it")
+	main.go_menu(); await wait(0.2); ok(main.job == null and main.f.s.short == "Fighter" and Settings.d.plane == "f16" and Settings.d.airport == 3 and Settings.d.tod == "Sunset", "your own flight is untouched"); print("FAILED %d" % bad if bad else "ALL PASSED")
+## Replay after a landing, from the pause menu and after a crash: same places as before, and the flight goes on untouched.
+func replay(dir: String):
+	fly_start("b737", "Approach"); main.others.tr.all[1].along = 3000.0; await wait(0.4); main.ap_land = true; main.toggle_ap(); var t := 0.0; var seen := []
+	while main.pilot and t < 150.0: await get_tree().physics_frame; t += 1.0 / 120.0; seen.append([main.f.pos, main.f.q, main.f.gear, main.f.flap])
+	await wait(0.5); var f = main.f; ok(f.contact > 0 and f.V < 2.0, "landed, recorded %.1f s" % main.film.length())
+	var was := [f.pos, f.q, f.vel, f.n1, main.world.time, main.cam_i]; main.replay(); ok(main.state == main.REPLAY and main.f != f, "replay opens on the ground")
+	var worst := 0.0; var n: int = seen.size()
+	for k in 40:
+		main.show_on = false; main.show_t = main.film.length() * k / 40.0; await get_tree().process_frame; await get_tree().process_frame; var best := 1e9
+		for s in seen: best = minf(best, s[0].distance_to(main.f.pos) + s[1].angle_to(main.f.q) * 10.0 + absf(s[2] - main.f.gear) + absf(s[3] - main.f.flap))
+		worst = maxf(worst, best)
+	ok(worst < 0.8, "every moment is where it was, at most %.2f off" % worst)
+	for c in 3: main.show_t = maxf(main.film.length() - 34.0, 1.0) + c * 1.5; main.show_on = true; main.show_v = 0.5; await wait(1.0); await snap("%s/r_%d.jpg" % [dir, c]); main.next_show_cam()
+	main.end_replay(); ok(main.state == main.FLY and main.f == f and was[0].distance_to(f.pos) < 0.05 and main.cam_i == was[5] and absf(main.world.time - was[4]) < 0.2, "back where we were"); await wait(0.5); ok(f.crashed == "" and f.V < 2.0, "and the plane still stands, %.1f m/s" % f.V)
+	fly_start("f16", "Air"); await wait(4.0); f = main.f; main.pause(true); was = [f.pos, f.q, f.vel]; main.replay(); await wait(1.5); ok(main.show_t > 1.0, "plays from the pause menu"); main.end_replay(); ok(f.pos == was[0] and f.q == was[1] and f.vel == was[2] and get_tree().paused and main.menu.page == "pause", "still paused at the same moment"); main.pause(false); await wait(1.0); ok(f.crashed == "" and f.pos.distance_to(was[0]) > 100.0, "flies on")
+	f.place(Vector3(0, 60, 9000), 90, 150.0); f.vel.y = -40.0; main.p0 = f.pos; main.p1 = f.pos
+	while main.state == main.FLY: await wait(0.1)
+	await wait(2.0); ok(main.menu.page == "crash", "crashed: " + f.crashed); main.replay(); main.show_t = main.film.length() - 1.0; await wait(0.3); ok(main.model.visible and not main.blown, "the plane is back"); await wait(1.0); await snap(dir + "/r_crash.jpg"); ok(main.blown and not main.model.visible, "and crashes again"); main.end_replay(); await wait(0.3); ok(main.menu.page == "crash" and main.state == main.CRASHED, "back at the crash menu")
+	print("FAILED %d" % bad if bad else "ALL PASSED")
+## Other planes: on the taxiway, landing over us, in the air, at night
+func planes_pics(dir: String):
+	Settings.d.hints = false
+	for c in [["start", "Runway", "Midday", 0], ["final", "Runway", "Morning", 1], ["air", "Runway", "Midday", 1], ["night", "Runway", "Night", 1], ["pit", "Runway", "Midday", -1]]:
+		for k in 4: Settings.d[["plane", "airport", "start", "tod"][k]] = ["b737", 0, c[1], c[2]][k]
+		Settings.d.to = 1; main.apply(); main.start(); main.cam_i = 2; main.hud.visible = false; var tr: Traffic = main.others.tr; var p = tr.all[0]
+		if c[0] in ["final", "night"]: p = tr.all[1]; p.along = p.aim - 900.0; p.v = 72.0; p.checked = true; main.f.place(Map.to_world(0, -700, 420, 400.0), 90)
+		if c[0] == "air": p = tr.all[1]; p.v = 125.0; main.f.pos = Vector3(0, 900, 60000)
+		await wait(2.0 if c[0] != "start" else 4.0)
+		if c[3] == -1: main.cam_i = 1; main.hud.visible = true; main.map_range = 14000.0; await wait(1.5); await snap(dir + "/p_pit.jpg"); continue
+		var at: Vector3 = p.pos + p.q * Vector3(38, 8, -42) - main.f.pos
+		main.spy = [at, p.pos - main.f.pos]; await wait(0.3); main.spy = [p.pos + p.q * Vector3(38, 8, -42) - main.f.pos, p.pos - main.f.pos]; await get_tree().process_frame; await snap("%s/p_%s.jpg" % [dir, c[0]]); main.spy = []
+## Weather and the clock: [name, plane, start, time (name or second of the day), weather, camera, height, seconds]
+func sky_pics(dir: String, only: String):
+	Settings.d.time_moves = false; Settings.d.hints = false; Settings.d.traffic = false
+	for c in [["rain_in", "b737", "Approach", "Midday", "Rain", 1, -1, 3.0], ["rain_run", "b737", "Runway", "Midday", "Rain", 0, -1, 2.0], ["storm_in", "f16", "Air", "Midday", "Storm", 1, 900, 3.0], ["storm_out", "b747", "Approach", "Morning", "Storm", 0, -1, 3.0], ["storm_night", "b737", "Approach", "Night", "Storm", 1, -1, 3.0], ["rain_night", "b737", "Runway", "Night", "Rain", 0, -1, 2.0],
+		["above", "b737", "Air", "Midday", "Storm", 0, 3000, 2.0], ["inside", "b737", "Air", "Midday", "Rain", 0, 2210, 2.0], ["above2", "b737", "Air", "Sunset", "Rain", 1, 2700, 2.0], ["flash", "b737", "Approach", "Night", "Storm", 1, -1, 1.0],
+		["t0", "b737", "Air", 0, "Clear", 0, 600, 1.0], ["t30", "b737", "Air", 30, "Clear", 0, 600, 1.0], ["t60", "b737", "Air", 60, "Clear", 0, 600, 1.0], ["t138", "b737", "Air", 138, "Clear", 0, 600, 1.0], ["t640", "b737", "Air", 640, "Clear", 0, 600, 1.0], ["t672", "b737", "Air", 672, "Clear", 0, 600, 1.0], ["t710", "b737", "Air", 710, "Clear", 0, 600, 1.0], ["t735", "b737", "Air", 735, "Clear", 0, 600, 1.0], ["t749", "b737", "Air", 749, "Clear", 0, 600, 1.0], ["t900", "b737", "Air", 900, "Clear", 0, 600, 1.0]]:
+		if only != "" and not c[0].begins_with(only): continue
+		for k in 6: Settings.d[["plane", "airport", "to", "start", "tod", "weather"][k]] = [c[1], 0, 1, c[2], c[3] if c[3] is String else "Midday", c[4]][k]
+		main.apply(); main.start(); main.cam_i = c[5]; var f = main.f
+		if c[3] is not String: main.world.set_time(c[3]); main._lit()
+		if c[6] > 0: f.place(Vector3(0, c[6], 4000), 290 if c[3] is not String or c[3] == "Sunset" else 90, 140.0); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; main.cam_q = f.q; main.assist.gamma_cmd = 0.0
+		await wait(c[7])
+		if c[0] == "flash": main.sky.next = 0.0; await wait(0.12)
+		await snap("%s/w_%s.jpg" % [dir, c[0]])
 func night_fps():
 	for p in ["Medium", "High"]:
 		Settings.d.merge(Settings.PRESETS[p], true); Settings.d.auto_res = false; Settings.d.fps = 999; fly_start("b747", "Approach"); Settings.d.tod = "Night"; main.apply(); await wait(0.4); main.toggle_ap(); Engine.max_fps = 999
@@ -188,7 +255,7 @@ func carrier(dir: String):
 	print("  said: ", main.snd.voice.heard.map(func(e): return e[0]))
 func bench(mins: float, only: String):
 	for p in (Settings.PRESETS.keys() if only == "" else [only]):
-		Settings.put("preset", p); Settings.d.fps = int(OS.get_cmdline_user_args()[3]) if OS.get_cmdline_user_args().size() > 3 else 60; Settings.d.tod = "Morning"; Settings.d.start = "Runway"; main.apply()
+		Settings.put("preset", p); Settings.d.fps = int(OS.get_cmdline_user_args()[3]) if OS.get_cmdline_user_args().size() > 3 else 60; Settings.d.tod = "Morning"; Settings.d.start = "Runway"; Settings.d.weather = "Storm" if OS.has_environment("STORM") else "Clear"; Settings.d.auto_res = false; main.apply()
 		var t := 0.0; var fr := []; var dest := 1; var k := 0; var odd := 1 if "far2" in OS.get_cmdline_user_args() else 0; var sc := 0.0; var per := 0.0; var pn := 0; var slow := 0
 		while t < mins * 60.0:
 			if main.state != main.FLY or main.pilot == null or k == 0:

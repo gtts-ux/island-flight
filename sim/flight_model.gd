@@ -80,8 +80,10 @@ func step(dt: float):
 	if crashed != "": return
 	_systems(dt)
 	var B := Basis(q)
-	var vb := q.inverse() * vel
-	V = vel.length()
+	var air := vel; var aw := w          # movement through the air: different from over the ground when it is bumpy
+	if gusts and gusts.power > 0.0: gusts.step(dt, agl, pos.y, s.b); air -= gusts.wind; aw -= gusts.twist
+	var vb := q.inverse() * air
+	V = air.length()
 	rho = 1.225 * exp(-maxf(pos.y, 0.0) / 8800.0)
 	mach = V / maxf(340.0 - 0.0039 * maxf(pos.y, 0.0), 295.0)      # the air stops getting colder at 11 km
 	qbar = 0.5 * rho * V * V
@@ -110,9 +112,9 @@ func step(dt: float):
 	nz = F.y / (s.mass * G)
 	if chute_k > 0.0: F.z += qbar * s.get("chute", 0.0) * chute_k
 	# ---- moments
-	var p := -w.z; var r := -w.y
+	var p := -aw.z; var r := -aw.y
 	var iv := 0.5 / maxf(V, 8.0)
-	cm_free = s.Cm0 + s.Cma * clampf(alpha, -0.6, 0.6) + s.Cmq * w.x * s.c * iv - 0.25 * sg * signf(alpha)
+	cm_free = s.Cm0 + s.Cma * clampf(alpha, -0.6, 0.6) + s.Cmq * aw.x * s.c * iv - 0.25 * sg * signf(alpha)
 	cl_free = s.Clb * beta + s.Clp * p * s.b * iv * (1.0 - 0.6 * sg)
 	cn_free = s.Cnb * beta + s.Cnr * r * s.b * iv
 	var ctl := 1.0 - 0.45 * sg
@@ -237,6 +239,7 @@ func _collide():
 	if ground.call(pos.x, pos.z) < 0.0 and pos.y + s.wheels[1].y * gear < -0.5: _crash("Crashed into the sea")
 
 # ---- carrier gear. `ship` is the Map, set by the game when there is a ship to use
+var gusts: Gusts = null           # bumpy air, when there is any
 var ship = null; var hook := false; var hook_k := 0.0; var chute := false; var chute_k := 0.0
 var cat := 0                     # 1 held on the catapult, 2 being thrown
 var cat_dir := Vector3.ZERO; var cat_run := 0.0

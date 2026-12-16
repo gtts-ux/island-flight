@@ -2,7 +2,7 @@ extends Control
 # Flight instruments, drawn straight onto the screen.
 var f: FlightModel; var cam: Camera3D
 var mode_easy := true; var trim := 0.0; var dest := 1
-var ap_line := ""; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
+var clock := ""; var job := ""; var late := false; var ap_line := ""; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
 var msg := ""; var msg_t := 0.0; var hint := ""; var fps := 0.0
 var font: Font; var bold: Font
 const SH := Color(0, 0, 0, 0.45)
@@ -44,7 +44,8 @@ func _draw():
 		# radio height close to the ground
 		if f.agl < 450.0 and f.contact == 0: txt(Vector2(W - 84, H * 0.5 + 174), ("%d m" if met else "%d ft") % int(maxf(f.agl, 0.0) * (1.0 if met else 3.2808)) + " above ground", 15, Kit.INK, 1)
 		_heading(W); _attitude(W, H)
-		_systems(H); _nav(W, H)
+		_systems(H); _nav(W, H); txt(Vector2(W - 40, 44), clock, 20, Kit.INK, 2, true)
+	if job != "": txt(Vector2(40, 44), job, 20, Color(1.0, 0.45, 0.35) if late else Kit.INK, 0, true)
 	if glass: _ladder(W, H)
 	_warn(W, H); _overlay(W, H)
 	if Settings.d.show_fps: txt(Vector2(14, 24), "%d fps" % roundi(fps), 15, Kit.DIM)

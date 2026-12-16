@@ -58,7 +58,7 @@ func _panes():
 	var g := Shape.new()
 	for q in glass: g.quad(q, Color.WHITE, (q[0] + q[1] + q[2] + q[3]) * -0.25)
 	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.render_priority = -1; pane = g.node(gmat); add_child(pane)
-var gmat: ShaderMaterial; var pane: MeshInstance3D
+var drip := 0.0; var gmat: ShaderMaterial; var pane: MeshInstance3D
 
 # ---- decoration. None of this is in `ctl`, so it never lights up under the pointer
 func post(a: Vector3, b: Vector3, rad: float, col: Color, seg := 12): st.rod(a, b, rad, seg, col); posts.append([a, b, rad])
@@ -453,7 +453,10 @@ func refresh(dt: float):
 	var si := func(x: float) -> float: return 1.0 / (x if absf(x) > 0.0001 else 0.0001)
 	var up := smoothstep(-0.05, 0.25, (get_meta("sun") as Vector3).y); mat.set_shader_parameter("sun_inv", Vector3(si.call(sd.x), si.call(sd.y), si.call(sd.z))); mat.set_shader_parameter("sun_up", up)
 	# the glass only shows against the sun, so it is drawn only when the sun is in view
-	pane.visible = up > 0.01 and -m.cam.global_basis.z.dot(get_meta("sun")) > 0.35
+	var sunny: bool = up > 0.01 and -m.cam.global_basis.z.dot(get_meta("sun")) > 0.35; var wet: float = m.sky.falling(); pane.visible = sunny or wet > 0.02
+	if wet > 0.02:
+		var h: Color = m.world.look.hor; drip = fposmod(drip + dt, 200.0); gmat.set_shader_parameter("wet", wet); gmat.set_shader_parameter("clock", drip); gmat.set_shader_parameter("blow", clampf(f.V / 60.0, 0.15, 1.6) * 3.0); gmat.set_shader_parameter("drop_col", Vector3(h.r, h.g, h.b) * 0.55)
+	elif pane.visible: gmat.set_shader_parameter("wet", 0.0)
 	if pane.visible: gmat.set_shader_parameter("sun_up", up); gmat.set_shader_parameter("sun_dir", sd); gmat.set_shader_parameter("sun_col", mat.get_shader_parameter("sun_col")); gmat.set_shader_parameter("amb", mat.get_shader_parameter("amb"))
 	for c in ctl:
 		c.shown = lerpf(c.shown, c.read.call(), k); c.node.transform = c.rest * c.pose.call(c.shown); c.node.set_instance_shader_parameter("glow", 1.0 if c == hover else 0.0)

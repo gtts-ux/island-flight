@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
-global uniform float night;
+global uniform float night; global uniform float haze;
 varying vec3 col; varying float fog;
 void vertex() {
 	// UV corner, COLOR tint + size in a, UV2.x PAPI angle (deg) or 0, UV2.y approach direction
@@ -12,7 +12,7 @@ void vertex() {
 		vec2 f = vec2(sin(UV2.y), -cos(UV2.y));
 		k = dot(normalize(to.xz), f) < -0.2 ? 1.3 : 0.0;
 	}
-	fog = exp(-d * 0.00012) * k;
+	fog = exp(-d * (0.00012 + haze * 0.8)) * k;
 	float s = max(COLOR.a * 3.0, d * 0.0034) * smoothstep(14000.0, 9000.0, d);
 	VERTEX += (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * s + normalize(to) * min(1.5, d * 0.2);
 }

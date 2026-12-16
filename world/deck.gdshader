@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 // Flight deck paint. UV is the ship frame in metres: x towards the bow, y to starboard.
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec2 strip; uniform float strip_turn; uniform float strip_half; uniform vec2 cat; uniform float cat_len;
+#include "res://world/reflect.gdshaderinc"
 global uniform float night;
 float bx(vec2 p, vec2 c, vec2 h, vec2 w) { vec2 a = clamp((h - abs(p - c)) / w + 0.5, 0.0, 1.0) * min(vec2(1.0), 2.0 * h / w); return a.x * a.y; }
 void fragment() {
@@ -33,5 +34,5 @@ void fragment() {
 	// lifts and deck edge
 	vec2 e = abs(vec2(p.x + 70.0, p.y - 29.0)) - vec2(12.0, 7.5); float el = abs(max(e.x, e.y)); vec2 e2 = abs(vec2(p.x + 5.0, p.y - 29.0)) - vec2(11.0, 7.5); el = min(el, abs(max(e2.x, e2.y)));
 	c = mix(c, vec3(0.6, 0.42, 0.04), 0.7 * (1.0 - smoothstep(0.15, 0.15 + w.x, el)));
-	ALBEDO = c; ROUGHNESS = 0.85; SPECULAR = 0.2; EMISSION = c * night * vec3(1.0, 0.8, 0.55) * 0.35;
+	ALBEDO = c; ROUGHNESS = 0.85; SPECULAR = 0.2; EMISSION = c * night * vec3(1.0, 0.8, 0.55) * 0.35 + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, 0.85, 0.0, 0.2);
 }

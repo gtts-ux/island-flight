@@ -70,8 +70,13 @@ func _map():
 	elif m.ap_mode == "hold": draw_line(c, c + Vector2(0, -size.x).rotated(deg_to_rad(m.sel_h)), M, 2.0)
 	else:
 		var t := _target(); draw_line(c, (Vector2(t.x, t.z) - at) * k + c, Color(M, 0.5), 2.0)
+	if m.others.tr:
+		for o in m.others.tr.all:
+			var P := (Vector2(o.pos.x, o.pos.z) - at) * k + c; var d: Vector3 = o.q * Vector3.FORWARD; var n := Vector2(d.x, d.z).normalized(); var s := n.orthogonal(); if not Rect2(Vector2.ZERO, size).grow(10).has_point(P): continue
+			draw_colored_polygon(PackedVector2Array([P + n * 9, P - n * 7 + s * 7, P - n * 7 - s * 7]), Color(0.75, 0.85, 1.0)); var up := roundi((o.pos.y - f.pos.y) * (1.0 if Settings.d.metric else 3.2808) / 100.0)
+			if o.phase == "fly": txt(P + Vector2(12, 5), "%+d" % up, 15, Color(0.75, 0.85, 1.0))
 	var h := deg_to_rad(f.heading()); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -16).rotated(h), c + Vector2(11, 13).rotated(h), c + Vector2(0, 6).rotated(h), c + Vector2(-11, 13).rotated(h)]), Kit.AMBER)
-	txt(Vector2(10, 26), "N up", 17, Kit.DIM); txt(Vector2(size.x - 8, 26), "%d km" % int(m.map_range / 1000), 19, Kit.INK, 2)
+	txt(Vector2(10, 26), "N up", 17, Kit.DIM); txt(Vector2(c.x, 26), Day.text(m.world.time), 20, Kit.INK, 1, true); txt(Vector2(size.x - 8, 26), "%d km" % int(m.map_range / 1000), 19, Kit.INK, 2)
 	txt(Vector2(10, size.y - 12), Map.ISLANDS[dest].name, 20, Color(0.35, 0.9, 1), 0, true); txt(Vector2(size.x - 8, size.y - 12), "%.1f km" % (at.distance_to(Vector2(_target().x, _target().z)) / 1000), 20, Kit.INK, 2)
 func _eng():
 	var n := f.thr.size(); var G := Color(0.45, 1, 0.55); txt(Vector2(size.x * 0.5, 24), "ENGINE", 19, Kit.DIM, 1)

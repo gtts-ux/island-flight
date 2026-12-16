@@ -5,11 +5,12 @@ var bad := 0
 func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
+	var only := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x)); var ids: Array = only if only.size() else Specs.ALL.keys()
 	var deg := [0.0, 90.0, 180.0, 270.0]
 	# name, x, z, height, heading, speed factor of cruise
 	var starts := [["low over the sea", 0, 0, 60, 0, 0.8], ["very high", 2000, 4000, 3500, 200, 1.0], ["flying away", -3000, -9000, 800, 0, 1.0], ["near airport A", -11500, 2600, 350, 90, 0.7], ["near airport B", 9000, 500, 400, 300, 0.7],
 		["facing mountain B", 11700, 4500, 500, 0, 0.8], ["behind mountain B", 13500, -7800, 450, 190, 0.8], ["facing mountain A", -10500, 3500, 250, 0, 0.8], ["far corner", 24000, 15000, 1500, 120, 1.0], ["on final, too high", -18500, 2200, 1400, 90, 0.8]]
-	for id in Specs.ALL:
+	for id in ids:
 		var s: Dictionary = Specs.ALL[id]; print(s.title)
 		for k in (0 if "near" in OS.get_cmdline_user_args() else starts.size()):
 			for dest in [0, 1]:
@@ -39,6 +40,18 @@ func _ready():
 			var qp := Autopilot.new(q, qa, Map, dest, true); var qt := 0.0
 			while qt < 400.0 and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
 			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 and (qp.phase == "done" or dest == 4 and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
+		# the same in a storm: it has to get down in one piece every time
+		for dest in ([0, 1] if s.b < 60 else [2, 3]):
+			for seed_ in 4:
+				var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); qa.easy = seed_ % 2 == 0; q.gusts = Gusts.new(seed_ * 7 + dest); q.gusts.power = 1.0
+				q.place(Map.to_world(dest, -14000, 1500 - 900 * seed_, 800), Map.ISLANDS[dest].hdg, 125.0); q.gear_down = false; q.gear = 0.0; q.throttle = 0.5; q.n1 = 0.5; q.air_time = 9.0; qa.was_ground = false
+				var qp := Autopilot.new(q, qa, Map, dest, true); var t := 0.0; var g := [1.0, 1.0]; var roll := 0.0; var st := 0.0
+				while t < 600.0 and q.crashed == "" and qp.on and qp.phase != "done":
+					qp.update(DT); if qp.on: q.step(DT)
+					t += DT
+					if q.contact == 0: g = [minf(g[0], q.nz), maxf(g[1], q.nz)]; st += DT * float(q.stalled)
+					if qp.phase == "final": roll = maxf(roll, absf(q.bank()))
+				ok(qp.phase == "done" and q.crashed == "" and absf(qp.loc().y) < 20 and st < 0.5, "STORM %d, lands at %s: %.0f s, %.1f to %.1f g, rolls %.0f deg, sink %.1f, stalled %.1f s, off centre %.0f m %s" % [seed_, Map.ISLANDS[dest].name, t, g[0], g[1], rad_to_deg(roll), q.last_sink, st, qp.loc().y, q.crashed])
 		if "near" in OS.get_cmdline_user_args(): continue
 		# hold mode
 		var h := FlightModel.new(s, Map.height, Map.on_pavement); var ha := Assist.new(); h.place(Vector3(0, 900, 8000), 90, s.cruise); h.gear_down = false; h.gear = 0.0; h.n1 = 0.5; h.air_time = 9
@@ -46,7 +59,7 @@ func _ready():
 		for i in 120 * 120: hp.update(DT); h.step(DT)
 		ok(absf(h.heading() - 200.0) < 1.5 and absf(h.pos.y - 1500.0) < 30.0 and absf(h.ias() - s.cruise * 0.9) < 5.0, "HOLD reaches heading %.0f, %.0f m, %.0f of %.0f m/s" % [h.heading(), h.pos.y, h.ias(), s.cruise * 0.9])
 	print("Engines")
-	for id in Specs.ALL:
+	for id in ids:
 		var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, func(_x, _z): return -50.0); var a := Assist.new()
 		f.place(Vector3(0, 2000, 0), 90, s.cruise); f.gear_down = false; f.gear = 0; f.n1 = 0.7; f.throttle = 0.9; f.air_time = 9
 		if id == "b737":

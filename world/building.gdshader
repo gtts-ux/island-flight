@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
+#include "res://world/reflect.gdshaderinc"
 global uniform float night;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying flat vec2 st;
@@ -29,5 +30,5 @@ void fragment() {
 	}
 	if (s == 3) { float r = abs(fract(UV.x / 0.9) - 0.5) * 2.0; c *= mix(1.0, 0.82 + 0.3 * r, clamp(0.4 / max(fwidth(UV.x), 0.01), 0.0, 1.0)); rough = 0.5; }
 	if (s == 4) { float r = step(0.06, fract(UV.x / 8.0)); c *= mix(0.55, 1.0, r); rough = 0.6; }
-	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; EMISSION = e + c * night * 0.03 * vec3(1.0, 0.75, 0.5);
+	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; EMISSION = e + c * night * 0.03 * vec3(1.0, 0.75, 0.5) + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, 0.0, spec);
 }

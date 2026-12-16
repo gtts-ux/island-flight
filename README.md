@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands with airports, and an aircraft carrier.
+A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands with airports, an aircraft carrier, rain and storms, day and night, and ten missions.
 
 ![The 737 cockpit](docs/cockpit.jpg)
 ![The aircraft carrier](docs/carrier.jpg)
@@ -10,6 +10,8 @@ A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands wit
 ![The Blackbird](docs/blackbird.jpg)
 ![Walking through the 747](docs/cabin.jpg)
 ![The front lights at night](docs/night.jpg)
+![Missions](docs/missions.jpg)
+![Replay](docs/replay.jpg)
 
 ## Play
 Download `Island-Flight-mac.zip` from [Releases](https://github.com/gtts-ux/island-flight/releases), unzip it and open the app.
@@ -42,6 +44,8 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Look around in the cockpit | Hold right mouse or Option | Right stick |
 | Easy / Realistic | M | |
 | Hide instruments | H | |
+| Weather: clear, rain, storm | P | |
+| Watch the replay, after landing or a crash | L | |
 | Restart / pause | R / Esc | Back / Start |
 
 ## First flight
@@ -61,7 +65,22 @@ In the 737 and the 747 press T, or click STAND UP on the left of the panel. Walk
 In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
 The 747 has an upper cabin, stairs and a long main deck. The cabin only exists while you walk, so it costs no speed when you fly.
 
-## Night
+## Missions
+Ten jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
+The speed record gives its stars for time only. The autopilot may fly, but the landing star needs your own landing.
+
+## Weather
+Pick Clear, Rain or Storm in the menu, or press P in flight. It changes over about 20 seconds.
+A storm has lightning, thunder and strong bumps. The bumps alone never break the plane, and the autopilot can land in them. Above the clouds it is dry and calmer.
+
+## Other planes
+Up to three airliners fly between the islands and show on your map screen. They go around if you block the runway. Hitting one is a crash. Settings > Game turns them off.
+
+## Replay
+The last 60 seconds are always recorded. Open the replay from the pause, crash or mission screen, or press L after landing. Drag the bar to move in time. Closing it takes you back to the same moment.
+
+## Day and night
+A full day lasts 24 minutes: 12.5 of day and 11.5 of night. Time in the menu is where the clock starts. Settings > Game > Time passes stops it.
 Night is really dark. The LAND switch turns on the front lights, which reach about 1.5 km. PANEL lights up the cockpit.
 
 ## Planes
@@ -100,18 +119,22 @@ Settings > Game > Fly with mouse. The dot is the stick: further from the centre 
 Hold right mouse or Option to free the pointer, click cockpit controls and push at the screen edge to look around.
 
 ## Files
-- `sim/` flight physics, Easy mode, autopilot
+- `sim/` flight physics, Easy mode, autopilot, turbulence, other planes, missions, replay
 - `planes/` plane numbers (`specs.gd`), shapes, paint and cockpits
-- `world/` terrain, sea, sky, airports, trees
+- `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `tools/bake.cpp` makes the islands and sounds in `baked/`
 - `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
+- `tools/bake_weather.py` makes the rain and thunder sounds
 - `tools/fg_voice.py` converts the voice recordings in `audio/flightgear/`
 
 ## Tests
 ```
 godot --headless --path . res://tests/test_flight.tscn
 godot --headless --path . res://tests/test_autopilot.tscn
+godot --headless --path . res://tests/test_world.tscn      # clock, other planes, missions
+godot --path . -- --replay /tmp
+godot --path . -- --jobs /tmp      # a mission from start to end
 godot --path . -- --keys /tmp
 godot --path . -- --clicks      # uses every cockpit control
 godot --path . -- --mouse

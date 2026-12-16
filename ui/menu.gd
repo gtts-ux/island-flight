@@ -2,6 +2,7 @@ extends Control
 # Main menu, pause, crash and settings screens.
 signal fly; signal resume; signal restart; signal to_menu; signal preview
 var page := ""
+var main                   # the game, for the replay and the missions
 var waiting := ""          # action waiting for a new key
 var wait_btn: Button
 var holder: Control
@@ -20,9 +21,12 @@ func show_page(p: String, info := ""):
 	holder = Control.new(); holder.mouse_filter = MOUSE_FILTER_IGNORE; add_child(holder); holder.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	match p:
 		"main": _main()
-		"pause": _small("Paused", "", [["Resume", func(): resume.emit(), true], ["Restart flight", func(): restart.emit()], ["Settings", func(): back_to = "pause"; show_page("settings")], ["Main menu", func(): to_menu.emit()]])
-		"crash": _small("Flight over", info, [["Try again", func(): restart.emit(), true], ["Main menu", func(): to_menu.emit()]])
+		"pause": _small("Paused", "", [["Resume", func(): resume.emit(), true], ["Watch replay", func(): main.replay()], ["Restart flight", func(): restart.emit()], ["Settings", func(): back_to = "pause"; show_page("settings")], ["Main menu", func(): to_menu.emit()]])
+		"crash": _small("Flight over", info, [["Try again", func(): restart.emit(), true], ["Watch replay", func(): main.replay()], ["Main menu", func(): to_menu.emit()]])
 		"settings": _settings()
+		"replay": _replay()
+		"missions": _missions()
+		"mission": _result()
 
 func _first_focus(n: Node) -> bool:
 	for c in n.get_children():
@@ -63,14 +67,69 @@ func _main():
 	v.add_child(Kit.label(("%.0f km" % (Map.dist(Settings.d.airport, Settings.d.to) / 1000.0) if Settings.d.metric else "%.0f nautical miles" % (Map.dist(Settings.d.airport, Settings.d.to) / 1852.0)), 14, Kit.DIM))
 	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["Takeoff", "Landing", "In the air"])
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])
+	_pick(v, "Weather", "weather", ["Clear", "Rain", "Storm"])
 	_pick(v, "Flying", "easy", [true, false], ["Easy", "Realistic"], true)
 	var t := "Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane."
 	v.add_child(Kit.label(t, 15, Kit.DIM))
 	var f := Kit.button("Fly", func(): fly.emit(), true); v.add_child(f)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
-	for e in [["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Missions", func(): show_page("missions")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
 		var b := Kit.button(e[0], e[1]); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 	f.grab_focus.call_deferred()
+
+func _stars(n: int, size := 22) -> HBoxContainer:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 3); h.size_flags_vertical = SIZE_SHRINK_CENTER
+	for k in 3:
+		var s := Control.new(); s.custom_minimum_size = Vector2(size, size); s.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(s)
+		s.draw.connect(func():
+			var p := PackedVector2Array()
+			for j in 10: p.append(Vector2(size, size) * 0.5 + Vector2.from_angle(-PI / 2 + j * PI / 5) * size * (0.5 if j % 2 == 0 else 0.21))
+			if k < n: s.draw_colored_polygon(p, Kit.AMBER)
+			else: p.append(p[0]); s.draw_polyline(p, Color(1, 1, 1, 0.35), 1.5, true))
+	return h
+func _missions():
+	var v := _col(820); var sum := 0
+	for m in Missions.ALL: sum += Missions.stars.get(m.id, 0)
+	v.add_child(Kit.label("Missions", 36, Kit.INK, true)); v.add_child(Kit.label("%d of %d stars. Finish a mission to open the next one." % [sum, Missions.ALL.size() * 3], 15, Kit.DIM))
+	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 440; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 10); sc.add_child(b); var go: Button = null
+	for i in Missions.ALL.size():
+		var m: Dictionary = Missions.ALL[i]; var can := Missions.open(i); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); b.add_child(h); h.modulate.a = 1.0 if can else 0.45
+		var t := VBoxContainer.new(); t.add_theme_constant_override("separation", 0); t.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(t)
+		var best: float = Missions.best.get(m.id, 0.0); t.add_child(Kit.label("%d. %s" % [i + 1, m.name], 19, Kit.INK, true))
+		t.add_child(Kit.label(m.text, 15, Kit.DIM)); t.add_child(Kit.label("%s, %s, %s%s" % [Specs.ALL[m.plane].short, m.tod.to_lower(), m.weather.to_lower(), ", best time " + Missions.clock(best) if best > 0.0 else ""], 14, Kit.DIM))
+		h.add_child(_stars(Missions.stars.get(m.id, 0))); var k := Kit.button("Fly" if can else "Locked", func(): main.mission(i)); k.custom_minimum_size.x = 96; k.size_flags_vertical = SIZE_SHRINK_CENTER; k.disabled = not can; h.add_child(k)
+		if can: go = k
+	v.add_child(Kit.button("Back", func(): show_page("main"))); go.grab_focus.call_deferred()
+func _result():
+	var j: Missions = main.job; var v := _col(500); v.add_child(Kit.label("Mission complete" if j.won else "Mission failed", 36, Kit.INK, true)); v.add_child(Kit.label(j.def.name, 19, Kit.DIM)); var first: Button
+	if j.won:
+		v.add_child(_stars(j.count, 44))
+		for n in j.notes: v.add_child(Kit.label(n[0], 17, Kit.INK if n[1] else Kit.DIM))
+		if j.i + 1 < Missions.ALL.size(): first = Kit.button("Next: " + Missions.ALL[j.i + 1].name, func(): main.mission(j.i + 1), true); v.add_child(first)
+	else: v.add_child(Kit.label(j.why, 19, Kit.AMBER))
+	var again := Kit.button("Fly it again", func(): restart.emit(), first == null); v.add_child(again)
+	for e in [["Watch replay", func(): main.replay()], ["All missions", func(): to_menu.emit(); show_page("missions")], ["Main menu", func(): to_menu.emit()]]: v.add_child(Kit.button(e[0], e[1]))
+	(first if first else again).grab_focus.call_deferred()
+## A bar along the bottom: play, time, speed, camera.
+var bar: HSlider; var play: Button; var clock_: Label; var moving := false
+func _replay():
+	var pc := PanelContainer.new(); holder.add_child(pc); pc.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); pc.offset_left = 120; pc.offset_right = -120; pc.offset_top = -134; pc.offset_bottom = -30
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pc.add_child(v)
+	bar = HSlider.new(); bar.min_value = 0.0; bar.max_value = main.film.length(); bar.step = 0.01; bar.focus_mode = FOCUS_NONE; bar.custom_minimum_size.y = 22; v.add_child(bar)
+	bar.value_changed.connect(func(x): if not moving: main.show_t = x)
+	bar.drag_started.connect(func(): main.show_on = false); bar.drag_ended.connect(func(_c): main.show_on = true)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
+	play = Kit.button("Pause", func():
+		if main.show_t >= main.film.length() - 0.02: main.show_t = 0.0; main.show_on = true
+		else: main.show_on = not main.show_on); play.custom_minimum_size.x = 110; h.add_child(play)
+	clock_ = Kit.label("", 17); clock_.custom_minimum_size.x = 110; h.add_child(clock_)
+	var c := Kit.choice([0.25, 0.5, 1.0], 1.0, func(x): main.show_v = x, ["0.25x", "0.5x", "1x"]); c.custom_minimum_size.x = 230; h.add_child(c)
+	h.add_child(Kit.button("Camera (%s)" % Settings.key_name("camera"), func(): main.next_show_cam())); var gap := Control.new(); gap.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(gap)
+	h.add_child(Kit.label("Drag the picture to look around", 14, Kit.DIM)); h.add_child(Kit.button("Close", func(): main.end_replay())); play.grab_focus.call_deferred()
+func _process(_dt: float):
+	if page != "replay" or main == null: return
+	moving = true; bar.value = main.show_t; moving = false; clock_.text = "%.1f / %.0f s" % [main.show_t, main.film.length()]; play.text = "Play again" if main.show_t >= main.film.length() - 0.02 else "Pause" if main.show_on else "Play"
 
 func _small(title: String, info: String, btns: Array):
 	var v := _col(340); v.add_child(Kit.label(title, 36, Kit.INK, true))
@@ -115,6 +174,8 @@ func _settings():
 			_opt(b, "Show fps", "show_fps", yn, off)
 		"Game":
 			_opt(b, "Units", "metric", yn, ["Knots, feet", "km/h, metres"])
+			_opt(b, "Time passes", "time_moves", yn, off)
+			_opt(b, "Other planes", "traffic", yn, off)
 			_opt(b, "Fly with mouse", "mouse_fly", yn, off)
 			_slide(b, "Mouse flying sensitivity", "mouse_sens", 0.3, 3.0)
 			_slide(b, "Mouse centre dead zone", "dead", 0.0, 0.4)

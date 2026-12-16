@@ -1,0 +1,89 @@
+extends Node
+# Clock, traffic, replay and missions, without a window: godot --headless --path . res://tests/test_world.tscn
+var bad := 0; const DT := 1.0 / 20.0
+func ok(c: bool, what: String):
+	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
+func _ready():
+	var a := OS.get_cmdline_user_args()
+	for t in ["clock", "traffic", "replay", "missions"]:
+		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); call("_" + t)
+	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
+
+func _clock():
+	var day := 0; var jump := 0.0; var worst := ""; var l := Day.look(0.0); var dark := 0; var sun_up := 0
+	for i in 14400:
+		var t := i * 0.1; day += int(Day.is_day(t)); var n := Day.look(t + 0.1)
+		for k in ["sun", "top", "hor", "fog", "gnd"]:
+			if k == "sun" and n.e < 0.02: continue
+			var d: float = maxf(absf(l[k].r - n[k].r), maxf(absf(l[k].g - n[k].g), absf(l[k].b - n[k].b)))
+			if d > jump: jump = d; worst = "%s at %.0f s" % [k, t]
+		for k in ["e", "amb", "night", "stars"]: if absf(l[k] - n[k]) > jump: jump = absf(l[k] - n[k]); worst = "%s at %.0f s" % [k, t]
+		if l.e > 0.05 and l.dir.angle_to(n.dir) > 0.005: jump = 9.0; worst = "sun moves"
+		dark += int(n.night > 0.97); sun_up += int(not Day.is_day(t) and n.e > 0.02); l = n
+	ok(day == 7500, "day is %.1f minutes, night %.1f" % [day / 600.0, (14400 - day) / 600.0]); ok(jump < 0.012, "nothing jumps around the clock: at most %.4f in 0.1 s, %s" % [jump, worst])
+	ok(dark > 6900 and sun_up == 0, "it is dark for %.1f minutes, and no sun at night" % (dark / 600.0))
+	ok(Day.text(0.0) == "6:00" and Day.text(750.0) == "18:30" and Day.text(1439.9) == "5:59", "clock shows %s, %s, %s" % [Day.text(0.0), Day.text(750.0), Day.text(1439.9)])
+	for k in Day.START: ok(Day.is_day(Day.START[k]) == (k != "Night"), "%s starts at %s, sun at %.0f degrees" % [k, Day.text(Day.START[k]), Day.look(Day.START[k]).el])
+
+## The autopilot flies each one, so every mission can be finished. Landings on the ship and the speed record are flown by hand.
+func _fly(i: int, limit := 2000.0) -> Missions:
+	var m := Missions.new(i); var d: Dictionary = m.def; var s: Dictionary = Specs.ALL[d.plane]; var dt := 1.0 / 120.0
+	var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.gusts = Gusts.new(i); f.gusts.power = {"Clear": 0.0, "Rain": 0.32, "Storm": 1.0}[d.weather]
+	if d.start == "Runway": f.place(Map.to_world(d.airport, -1440, 0, f.rest_height()), Map.ISLANDS[d.airport].hdg); f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+	else: f.place(Map.to_world(d.to, Map.aim(d.to) - 6450, 0, 6450 * tan(Map.glide(d.to)) - s.wheels[1].y), Map.ISLANDS[d.to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; f.hook = Map.is_ship(d.to); f.hook_k = float(f.hook); f.air_time = 9.0; a.was_ground = false; f.step(dt)
+	var p := Autopilot.new(f, a, Map, d.to, true); var t := 0.0
+	while not m.over and t < limit:
+		if d.has("mach") and f.agl > 60.0:
+			a.ap = true; f.throttle = 1.0; f.burner = true; f.gear_down = false; a.ap_bank = 0.0; a.ap_gamma = clampf((f.ias() - 225.0) * 0.004, 0.0, 0.35) if f.pos.y < 21500 else clampf((22500.0 - f.pos.y) * 0.00012, -0.05, 0.05); a.update(f, 0, 0, 0, dt)
+		elif p.on and p.phase != "done": p.update(dt)
+		elif Map.is_ship(d.to):
+			var L := Map.to_local(4, f.pos.x, f.pos.z); var x: float = Map.aim(4) - L.x; var tgt: float = 20.0 + maxf(x, 0) * tan(Map.glide(4)) - s.wheels[1].y; a.ap = f.contact == 0
+			a.ap_gamma = clampf((tgt - f.pos.y) * 0.004 - Map.glide(4), -0.12, 0.05); a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), deg_to_rad(Map.ISLANDS[4].hdg) + clampf(-L.y * 0.004, -0.3, 0.3)) * 1.5, -0.4, 0.4); f.throttle = clampf(0.4 + (s.vref * 1.02 - f.ias()) * 0.08, 0, 1) if f.contact == 0 else 0.0; a.update(f, 0, 0, 0, dt)
+		else: a.update(f, 0, 0, 0, dt)
+		f.step(dt); m.update(f, dt, p.on and p.phase != "done" and not Map.is_ship(d.to) and not d.has("mach")); t += dt
+	return m
+func _missions():
+	Missions.path = "user://missions_test.cfg"; DirAccess.remove_absolute(ProjectSettings.globalize_path(Missions.path)); Missions.load_saved()
+	ok(Missions.open(0) and not Missions.open(1), "only the first one is open at the start")
+	for i in Missions.ALL.size():
+		var m := _fly(i); var d := m.def
+		ok(m.won and m.t < d.limit * 0.8 and m.count >= (2 if d.has("mach") or Map.is_ship(d.to) else 1) and (m.own or m.count < 3), "%s: %d stars in %s of %s, fast is %s, %d ft/min, %.1f m off, rough %.1f s %s" % [d.name, m.count, Missions.clock(m.t), Missions.clock(d.limit), Missions.clock(d.fast), m.sink, m.off, m.rough, m.why])
+		if i + 1 < Missions.ALL.size(): ok(Missions.open(i + 1), "opens the next one")
+	var kept := Missions.stars.duplicate(); Missions.load_saved(); ok(Missions.stars == kept and Missions.best.first > 0.0, "stars are saved and read back")
+	# a landing with chosen numbers: what does it score?
+	var score := func(i: int, sink: float, side: float, secs: float, ap: bool, rough := 0.0) -> Missions:
+		var m := Missions.new(i); var f := FlightModel.new(Specs.ALL[m.def.plane], Map.height, Map.on_pavement); f.pos = Map.to_world(m.def.to, -1000, side, 4.0); f.V = 70.0; f.agl = 50.0; m.t = secs; m.rough = rough; m.hands = 9.0
+		for k in 10: m.update(f, 0.01, ap)
+		f.contact = 3; f.last_sink = sink / 196.85; m.update(f, 0.01, ap); f.V = 0.5; m.update(f, 0.01, false); return m
+	ok(score.call(0, 200.0, 2.0, 100.0, false).count == 3, "a good landing: 3 stars"); ok(score.call(0, 200.0, 2.0, 100.0, true).count == 2, "the same by autopilot: 2"); ok(score.call(0, 700.0, 2.0, 100.0, false).count == 2, "a hard one: 2"); ok(score.call(0, 200.0, 15.0, 100.0, false).count == 2, "beside the middle: 2"); ok(score.call(0, 700.0, 2.0, 250.0, false).count == 1, "hard and slow: 1"); ok(score.call(2, 200.0, 2.0, 300.0, false, 3.0).count == 2, "scared passengers: 2")
+	var late := Missions.new(0); var g := FlightModel.new(Specs.ALL.b737, Map.height); g.pos = Vector3(0, 900, 0); late.t = 299.99; late.update(g, 0.02, false); ok(late.over and not late.won and "Too late" in late.why, "too late: " + late.why)
+	var boom := Missions.new(0); g.crashed = "Hit the ground"; boom.update(g, 0.02, false); ok(boom.over and not boom.won and boom.why == "Hit the ground", "a crash fails it")
+	var wrong := Missions.new(1); g.crashed = ""; g.pos = Map.to_world(0, 0, 0, 4.0); g.contact = 3; g.last_sink = 1.0; g.V = 60.0; wrong.t = 5.0; wrong.update(g, 0.02, false); g.V = 0.5; wrong.update(g, 0.02, false); ok(not wrong.over, "landing at the wrong airport does not count")
+
+func _traffic():
+	for seed_ in 2:
+		var tr := Traffic.new(seed_); tr.reset(seed_, 1 - seed_); var away := Vector3(0, 9000, 90000); var near := 1e9; var low := 1e9; var lows := ""; var lands := 0; var offs := 0; var rounds := 0; var was := {}; var jump := 0.0; var turn := 0.0; var where := {}; var both := 0; var old := {}; var us := 0; var still := {}; var longest := 0.0; var bank := 0.0; var off_road := 0
+		for i in int(3600 / DT):
+			var t0 := Time.get_ticks_usec(); tr.update(DT, away, Vector3.ZERO); us += Time.get_ticks_usec() - t0; var rw := {}
+			for p in tr.all:
+				if old.has(p):
+					jump = maxf(jump, p.pos.distance_to(old[p][0]) - p.v * DT); turn = maxf(turn, p.q.angle_to(old[p][1]) if p.q.angle_to(old[p][1]) < 3.14 else 0.0)
+					if was[p] == "fly" and p.phase == "taxi": lands += 1; where[p.at] = true
+					if was[p] == "line up" and p.phase == "fly": offs += 1
+				old[p] = [p.pos, p.q]; was[p] = p.phase; rounds = maxi(rounds, p.rounds); bank = maxf(bank, absf(p.bank)); still[p] = still.get(p, 0.0) + DT if p.v < 0.1 else 0.0; longest = maxf(longest, still[p])
+				if '-v' in OS.get_cmdline_user_args() and old.get(str(p), '') != p.phase + str(p.to): old[str(p)] = p.phase + str(p.to); print('    %5.0f s  %s %s %d to %d' % [i * DT, p.id, p.phase, p.at, p.to])
+				var g := maxf(Map.height(p.pos.x, p.pos.z), 0.0); var c: float = p.pos.y - g
+				if p.phase == "fly" and p.along > 5000.0 and p.aim - p.along > 2500.0 and c < low: low = c; lows = "%s to %s, %.0f m before landing" % [Map.ISLANDS[p.at].name, Map.ISLANDS[p.to].name, p.aim - p.along]
+				if c < 8.0 and not Map.on_pavement(p.pos.x, p.pos.z): off_road += 1
+				for o in tr.all: if o != p: near = minf(near, o.pos.distance_to(p.pos))
+				for k in Map.LAND: if Traffic._on_runway(k, p.pos): rw[k] = rw.get(k, 0) + 1
+			for k in rw: both += int(rw[k] > 1)
+		ok(lands >= 6 and offs >= 6, "an hour of traffic %d: %d landings on %d islands, %d take-offs, %d go-arounds in a row" % [seed_, lands, where.size(), offs, rounds])
+		ok(near > 70.0 and both == 0, "never closer than %.0f m, two on one runway: %d" % [near, both]); ok(low > 110.0, "lowest over the land %.0f m, %s" % [low, lows]); ok(off_road == 0, "always on the pavement: %d" % off_road)
+		ok(jump < 1.5 and turn < 0.06 and bank < 0.6, "moves smoothly: jump %.2f m, turn %.3f in one step, bank %.0f deg" % [jump, turn, rad_to_deg(bank)]); ok(longest < 420.0, "longest wait %.0f s, %.0f us a step" % [longest, us / (3600 / DT)])
+	# someone parked on the runway: nobody may land there or drive through
+	var tr := Traffic.new(5); tr.reset(0, 1); var me := Map.to_world(0, -1440, 0, 4.0); var close := 1e9; var r := 0
+	for i in int(1500 / DT):
+		tr.update(DT, me, Vector3.ZERO)
+		for p in tr.all: close = minf(close, p.pos.distance_to(me)); r += int(p.rounds > 0)
+	ok(close > 60.0 and r > 0, "we block the runway: they go around and stay %.0f m away" % close)

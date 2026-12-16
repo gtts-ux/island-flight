@@ -6,37 +6,77 @@ permissions:
   contents: write
 env:
   GODOT: 4.7.2
+  FROM: https://github.com/godotengine/godot/releases/download
+# The tests run side by side while the app is being built. Nothing is published unless all of them pass.
 jobs:
-  mac:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - {name: flight, scene: test_flight}
+          - {name: world, scene: test_world}
+          - {name: autopilot 737, scene: test_autopilot, plane: b737}
+          - {name: autopilot fighter, scene: test_autopilot, plane: f16}
+          - {name: autopilot 747, scene: test_autopilot, plane: b747}
+          - {name: autopilot Blackbird, scene: test_autopilot, plane: sr71}
+    name: test ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Get Godot
+        run: |
+          mkdir -p "$RUNNER_TEMP/g" && cd "$RUNNER_TEMP/g"
+          Z="Godot_v$GODOT-stable_linux.x86_64.zip"
+          curl -fsSLO --retry 3 "$FROM/$GODOT-stable/$Z"
+          curl -fsSLO --retry 3 "$FROM/$GODOT-stable/SHA512-SUMS.txt"
+          grep -F "  $Z" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$Z"
+          echo "GODOT_BIN=$RUNNER_TEMP/g/${Z%.zip}" >> "$GITHUB_ENV"
+      - name: Test
+        run: |
+          "$GODOT_BIN" --headless --path . --import
+          "$GODOT_BIN" --headless --path . res://tests/${{ matrix.scene }}.tscn -- ${{ matrix.plane }}
+  build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: Get Godot and its export templates
         run: |
           mkdir -p "$RUNNER_TEMP/g" && cd "$RUNNER_TEMP/g"
           for f in macos.universal.zip export_templates.tpz; do
-            curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_$f"
+            curl -fsSLO --retry 3 "$FROM/$GODOT-stable/Godot_v$GODOT-stable_$f" &
           done
-          curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT-stable/SHA512-SUMS.txt"
+          curl -fsSLO --retry 3 "$FROM/$GODOT-stable/SHA512-SUMS.txt"
+          wait
           grep -E "stable_(macos.universal.zip|export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
           unzip -q "Godot_v$GODOT-stable_macos.universal.zip"
           T="$HOME/Library/Application Support/Godot/export_templates/$GODOT.stable"
           mkdir -p "$T"
           unzip -qoj "Godot_v$GODOT-stable_export_templates.tpz" templates/macos.zip templates/version.txt -d "$T"
           echo "GODOT_BIN=$RUNNER_TEMP/g/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
-      - name: Test
-        run: |
-          "$GODOT_BIN" --headless --path . --import
-          "$GODOT_BIN" --headless --path . res://tests/test_flight.tscn
-          "$GODOT_BIN" --headless --path . res://tests/test_autopilot.tscn
       - name: Build
         run: |
+          "$GODOT_BIN" --headless --path . --import
           mkdir -p build && touch build/.gdignore
           "$GODOT_BIN" --headless --path . --export-release macOS "build/Island Flight.app"
           codesign --verify --deep "build/Island Flight.app"
           ditto -c -k --keepParent "build/Island Flight.app" Island-Flight-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: Island-Flight-mac.zip
+          compression-level: 0
+          retention-days: 1
+  publish:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Island-Flight-mac.zip --title "Island Flight $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" Island-Flight-mac.zip --repo "$GITHUB_REPOSITORY" --title "Island Flight $GITHUB_REF_NAME" --generate-notes
