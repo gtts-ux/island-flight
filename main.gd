@@ -8,6 +8,7 @@ var state := MENU
 var p0 := Vector3.ZERO; var p1 := Vector3.ZERO; var q0 := Quaternion.IDENTITY; var q1 := Quaternion.IDENTITY
 var stick := Vector3.ZERO          # pitch, roll, yaw after smoothing
 var cam_i := 0; var look := Vector2.ZERO; var look_idle := 9.0; var cam_q := Quaternion.IDENTITY; var zoom := 1.0; var spy := []
+var was_in := false; var lean := Vector3.ZERO          # head away from its normal place, metres
 var menu_a := 2.3; var shake := 0.0; var sonic := Sonic.new(); var since_crash := 0.0; var tower := Vector3.ZERO
 var pilot: Autopilot               # flying when set
 var ap_mode := "route"; var ap_land := false; var sel_s := 130.0; var sel_h := 90.0; var sel_a := 900.0; var picked := {}; var rolled := 0.0
@@ -27,6 +28,7 @@ func _ready():
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.visible = false
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = load("res://audio/sound.gd").new(); add_child(snd)
+	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
 	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview)
 	for i in Map.LAND:      # parked traffic: [along the runway, plane, distance from it]
 		var lot := [[-35.0, "b737", -441.0], [105.0, "b737", -441.0], [175.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0], [700.0, "f16", -455.0]]
@@ -89,7 +91,9 @@ func spawn():
 		if not bodies.has(d.plane): 
 			bodies[d.plane] = PlaneModel.new().build(d.plane); add_child(bodies[d.plane])
 			for n in bodies[d.plane].find_children("*", "VisualInstance3D", true, false):
-				if n is GeometryInstance3D: n.layers = 2     # hidden from the cockpit camera
+				# layer 2 is hidden from the cockpit camera; in the small planes you can look back at your own plane
+				# layer 3 (value 4): wings, engines and tail of the airliners, seen through the cabin windows
+				if n is GeometryInstance3D: n.layers = 2 if bodies[d.plane].near_eye.has(n) else 1 if Specs.ALL[d.plane].pit != "airliner" else 2 if n.material_override == bodies[d.plane].body_mat else 4
 		model = bodies[d.plane]; model.lights = lights
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; hud.dest = to; home = i
 	match d.start:
@@ -107,6 +111,9 @@ func spawn():
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
 	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
 	for k in lights: lights[k] = true
+	was_in = false; model.body_mat.set_shader_parameter("cut", -99.0)
+	_drop(); if fader: fader.kill()
+	veil.color.a = 0.0
 	if pit: pit.visible = false
 	pit = pits[d.plane]; sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
 	for p in [boom, fire, smoke]: p.emitting = false; p.visible = false
@@ -126,7 +133,7 @@ func _notification(w):
 
 # ---- pointer, mouse stick and cockpit clicks
 func inside() -> bool: return state == FLY and CAMS[cam_i] == "cockpit"
-func pointer_free() -> bool: return inside() and (rmb if Settings.d.mouse_fly else not rmb)
+func pointer_free() -> bool: return inside() and cabin == null and (rmb if Settings.d.mouse_fly else not rmb)
 func _pointer():
 	var want := Input.MOUSE_MODE_VISIBLE if state == MENU or get_tree().paused or menu.page != "" or pointer_free() else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode == want: return
@@ -144,7 +151,7 @@ func _over():
 func _scroll(n: int):
 	var c = _over()
 	if c: pit.step(c, n)
-	elif inside(): cz = clampf(cz * pow(0.93, n), 0.4, 1.1)
+	elif inside(): cz = clampf(cz * pow(0.93, n), 0.4, 1.1) if cabin == null else 1.0
 	else: zoom = clampf(zoom * pow(0.92, n), 0.6, 3.0)
 func _mouse(e: InputEvent):
 	if e is InputEventMouseMotion:
@@ -156,7 +163,7 @@ func _mouse(e: InputEvent):
 				if n: held_y -= n * 14.0; pit.step(held, n)
 			elif held.kind == "lever" and moved > 3.0: pit.drag(held, held_v, (held_y - mp.y) / H)
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			if Settings.d.mouse_fly and not rmb and state == FLY:
+			if Settings.d.mouse_fly and not rmb and state == FLY and cabin == null:
 				vstick = (vstick + e.relative * 0.0026 * Settings.d.mouse_sens).limit_length(1.0)
 			else: look += Vector2(-e.relative.x, -e.relative.y) * 0.0032 * Settings.d.mouse; _limit(); look_idle = 0.0
 	elif e is InputEventPanGesture:
@@ -177,7 +184,7 @@ func _mouse(e: InputEvent):
 				else:
 					if held and held.kind == "lever" and moved <= 3.0: pit.click(held)
 					held = null
-func _limit(): look.y = clampf(look.y, -1.3, 1.3); if inside(): look.x = clampf(look.x, -2.6, 2.6)
+func _limit(): look.y = clampf(look.y, -1.3, 1.3); if inside() and cabin == null: look.x = clampf(look.x, -2.95, 2.95)
 
 # ---- actions shared by keys and cockpit controls
 func set_gear(down: bool):
@@ -203,6 +210,56 @@ func launch():
 	if f.cat != 1: hud.say("The catapult throws you off the ship. Taxi onto it first", 3); return
 	if f.launch(): snd.one("clunk", 2, 0.6); shake = 1.2
 	else: hud.say("Full throttle first", 2)
+# ---- standing up and walking around in the airliners
+var cabin: Cabin; var veil := ColorRect.new(); var rising := false; var again := 0.0; var own_land := false; var own_park := false
+func stand():
+	if rising: return
+	if cabin:
+		if not cabin.in_pit() and again <= 0.0: again = 4.0; hud.say("Your seat is in the cockpit. Press %s again to go straight back" % Settings.key_name("stand"), 4); return
+		_sit(); return
+	if f.s.pit != "airliner": hud.say("Only the 737 and the 747 have a cabin to walk in", 3); return
+	if f.contact > 0:
+		if f.V > 0.5: hud.say("Stop the plane before you stand up", 3); return
+	elif pilot == null:
+		if f.agl < 30.0: hud.say("Too low to stand up. Climb first", 3); return
+		toggle_ap()
+		if pilot == null: return          # it already said why
+	own_land = ap_land; own_park = f.parking
+	if f.contact > 0: f.parking = true; f.throttle = 0.0
+	elif ap_mode == "route": ap_land = true; pilot.autoland = true; pilot.warned = false
+	rising = true; held = null; rmb = false; vstick = Vector2.ZERO
+	await _fade(1.0)
+	if state != FLY or not rising: return
+	var c := Cabin.new(self)
+	for job in c.steps:
+		job.call(); await get_tree().process_frame
+		if state != FLY or not rising: c.free(); return
+	c.steps.clear(); cabin = c; add_child(c); cabin.start(); rising = false; walked = true; cam_i = 1; look = Vector2.ZERO; again = 0.0; cz = 1.0; _pointer()
+	hud.say("Walk with %s %s %s %s. Press %s in the cockpit to sit down" % ["pitch_down", "roll_left", "pitch_up", "roll_right", "stand"].map(func(a): return Settings.key_name(a)), 6); _fade(0.0)
+var fader: Tween; var walked := false
+func _fade(to: float):
+	if fader: fader.kill()
+	fader = create_tween(); fader.tween_property(veil, "color:a", to, 0.22); await fader.finished
+func _sit():
+	rising = true; await _fade(1.0)
+	if cabin == null: rising = false; return
+	_drop(); if pilot: ap_land = own_land; pilot.autoland = own_land; pilot.warned = false
+	f.parking = own_park; look = Vector2.ZERO; _pointer(); hud.say("The autopilot is flying. Press %s or move the stick to take over" % Settings.key_name("autopilot") if pilot else "", 4); _fade(0.0)
+## Straight back into the seat, because the plane needs a pilot.
+func _back(why: String):
+	if cabin == null and not rising: return
+	_drop(); veil.color.a = 1.0; _fade(0.0); look = Vector2.ZERO; _pointer(); snd.one("beep", -4)
+	if why != "": hud.say(why, 6)
+func _drop():
+	rising = false; lean = Vector3.ZERO
+	if cabin == null: return
+	if pit and pit.door: pit.door.rotation.y = 0.0
+	cabin.free(); cabin = null
+func _walk(dt: float):
+	again -= dt
+	var w := Vector2(Input.get_axis("roll_left", "roll_right"), Input.get_axis("pitch_down", "pitch_up")); w = w.limit_length(1.0)
+	var speed := 1.5 * (2.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0); pace = pace.move_toward(w.rotated(-look.x) * speed, dt * 9.0); cabin.step(pace, dt)
+var pace := Vector2.ZERO
 ## Next place on the list: N key and the DEST button.
 func next_dest():
 	var here := Map.place_at(f.pos.x, f.pos.z) if f.contact > 0 else -1
@@ -262,11 +319,11 @@ func _ap_off(why: String):
 	pilot = null; picked = {}; snd.voice.say("you_have_control" if why == "yours" else "autopilot_off", 1); hud.say("Autopilot off" if why == "off" else "You have control" if why == "yours" else "Autopilot off: " + why, 4)
 func _ap_events():
 	if pilot == null: return
-	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); return
+	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); _back("You are back in your seat: the autopilot has " + ("no power" if not f.battery else "no engines")); return
 	var ev := pilot.event; pilot.event = ""
 	match ev:
 		"soon": hud.say("YOUR LANDING: get ready to take over", 5); snd.voice.say("your_landing", 1)
-		"yours": _ap_off("yours")
+		"yours": _ap_off("yours"); _back("")
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
 func _unhandled_input(e: InputEvent):
@@ -277,6 +334,8 @@ func _unhandled_input(e: InputEvent):
 	if get_tree().paused: return
 	if e.is_action_pressed("restart"): start(); return
 	if state != FLY: return
+	if e.is_action_pressed("stand"): stand(); return
+	if cabin: return          # walking: the keys do not fly the plane
 	if e.is_action_pressed("gear"):
 		set_gear(not f.gear_down)
 	elif e.is_action_pressed("flaps_down"): set_flaps(f.flap_i + 1)
@@ -308,6 +367,7 @@ func _physics_process(dt: float):
 		var l := vstick.length(); var dz: float = Settings.d.dead
 		if l > dz: var k := pow((l - dz) / (1.0 - dz), 1.4) / l; ms = Vector3(vstick.y * k * inv, vstick.x * k, 0)
 	var gas := Input.get_axis("throttle_down", "throttle_up")
+	if cabin or rising: want = Vector3.ZERO; ms = Vector3.ZERO; gas = 0.0
 	if pilot:
 		vstick = vstick.move_toward(Vector2.ZERO, dt * 0.25)
 		if want.length() > 0.3 or Settings.d.mouse_fly and vstick.length() > 0.35: _ap_off("you moved the stick")
@@ -325,7 +385,7 @@ func _physics_process(dt: float):
 		if absf(gas) > 0.0:
 			for i in f.thr.size(): f.thr[i] = clampf(f.thr[i] + gas * dt * 0.5, 0, 1)
 		if f.throttle < 0.9: f.burner = false
-		f.brake = Input.get_action_strength("brake")
+		f.brake = Input.get_action_strength("brake") if cabin == null and not rising else 1.0
 		if not f.s.fbw and not assist.easy: assist.trim = clampf(assist.trim + Input.get_axis("trim_down", "trim_up") * dt * 0.08, -0.5, 0.5)
 		assist.update(f, stick.x, stick.y, stick.z, dt)
 	var held_by := f.wire > 0.0; var rest := f.cat
@@ -354,6 +414,7 @@ func _touchdown():
 	if f.hook and Map.on_deck(f.pos.x, f.pos.z): hud.say("On deck, %d ft/min" % int(r * 196.85), 3); return
 	hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
 func _crash():
+	_drop()
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); model.visible = false; look = Vector2.ZERO; shake = 1.5
 	for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
 
@@ -376,12 +437,17 @@ func _process(dt: float):
 		if since_crash > 1.6 and menu.page == "": menu.show_page("crash", f.crashed); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# high up, only the plane stops casting: switching the light's shadow off would rebuild shaders mid-flight
 	model.cast(f.agl < (420.0 if model.casting else 380.0))
+	var beam := model.landing; world.sea_mat.set_shader_parameter("beam", beam.light_energy if beam.visible else 0.0)
+	if beam.visible: world.sea_mat.set_shader_parameter("beam_at", beam.global_position); world.sea_mat.set_shader_parameter("beam_dir", -beam.global_basis.z); world.sea_mat.set_shader_parameter("beam_cos", Vector2(cos(deg_to_rad(beam.spot_angle)), cos(deg_to_rad(beam.spot_angle * 0.6))))
 	_camera(dt, pos, q); world.update(cam.position)
 	var c := inside(); pit.visible = c
+	if c != was_in: was_in = c; model.body_mat.set_shader_parameter("cut", f.s.eye.z if c else -99.0)
 	if c:
-		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), pos + q * f.s.eye); pit.hover = held if held else _over(); pit.refresh(dt)
+		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), cam.position - q * lean * Cockpit.K); pit.mat.set_shader_parameter("head", lean); pit.hover = held if held else _over()
+		if cabin: cabin.transform = Transform3D(pit.basis, cam.position - q * (f.s.eye + lean) * Cockpit.K); pit.visible = cabin.refresh(dt, f.s.eye + lean, Basis(q).inverse())
+		if pit.visible: pit.refresh(dt)
 	if state == FLY:
-		snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and f.s.has("hud") and f.battery
+		snd.update(f, c); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
 		hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
 	_pace(dt)
@@ -406,11 +472,14 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 			var o := Basis(Quaternion(lv).slerp(Quaternion(b), 0.35)) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y)
 			eye = pos + o * Vector3(0, R * 0.27, R * 0.96); target = pos + o * Vector3(0, R * 0.12, 0); up = o.y; fov += 8.0 * f.ab
 		"cockpit":
-			if Settings.d.mouse_fly and not rmb and look_idle > 1.0: look = look.lerp(Vector2.ZERO, 1.0 - exp(-dt * 6.0))
+			if cabin: _walk(dt)
+			if Settings.d.mouse_fly and not rmb and look_idle > 1.0 and cabin == null: look = look.lerp(Vector2.ZERO, 1.0 - exp(-dt * 6.0))
 			if Settings.d.mouse_fly and rmb:        # push towards the edge to turn the head
 				var v := (mp / get_viewport().get_visible_rect().size - Vector2(0.5, 0.5)) * 2.0
 				look -= Vector2(signf(v.x) * maxf(absf(v.x) - 0.75, 0.0), signf(v.y) * maxf(absf(v.y) - 0.75, 0.0)) * dt * 7.0; _limit()
-			eye = pos + q * f.s.eye; var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.8; fov = Settings.d.fov_in * cz
+			# turning round you lean to that side, so you can see past the seat
+			var turn := smoothstep(1.5, 2.6, absf(look.x)) * float(f.s.pit != "airliner"); lean = Vector3(-signf(look.x) * 0.26, 0.07, -0.10) * turn if cabin == null else cabin.head(dt) - f.s.eye
+			eye = pos + q * (f.s.eye + lean); var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.0 if cabin else 0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.8; fov = Settings.d.fov_in * cz
 		"orbit":
 			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - 0.2); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
 		"tower":
@@ -419,7 +488,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	if spy.size(): eye = pos + spy[0]; target = pos + spy[1]; fov = 60.0; near = 2.0      # test pictures
 	if c != "menu": cam.h_offset = 0.0
 	if c != "cockpit": eye.y = maxf(eye.y, maxf(Map.height(eye.x, eye.z), 0.0) + 1.6)
-	if state != CRASHED: model.visible = true; cam.cull_mask = 0xFFFFD if c == "cockpit" else 0xFFFFF
+	if state != CRASHED: model.visible = true; cam.cull_mask = 0xFFFFF if c != "cockpit" else 0xFFFFD if cabin else 0xFFFF9
 	if target.distance_to(eye) < 0.01: return
 	if absf((target - eye).normalized().dot(up)) > 0.995: up = cam.basis.y
 	cam.look_at_from_position(eye, target, up)
@@ -455,7 +524,8 @@ func _hints():
 		if here != home: hud.dest = home       # back where we came from
 		home = here
 	if pilot: helped = true
-	hud.hint = h
+	if pilot and f.s.pit == "airliner" and not walked and f.agl > 150.0: h = "Press %s to stand up and walk around the plane" % K.call("stand")
+	hud.hint = h if cabin == null else ""
 
 ## Trades picture resolution for speed, between 60% and 100% of the chosen height.
 func _pace(dt: float):

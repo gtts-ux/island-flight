@@ -11,6 +11,11 @@ func _ready():
 	elif a[0] == "--prof-pit": var q = load("res://tests/prof_pit.gd").new(); q.main = main; add_child(q); await q.run()
 	elif a[0] == "--prof": var p = load("res://tests/prof.gd").new(); p.main = main; add_child(p); await p.run()
 	elif a[0] == "--keys": await keys(a[1])
+	elif a[0] == "--nightfps": await night_fps()
+	elif a[0] == "--walk": await walk()
+	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
+	elif a[0] == "--back": await back(a[1])
+	elif a[0] == "--night": await night(a[1])
 	elif a[0] == "--boom": await barrier(a[1])
 	elif a[0] in ["--pit", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
@@ -52,6 +57,97 @@ func look(dir: String):
 			main.spy = [eye - main.f.pos, to - main.f.pos]
 		else: main.cam_i = 1; main.hud.visible = true; await wait(14.0)
 		await wait(2.5); await snap("%s/l_%s.jpg" % [dir, c[0]]); main.spy = []
+## Standing up, walking everywhere, sitting down, and every case where it must not work
+var bad := 0
+func ok(c: bool, s: String): print("  ok   " if c else "  FAIL ", s); bad += int(not c)
+func fly_start(plane: String, start: String): Settings.d.plane = plane; Settings.d.start = start; Settings.d.tod = "Midday"; Settings.d.airport = 1 if start == "Approach" else 0; Settings.d.to = 0 if start == "Approach" else 1; main.apply(); main.start(); main.cam_i = 1
+func up(want := true):
+	main.stand(); var t0 := Time.get_ticks_msec()
+	while (main.cabin == null) == want and Time.get_ticks_msec() - t0 < 6000: await get_tree().process_frame
+func sit_down(): main.stand(); await wait(0.1); if main.cabin and not main.rising: main.stand()
+func count() -> int: return main.find_children("*", "", true, false).size() - main.world.find_children("*", "", true, false).size()      # trees come and go
+func walk():
+	fly_start("f16", "Air"); await wait(0.3); main.stand(); await wait(0.6); ok(main.cabin == null and main.pilot == null, "fighter: you stay in your seat"); print("       ", main.hud.msg)
+	for plane in ["b737", "b747"]:
+		print(plane); var f
+		fly_start(plane, "Air"); await wait(0.3); f = main.f; f.vel.x = 60.0; f.place(Vector3(0, 25, 9000), 90, 100.0); main.p0 = f.pos; main.p1 = f.pos; await wait(0.05); main.stand(); await wait(0.5); ok(main.cabin == null, "too low: " + main.hud.msg)
+		fly_start(plane, "Air"); f = main.f; f.battery = false; await wait(0.2); main.stand(); await wait(0.5); ok(main.cabin == null, "no battery: " + main.hud.msg)
+		fly_start(plane, "Runway"); f = main.f; await wait(0.3); f.vel = f.q * Vector3(0, 0, -12); await wait(0.1); main.stand(); await wait(0.5); ok(main.cabin == null, "rolling: " + main.hud.msg)
+		fly_start(plane, "Runway"); f = main.f; await wait(0.8); var p: Vector3 = f.pos; await up(); Input.action_press("throttle_up"); await wait(2.0); Input.action_release("throttle_up"); ok(main.cabin != null and f.pos.distance_to(p) < 0.5 and f.parking, "parked: walking, and the plane stays put"); await sit_down(); await wait(0.8); ok(main.cabin == null and not f.parking, "parked: sat down, brake as before")
+		fly_start(plane, "Air"); f = main.f; await wait(1.0); var n0 := count(); await up(); ok(main.cabin != null and main.pilot != null and main.ap_land, "in the air: standing, autopilot on with autoland")
+		if main.cabin == null: continue
+		var c = main.cabin; print("       cabin parts: ", count() - n0)
+		# real keys: walking must not touch the autopilot
+		var z0: float = c.at.z; main.look = Vector2(PI, 0); for k in ["pitch_down", "throttle_up", "roll_left"]: Input.action_press(k)
+		await wait(0.5); Input.action_release("roll_left"); await wait(2.5); for k in ["pitch_down", "throttle_up"]: Input.action_release(k)
+		ok(c.at.z - z0 > 1.5 and main.pilot != null, "walked %.1f m back with the keys, autopilot still flying" % (c.at.z - z0)); var e := InputEventAction.new(); e.action = "gear"; e.pressed = true; Input.parse_input_event(e); await wait(0.2); ok(not f.gear_down, "the gear key does nothing while walking")
+		# flood: everywhere the feet can get to, in 4 cm steps
+		var seen := {}; var todo := [[Vector3(0, c.eye.y - 1.2, c.eye.z + 0.64), 0]]; var zs := {}; var lo := Vector3.INF; var hi := -Vector3.INF; var out := 0
+		while todo.size():
+			var q = todo.pop_back(); var key := Vector3i((q[0] * 25.0).round()); if seen.has(key): continue
+			seen[key] = true; zs[q[1]] = zs.get(q[1], 0) + 1; lo = lo.min(q[0]); hi = hi.max(q[0])
+			var r: float = absf(q[0].x) + 0.2; var y: float = q[0].y + 1.0; var lim := 1.85 if plane == "b737" else 3.25 if q[0].y < 2.0 else 2.40
+			if r > lim or y > (2.0 if plane == "b737" else 5.6): out += 1
+			for d in [Vector2(0.04, 0), Vector2(-0.04, 0), Vector2(0, 0.04), Vector2(0, -0.04)]:
+				c.at = q[0]; c.zone = q[1]; c.step(d, 1.0)
+				if not c.at.is_equal_approx(q[0]): todo.append([c.at, c.zone])
+		ok(zs.size() == c.zones.size() and out == 0, "reached %d of %d parts, %d places, none outside. From %s to %s" % [zs.size(), c.zones.size(), seen.size(), lo, hi])
+		# wild running
+		c.start(); var rng := RandomNumberGenerator.new(); rng.seed = 7; var lost := 0
+		for i in 20000: c.step(Vector2(rng.randf_range(-9, 9), rng.randf_range(-9, 9)), 0.05); if c._find(c.at) == null or not c.at.is_finite(): lost += 1
+		ok(lost == 0, "20000 wild steps, never out of the plane")
+		c.start(); await wait(0.3); await wait(0.3); print("       pit ", c.in_pit(), " rising ", main.rising, " at ", c.at); await up(false); ok(main.cabin == null and main.pilot != null and not main.ap_land and count() == n0, "sat down: cabin gone (%d parts left over), autopilot on, autoland as before" % (count() - n0))
+		await up(); main.f.run.fill(false); await wait(0.5); var t0 := Time.get_ticks_msec()
+		while main.cabin and Time.get_ticks_msec() - t0 < 20000: await get_tree().process_frame
+		ok(main.cabin == null and main.pilot == null, "engines off while walking: " + main.hud.msg)
+		fly_start(plane, "Approach"); f = main.f; await wait(0.5); await up(); Engine.time_scale = 4.0; Engine.physics_ticks_per_second *= 4; Engine.max_physics_steps_per_frame = 32; t0 = Time.get_ticks_msec()
+		while main.pilot and main.state == 1 and Time.get_ticks_msec() - t0 < 90000: await get_tree().process_frame
+		Engine.time_scale = 1.0; Engine.physics_ticks_per_second /= 4; ok(main.cabin != null and main.state == 1 and f.contact > 0, "landed by itself while walking: " + main.hud.msg); await wait(2.0); ok(f.V < 0.5, "and stands still"); await sit_down(); await wait(0.8); ok(main.cabin == null, "sat down again"); ok(not main.pit.door.rotation.y, "cockpit door shut")
+	print("FAILED %d" % bad if bad else "ALL PASSED")
+## Cabin pictures: [name, x, height of the feet, z, look left/right, up/down]
+func cabin(dir: String, plane: String, tod: String):
+	Settings.d.plane = plane; Settings.d.start = "Air"; Settings.d.tod = tod; Settings.d.airport = 0; Settings.d.to = 1; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
+	var t0 := Time.get_ticks_msec(); main.stand()
+	while main.cabin == null and Time.get_ticks_msec() - t0 < 20000: await get_tree().process_frame
+	print("standing after ", Time.get_ticks_msec() - t0, " ms"); await wait(0.5)
+	var v := [["pit", 0, -0.05, -15.6, 0.0, -0.1], ["door", 0, -0.05, -15.5, 3.1, 0.0], ["front", 0, -0.4, -14.2, 3.0, 0.0], ["lead", 0.8, -0.4, -14.1, 2.4, -0.1], ["aisle", 0, -0.4, -12.6, 3.14, 0.0], ["mid", 0, -0.4, -3.0, 3.3, -0.1], ["window", -0.13, -0.4, -1.5, 1.9, -0.35], ["back", 0, -0.4, 11.0, 3.14, 0.0], ["rear", 0, -0.4, 12.8, 0.0, 0.0], ["exit", 0.6, -0.4, 12.8, 1.57, 0.0], ["wing", -0.14, -0.4, -6.5, 2.0, -0.28], ["wingr", 0.14, -0.4, 5.0, -1.0, -0.28]]
+	if plane == "b747": v = [["pit", 0, 3.55, -26.0, 0.0, -0.1], ["door", 0, 3.55, -25.8, 3.14, -0.1], ["upper", 0, 2.9, -24.2, 3.14, 0.0], ["upback", 0, 2.9, -13.0, 0.0, 0.0], ["stairs", 0, 2.9, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["foyer", 0, -0.45, -7.0, 2.2, 0.0], ["doors", -0.8, -0.45, -13.4, 0.9, 0.0], ["first", -1.28, -0.45, -22.0, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["ecof", -1.28, -0.45, 9.0, -0.2, 0.0], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
+	var n := []
+	for p in v:
+		main.cabin.at = Vector3(p[1], p[2], p[3]); main.cabin.zone = 0; main.cabin.eye_y = INF; var g = main.cabin._find(main.cabin.at)
+		if g: main.cabin.zone = g[0][0]; main.cabin.at.y = g[1]; main.cabin.h = g[0][7]
+		else: print("no floor at ", p)
+		main.look = Vector2(p[4], p[5]); await wait(1.2); var t1 := Time.get_ticks_usec(); for k in 30: await get_tree().process_frame
+		print("%s  %.1f ms  %d draws  %d k tris" % [p[0], (Time.get_ticks_usec() - t1) / 30000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); await snap("%s/c_%s_%s.jpg" % [dir, plane, p[0]])
+## Looking back at your own plane
+func back(dir: String):
+	for k in ["f16", "sr71"]:
+		for v in [["fwd", 0.0, 0.0], ["side", 1.5, -0.1], ["l", 2.3, 0.0], ["r", -2.3, 0.0], ["bl", 2.9, 0.1], ["br", -2.9, 0.1], ["up", -2.5, 0.6], ["down", 1.9, -0.6]]:
+			if v[0] == "fwd": Settings.d.plane = k; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
+			main.look = Vector2(v[1], v[2]); main.look_idle = 0.0; await wait(0.4); await snap("%s/b_%s_%s.jpg" % [dir, k, v[0]])
+## Frame time at night in the 747, lights on and off, and while walking
+func ms(nm: String):
+	await wait(1.5); var a := Time.get_ticks_usec(); for k in 150: await get_tree().process_frame
+	print("%-34s %.1f ms  (%d px high)" % [nm, (Time.get_ticks_usec() - a) / 150000.0, int(get_viewport().scaling_3d_scale * get_window().size.y)])
+func night_fps():
+	for p in ["Medium", "High"]:
+		Settings.d.merge(Settings.PRESETS[p], true); Settings.d.auto_res = false; Settings.d.fps = 999; fly_start("b747", "Approach"); Settings.d.tod = "Night"; main.apply(); await wait(0.4); main.toggle_ap(); Engine.max_fps = 999
+		for on in [true, false, true]: main.lights.landing = on; await ms("%s night approach, lights %s" % [p, "on" if on else "off"])
+		Settings.d.tod = "Midday"; main.apply(); await ms(p + " midday approach"); await up()
+		for q in [["cockpit door", 0, 3.55, -25.8, 3.14], ["upper cabin", 0, 2.9, -24.2, 3.14], ["main deck", 1.28, -0.45, -5.0, 3.3], ["window", 1.28, -0.45, 2.0, -1.8]]: main.cabin.at = Vector3(q[1], q[2], q[3]); var g = main.cabin._find(main.cabin.at); main.cabin.zone = g[0][0]; main.look = Vector2(q[4], -0.1); await ms(p + " walking, " + q[0])
+		fly_start("b737", "Approach"); await wait(0.4); await up(); main.cabin.at = Vector3(0, -0.4, -13.0); main.cabin.zone = 1; main.look = Vector2(PI, 0); await ms(p + " walking, 737 cabin")
+## Night pictures: [name, plane, start, camera, height or -1 to stay put, lights, seconds]
+func night(dir: String):
+	for c in [["runway", "b737", "Runway", 1, -1, true], ["runway_off", "b737", "Runway", 1, -1, false], ["approach", "b737", "Approach", 1, -1, true], ["final", "b737", "Approach", 1, -2, true],
+		["sea", "f16", "Air", 1, 60, true], ["sea_low", "b737", "Air", 1, 35, true], ["sea_out", "b737", "Air", 0, 35, true], ["sea_off", "f16", "Air", 1, 60, false], ["hills", "f16", "Air", 1, -3, true], ["chase", "b747", "Runway", 0, -1, true]]:
+		for k in 5: Settings.d[["plane", "airport", "to", "start", "tod"][k]] = [c[1], 0, 1, c[2], "Night"][k]
+		if c[2] == "Approach": Settings.d.airport = 1; Settings.d.to = 0
+		main.apply(); main.start(); main.cam_i = c[3]; main.lights.landing = c[5]; var f = main.f
+		if c[4] > 0: f.place(Vector3(0, c[4], 9000), 90, 120.0)
+		elif c[4] == -2: f.place(Map.to_world(0, Map.aim(0) - 1700, 0, 1700 * tan(Map.glide(0)) + 5), Map.ISLANDS[0].hdg, f.s.vref * 1.1); f.vel.y = -4
+		elif c[4] == -3: var p := Map.to_world(1, 0, -3500, 0.0); f.place(Vector3(p.x, maxf(Map.height(p.x, p.z), 0) + 120, p.z), 0, 120.0)
+		if c[4] > 0 or c[4] == -3: f.gear_down = false; f.gear = 0.0; f.throttle = 0.6
+		main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; main.cam_q = f.q; main.assist.gamma_cmd = f.gamma(); await wait(1.2); print(c[0], " beam ", main.world.sea_mat.get_shader_parameter("beam"), " ", main.world.sea_mat.get_shader_parameter("beam_at"), " ", main.world.sea_mat.get_shader_parameter("beam_dir"), " agl ", f.agl, " ground ", Map.height(f.pos.x, f.pos.z)); await snap("%s/n_%s.jpg" % [dir, c[0]]); main.lights.landing = true
 ## Through Mach 1 in three views, with pictures of the vapour cone.
 func barrier(dir: String):
 	for c in [["f16", "Midday", 0, "chase"], ["sr71", "Midday", 2, "orbit"], ["f16", "Midday", 1, "cockpit"], ["f16", "Midday", 3, "tower"], ["f16", "Night", 0, "night"]]:

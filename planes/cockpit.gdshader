@@ -5,7 +5,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // Everything is lit in the cockpit's own space: eye at 0, metres, -z forward.
 uniform sampler2DArray tex : repeat_enable, filter_linear_mipmap;
 uniform sampler3D vol : repeat_disable, filter_linear; uniform vec3 vol_at; uniform vec3 vol_size;   // light coming in through the windows, baked by tools/bake_pits.tscn
-uniform mat3 to_pit; uniform vec3 sun_dir; uniform vec3 sun_inv; uniform float sun_up; uniform vec3 sun_col; uniform vec3 amb; uniform float panel = 0.0;
+uniform mat3 to_pit; uniform vec3 head;             // where the camera is, normally at the eye
+uniform vec3 sun_dir; uniform vec3 sun_inv; uniform float sun_up; uniform vec3 sun_col; uniform vec3 amb; uniform float panel = 0.0;
 uniform vec4 post_a[10]; uniform vec4 post_b[10]; uniform int posts = 0;     // window frames that throw shadows: ends and radius
 uniform vec3 wall_a[8]; uniform vec3 wall_b[8]; uniform int walls = 0;       // boxes that throw shadows
 uniform vec4 glow_at[5]; uniform int glows = 0; uniform float screens = 0.0; // lit screens: centre and size
@@ -19,7 +20,7 @@ void vertex() {
 	float s = a.z / a.w > b.z / b.w ? 1.0 : -1.0;
 	p.z = mix(s * p.w, p.z, 0.02);
 	POSITION = p; lp = VERTEX; ln = NORMAL;
-	cp = to_pit * (mat3(INV_VIEW_MATRIX) * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * 0.125;
+	cp = head + to_pit * (mat3(INV_VIEW_MATRIX) * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * 0.125;
 	cn = to_pit * (mat3(MODEL_MATRIX) * NORMAL);
 }
 float sunlight(vec3 p) {
@@ -66,7 +67,7 @@ void fragment() {
 		c *= 1.0 - 0.25 * wear * exp(-d / 0.02) * w.b * float(!soft);       // grime collects along the joints
 	}
 	float scr = w.g * 0.6 * wear * float(!soft) * clamp(0.0035 / px, 0.0, 1.0); c = mix(c, c * 1.5 + 0.03, scr * 0.5); rough = mix(rough, 0.6, scr * 0.5);
-	n = normalize(to_pit * (mat3(MODEL_MATRIX) * n)); vec3 V = normalize(-cp); if (dot(normalize(cn), V) < 0.0) n = -n;
+	n = normalize(to_pit * (mat3(MODEL_MATRIX) * n)); vec3 V = normalize(head - cp); if (dot(normalize(cn), V) < 0.0) n = -n;
 	// light through the windows
 	vec4 q = texture(vol, (cp + n * 0.035 - vol_at) / vol_size); vec3 dir = q.rgb * 2.0 - 1.0; vec3 R = reflect(-V, n);
 	float in_n = max(q.a + dot(dir, n), 0.02), in_r = max(q.a + dot(dir, R) * 1.3, 0.0);

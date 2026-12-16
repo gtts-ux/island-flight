@@ -11,7 +11,7 @@ static var layers: Texture2DArray
 var m; var id := ""; var ctl := []; var hover = null
 var mat: ShaderMaterial; var smat: ShaderMaterial; var lmat: ShaderMaterial
 var st := Shape.new(); var words := []; var scr := []; var stat: MeshInstance3D; var solid: TriangleMesh
-var yokes := []; var pedals := []; var lamps := []
+var door: Node3D; var yokes := []; var pedals := []; var lamps := []
 var vp: SubViewport; var vh := 480.0; var disp := []; var tick := 0.0; var turn := 0; var power := 1.0
 
 func build(main, which: String) -> Cockpit:
@@ -293,7 +293,15 @@ func _airliner(big: bool):
 	st.rod(roof[0], roof[1], 0.028, 8, fr); st.rod(roof[1], roof[2], 0.028, 8, fr)
 	# back wall with the door and breaker panels, floor
 	var bk := func(x: float) -> Transform3D: return panel(Vector3(x, -0.30, 0.93), 0, 180)
-	st.box(Transform3D(Basis(), Vector3(CX, -0.4, 0.96)), Vector3(2.6, 1.9, 0.02), ivory); var dr: Transform3D = bk.call(CX); module(dr, 0, -0.12, 0.62, 1.50, ivory.lightened(0.10)); module(dr.translated_local(Vector3(0, 0, 0.003)), 0, 0.22, 0.46, 0.50, ivory.lightened(0.05)); st.rod(dr * Vector3(0.25, -0.15, 0), dr * Vector3(0.25, -0.15, 0.05), 0.012, 12, STEEL); st.rod(dr * Vector3(0.25, -0.15, 0.05), dr * Vector3(0.15, -0.15, 0.055), 0.010, 12, STEEL)
+	for k in [-1.0, 1.0]: st.box(Transform3D(Basis(), Vector3(CX + 0.805 * k, -0.4, 0.96)), Vector3(0.99, 1.9, 0.02), ivory); st.box(Transform3D(Basis(), Vector3(CX + 0.318 * k, -0.435, 0.955)), Vector3(0.022, 1.54, 0.05), STEEL)
+	st.box(Transform3D(Basis(), Vector3(CX, 0.44, 0.96)), Vector3(0.62, 0.22, 0.02), ivory); st.box(Transform3D(Basis(), Vector3(CX, 0.334, 0.955)), Vector3(0.64, 0.022, 0.05), STEEL)
+	# the door hangs on its right edge and swings into the cabin when the pilot walks up to it
+	var keep := st; st = Shape.new(); var dr := panel(Vector3(-0.31, 0.75, -0.012), 0, 180); st.box(Transform3D(Basis(), Vector3(-0.31, 0.75, 0.005)), Vector3(0.615, 1.495, 0.03), ivory.lightened(0.10))
+	for k in [0, 1]:
+		var t := dr if k == 0 else panel(Vector3(-0.31, 0.75, 0.0215), 0); var x := 0.25 if k == 0 else -0.25
+		module(t.translated_local(Vector3(0, 0, 0.001)), 0, 0.30, 0.46, 0.50, ivory.lightened(0.05)); st.rod(t * Vector3(x, -0.03, 0), t * Vector3(x, -0.03, 0.05), 0.012, 12, STEEL); st.rod(t * Vector3(x, -0.03, 0.05), t * Vector3(x * 0.6, -0.03, 0.055), 0.010, 12, STEEL)
+	door = st.node(mat); door.position = Vector3(CX + 0.31, -1.18, 0.95); add_child(door); st = keep
+	push(p, -0.40, -0.285, "Stand up", "STAND UP", func(): return "walk around the plane", func(): m.stand(), null, 0.07, 0.030, YEL)
 	for k in [-1.0, 1.0]:
 		var w: Transform3D = bk.call(CX + 0.64 * k)
 		for j in 3: module(w, 0, 0.42 - j * 0.30, 0.50, 0.28, GREY); breakers(w, 0, 0.42 - j * 0.30, 20, 8, 0.022, 0.030)

@@ -22,6 +22,7 @@ const ACTIONS := {
 	hook = ["Carrier hook / drag parachute", KEY_J, 0, -1, -1, 0], dest = ["Next destination", KEY_N, 0, -1, -1, 0],
 	trim_up = ["Trim nose up (Realistic airliners)", KEY_PERIOD, 0, JOY_BUTTON_DPAD_LEFT, -1, 0], trim_down = ["Trim nose down (Realistic airliners)", KEY_COMMA, 0, JOY_BUTTON_DPAD_RIGHT, -1, 0],
 	autopilot = ["Autopilot on / off", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
+	stand = ["Stand up / sit down (airliners)", KEY_T, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
 	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
 	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, KEY_P, JOY_BUTTON_START, -1, 0],

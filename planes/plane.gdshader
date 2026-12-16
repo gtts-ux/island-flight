@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin
-uniform float gloss = 0.28;
+uniform float gloss = 0.28; uniform float cut = -99.0;       // from inside, the nose ahead of the pilot is left out
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 global uniform float night;
 varying vec3 p;
@@ -9,6 +9,7 @@ void vertex() { p = VERTEX; }
 float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
 void fragment() {
+	if (VERTEX.z > -1.5 || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
 	vec3 c = COLOR.rgb; float rough = gloss; float met = 0.0; vec3 e = vec3(0.0);
 	float g = texture(noise_tex, p.zy * 0.11 + p.x * 0.07).r;
 	if (mode == 1) {

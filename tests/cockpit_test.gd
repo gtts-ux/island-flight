@@ -29,7 +29,7 @@ func move(p: Vector2, rel := Vector2.ZERO):
 func button(b: int, down: bool, p: Vector2):
 	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = px(p); e.global_position = e.position; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
 func state() -> String:
-	var f = main.f; return str([f.thr, f.burner, f.flap_i, f.airbrake, f.rev_lever, main.assist.trim, f.parking, f.battery, f.run, f.gear_down, main.bright, main.map_range, Settings.d.metric, main.hud.muted, main.pilot != null, main.ap_mode, main.ap_land, main.hud.dest, f.hook, f.chute, f.cat, main.sel_h, main.sel_a, main.sel_s, main.lights])
+	var f = main.f; return str([f.thr, f.burner, f.flap_i, f.airbrake, f.rev_lever, main.assist.trim, f.parking, f.battery, f.run, f.gear_down, main.bright, main.map_range, Settings.d.metric, main.hud.muted, main.pilot != null, main.rising, main.ap_mode, main.ap_land, main.hud.dest, f.hook, f.chute, f.cat, main.sel_h, main.sel_a, main.sel_s, main.lights])
 ## The part a hand would reach for: the grip of a lever, the middle of anything else.
 func grip(c) -> Vector3:
 	var b: AABB = c.box; return c.node.transform * (b.get_center() if c.kind != "lever" else Vector3(b.get_center().x, b.get_center().y, b.end.z - 0.018))

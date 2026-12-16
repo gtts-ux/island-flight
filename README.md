@@ -8,6 +8,8 @@ A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands wit
 ![The aircraft carrier](docs/carrier.jpg)
 ![The 747 at Coral Atoll](docs/747.jpg)
 ![The Blackbird](docs/blackbird.jpg)
+![Walking through the 747](docs/cabin.jpg)
+![The front lights at night](docs/night.jpg)
 
 ## Play
 Download `Island-Flight-mac.zip` from [Releases](https://github.com/gtts-ux/island-flight/releases), unzip it and open the app.
@@ -35,6 +37,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Trim (Realistic airliners) | . / , | D-pad left / right |
 | Autopilot on / off | Z | Press right stick |
 | Autoland on / off | X | |
+| Stand up / sit down (737 and 747) | T | |
 | Camera: outside, cockpit, orbit, ground | C, wheel to zoom | Y, right stick |
 | Look around in the cockpit | Hold right mouse or Option | Right stick |
 | Easy / Realistic | M | |
@@ -52,6 +55,14 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.
 The airliners have their lights above you and the throttles, flaps and engine switches to your lower right. In the fighter and the Blackbird they are on the left and right consoles.
 An engine that is off needs the battery to start again.
+
+## Walking around
+In the 737 and the 747 press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
+In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
+The 747 has an upper cabin, stairs and a long main deck. The cabin only exists while you walk, so it costs no speed when you fly.
+
+## Night
+Night is really dark. The LAND switch turns on the front lights, which reach about 1.5 km. PANEL lights up the cockpit.
 
 ## Planes
 | Plane | |

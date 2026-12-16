@@ -5,6 +5,7 @@ uniform sampler2D h_a : filter_linear, repeat_disable;
 uniform sampler2D h_b : filter_linear, repeat_disable;
 uniform vec2 o_a; uniform vec2 o_b;
 uniform vec3 sun_dir; uniform vec3 sun_col; uniform vec3 sky_top; uniform vec3 sky_hor;
+uniform vec3 beam_at; uniform vec3 beam_dir; uniform float beam = 0.0; uniform vec2 beam_cos;       // the plane's front light
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec2 wv(vec2 uv) { return texture(noise_tex, uv).ba * 2.0 - 1.0; }
@@ -40,5 +41,10 @@ void fragment() {
 	float foam = (1.0 - smoothstep(0.0, 2.6, depth)) * smoothstep(0.35, 0.7, band * 0.6 + fn * 0.6) ;
 	foam += smoothstep(0.66, 0.78, fn * 0.6 + patch_ * 0.5) * 0.25 * near;
 	c = mix(c, vec3(0.85) * light, clamp(foam, 0.0, 0.85));
+	if (beam > 0.0) {
+		vec3 l = beam_at - wp; float d = length(l); l /= d; float w = max(1.0 - pow(d / 1500.0, 4.0), 0.0);
+		float k = beam * smoothstep(beam_cos.x, beam_cos.y, dot(-l, beam_dir)) * w * w * pow(max(d, 1.0), -0.7);
+		c += vec3(1.0, 0.95, 0.85) * k * (max(dot(n, l), 0.0) * (vec3(0.15, 0.22, 0.24) + vec3(0.7) * clamp(foam, 0.0, 0.85)) + pow(max(dot(normalize(l + v), n), 0.0), 60.0) * 0.8);
+	}
 	ALBEDO = c;
 }

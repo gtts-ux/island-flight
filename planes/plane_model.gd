@@ -15,6 +15,7 @@ var lights := {nav = true, strobe = true, beacon = true, landing = true}; var po
 var body_mat: ShaderMaterial
 var paint: ShaderMaterial
 
+var near_eye := []                # parts around the pilot's head, never drawn in the cockpit view
 func _mat(mode: int, gloss := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://planes/plane.gdshader")
 	m.set_shader_parameter("mode", mode); m.set_shader_parameter("gloss", gloss); m.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
@@ -174,11 +175,11 @@ func _f16():
 	var ck := Shape.new()
 	ck.loft([[-5.5, 0.42, 0.28, 0.1, 2.4], [-4.8, 0.5, 0.36, 0.14, 2.4], [-3.1, 0.6, 0.36, 0.12, 2.4], [-2.9, 0.6, 0.0, 0.0, 2.4]], 14, Color(0.03, 0.03, 0.035), 2)
 	ck.rod(Vector3(0, 0.55, -3.75), Vector3(0, 1.1, -3.5), 0.17, 8, Color(0.05, 0.055, 0.05))
-	add_child(ck.node(paint))
+	var tub := ck.node(paint); add_child(tub); near_eye.append(tub)
 	var cn := Shape.new()
 	cn.loft([[-5.95, 0.38, 0.0, 0.0, 2.0], [-5.5, 0.46, 0.27, 0.22, 2.0], [-4.8, 0.55, 0.41, 0.46, 2.0], [-3.9, 0.60, 0.45, 0.60, 2.0], [-2.9, 0.58, 0.40, 0.46, 2.0], [-1.6, 0.52, 0.16, 0.16, 2.0], [-1.1, 0.5, 0.0, 0.0, 2.0]], 22, Color.WHITE, 4)
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.13, 0.07, 0.55); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.04; gm.metallic_specular = 0.9
-	add_child(cn.node(gm))
+	var glass_ := cn.node(gm); add_child(glass_); near_eye.append(glass_)
 	_leg(Vector3(0, -0.95, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(1.2 * m, -0.55, 0.62), -1.70, 0.32, 0.22, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.6 * m, 0.0, 0))
 	for m in [-1.0, 1.0]:
@@ -242,8 +243,8 @@ func _sr71():
 		f.wing(wg, 0.0, 8.45, 0.0, 0.86, m, K); f.wing(wg, 0.0, 1.3, 0.86, 1.0, m, K); f.wing(wg, 4.4, 6.6, 0.86, 1.0, m, K); f.wing(wg, 8.2, 8.45, 0.86, 1.0, m, K)
 		_hinge(wg, 1.3, 4.4, 0.86, m, K, "elevon", body_mat); _hinge(wg, 6.6, 8.2, 0.86, m, K, "elevon", body_mat)
 		var o := Vector3(5.45 * m, 0.0, -4.6)
-		f.lathe(o, [[0.74, 0.1], [0.80, 0.0], [0.87, 0.7], [0.94, 3.2], [0.94, 9.0], [0.86, 11.6], [0.72, 13.0]], 28, K)
-		f.lathe(o, [[0.74, 0.1], [0.70, 0.9], [0.60, 1.6]], 24, Color(0.03, 0.03, 0.03), true)
+		f.lathe(o, [[0.78, 0.0], [0.80, 0.06], [0.87, 0.7], [0.94, 3.2], [0.94, 9.0], [0.86, 11.6], [0.72, 13.0]], 28, K)
+		f.lathe(o, [[0.78, 0.0], [0.75, 0.06], [0.70, 0.9], [0.60, 1.6]], 28, Color(0.03, 0.03, 0.03), true)
 		f.lathe(o, [[0.0, -2.1], [0.20, -1.2], [0.40, -0.2], [0.50, 0.5], [0.46, 1.6]], 20, K)        # intake spike
 		f.lathe(o, [[0.72, 13.0], [0.62, 12.2], [0.52, 11.0], [0.0, 10.9]], 24, Color(0.05, 0.045, 0.04), true)
 		_flame(o + Vector3(0, 0, 12.7), 1.65)
@@ -252,7 +253,7 @@ func _sr71():
 		var sh := Shape.new(); sh.off = Vector3(0, 0.72, 6.4); sh.wing(fin, 0.80, 3.55, 0.0, 1.0, m, K, true); sh.wing([[0.4, 2.4, 7.0, 0.0, 0.04], [0.82, 2.9, 6.1, -0.03, 0.04]], 0.4, 0.82, 0.0, 1.0, m, K, true)
 		var nd := sh.node(body_mat); nd.position = Vector3(5.45 * m, 0.72, 6.4); add_child(nd); hinges.append([nd, Vector3.UP, nd.transform, "rudder", m])
 	add_child(f.node(body_mat))
-	var cn := Shape.new(); cn.loft([[-15.6, 0.62, 0.0, 0.0, 2.0], [-14.8, 0.66, 0.30, 0.24, 1.8], [-13.6, 0.74, 0.50, 0.50, 1.8], [-12.2, 0.80, 0.52, 0.52, 1.9], [-10.2, 0.84, 0.48, 0.44, 1.9], [-7.0, 0.80, 0.30, 0.28, 2.0], [-4.0, 0.7, 0.0, 0.0, 2.0]], 24, K, 4); add_child(cn.node(body_mat))
+	var cn := Shape.new(); cn.loft([[-15.6, 0.62, 0.0, 0.0, 2.0], [-14.8, 0.66, 0.30, 0.24, 1.8], [-13.6, 0.74, 0.50, 0.50, 1.8], [-12.2, 0.80, 0.52, 0.52, 1.9], [-10.2, 0.84, 0.48, 0.44, 1.9], [-7.0, 0.80, 0.30, 0.28, 2.0], [-4.0, 0.7, 0.0, 0.0, 2.0]], 24, K, 4); var hood := cn.node(body_mat); add_child(hood); near_eye.append(hood)
 	_leg(Vector3(0, -0.35, -9.6), -2.62, 0.33, 0.22, 0.18, Vector3.RIGHT, 1.6, Vector3(0, -0.05, -0.9))
 	for m in [-1.0, 1.0]: _leg(Vector3(2.7 * m, -0.15, 1.7), -2.58, 0.37, 0.24, 0.27, Vector3.BACK, 1.5 * m, Vector3(0.9 * m, -0.05, 0))
 	# drag parachute on a long line
@@ -293,7 +294,8 @@ func _flame(at: Vector3, k: float):
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flame.visible = false; add_child(flame)
 
 func _beam(p: Vector3):
-	landing = SpotLight3D.new(); landing.position = p; landing.rotation.x = -0.07; landing.spot_range = 420; landing.spot_angle = 17; landing.light_energy = 60; landing.spot_attenuation = 0.8
+	landing = SpotLight3D.new(); landing.position = p + Vector3(0, 3.5, 0); landing.rotation.x = -0.07       # a little high, or a flat runway would hardly catch it
+	landing.spot_range = 1500; landing.spot_angle = 24; landing.light_energy = 380; landing.spot_attenuation = 0.7
 	landing.light_color = Color(1, 0.95, 0.85); landing.visible = false; add_child(landing)
 
 func _process(dt: float):
@@ -362,5 +364,5 @@ func pose(f: FlightModel, dt: float, night: bool):
 		chute.visible = f.chute_k > 0.05
 		if chute.visible: var o := f.chute_k * (1.0 + 0.03 * sin(blink * 13.0)); chute.scale = Vector3(o, o, 0.6 + 0.4 * f.chute_k); chute.rotation = Vector3(sin(blink * 3.1) * 0.02, sin(blink * 2.3) * 0.03, 0)
 	for l in lamps:
-		if l[1] == "land": l[0].visible = f.gear > 0.9 and lights.landing and powered
-	if landing: landing.visible = night and f.gear > 0.9 and lights.landing and powered
+		if l[1] == "land": l[0].visible = (f.gear > 0.9 or f.s.pit == "airliner") and lights.landing and powered       # the small planes carry it on the front wheel
+	if landing: landing.visible = night and lights.landing and powered

@@ -13,7 +13,7 @@ void sky() {
 		if (stars > 0.0 && y > 0.0) {
 			vec3 q = floor(d * 210.0); float h = fract(sin(dot(q, vec3(12.99, 78.23, 37.72))) * 43758.5);
 			vec3 f = fract(d * 210.0) - 0.5;
-			c += step(0.9965, h) * smoothstep(0.35, 0.0, length(f)) * stars * fract(h * 771.0) * 0.9 * smoothstep(0.02, 0.3, y);
+			c += step(0.9935, h) * smoothstep(0.42, 0.0, length(f)) * stars * (0.25 + 2.6 * pow(fract(h * 7710.0), 4.0)) * smoothstep(0.02, 0.25, y);
 		}
 		if (y > 0.015 && high < 0.95) { // thin high cloud layer
 			vec2 p = d.xz / (d.y + 0.07);

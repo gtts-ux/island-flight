@@ -4,7 +4,7 @@ const TOD := {
 	"Morning": {el = 24.0, az = 70.0, sun = Color(1.0, 0.86, 0.68), e = 1.9, top = Color(0.10, 0.24, 0.52), hor = Color(0.56, 0.66, 0.76), amb = 0.75, night = 0.0},
 	"Midday": {el = 58.0, az = 160.0, sun = Color(1.0, 0.96, 0.89), e = 2.2, top = Color(0.075, 0.22, 0.55), hor = Color(0.50, 0.66, 0.82), amb = 0.85, night = 0.0},
 	"Sunset": {el = 6.5, az = 285.0, sun = Color(1.0, 0.64, 0.38), e = 2.1, top = Color(0.10, 0.17, 0.38), hor = Color(0.74, 0.47, 0.33), amb = 1.0, gnd = Color(0.66, 0.68, 0.80), night = 0.55},
-	"Night": {el = 38.0, az = 215.0, sun = Color(0.42, 0.55, 0.85), e = 0.85, top = Color(0.028, 0.052, 0.125), hor = Color(0.10, 0.15, 0.25), amb = 1.7, gnd = Color(0.30, 0.37, 0.52), night = 1.0},
+	"Night": {el = 38.0, az = 215.0, sun = Color(0.42, 0.55, 0.85), e = 0.016, top = Color(0.030, 0.045, 0.085), hor = Color(0.118, 0.146, 0.205), fog = Color(0.004, 0.006, 0.010), amb = 0.028, gnd = Color(0.30, 0.37, 0.52), night = 1.0},
 }
 var env: Environment
 var sun := DirectionalLight3D.new()
@@ -122,7 +122,7 @@ func set_tod(name: String):
 	if t.has("gnd"): env.ambient_light_color = t.gnd
 	env.ambient_light_energy = t.amb * 2.3
 	# the compatibility renderer uses this value as linear light
-	env.fog_light_color = fog
+	env.fog_light_color = t.get("fog", fog)       # at night far hills stay black against the faint horizon
 	for m in [sky_mat, sea_mat]:
 		m.set_shader_parameter("sun_dir", d); m.set_shader_parameter("sun_col", sc)
 		m.set_shader_parameter("sky_top", col.call(t.top)); m.set_shader_parameter("sky_hor", col.call(t.hor))
