@@ -5,9 +5,27 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "traffic", "replay", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
+
+## The big airport has to be flat and paved, and nothing may stand in the way.
+func _island():
+	var B := Map.BIG; var e: float = Map.ISLANDS[B].elev; var worst := 0.0; var gaps := 0; var hits := 0; City.new().setup(load("res://tests/stub.gd").new(), B, null)
+	for k in Map.lanes(B):
+		for u in range(-1500, 1501, 20):
+			for v in [-22.0, 0.0, 22.0]: var p := Map.to_world(B, u, k * Map.LANE + v); worst = maxf(worst, absf(Map.height(p.x, p.z) - e)); gaps += int(not Map.on_pavement(p.x, p.z)); hits += int(Map.hits_building(p + Vector3(0, 4, 0)))
+	ok(Map.lanes(B) == 3 and worst < 0.05 and gaps == 0 and hits == 0, "three runways, flat to %.2f m, %d gaps in the pavement, %d buildings on them" % [worst, gaps, hits])
+	ok([0.0, 190.1, 380.0, 700.0, 2000.0, -900.0].map(func(v): return Map.lane(B, v)) == [0.0, 380.0, 380.0, 760.0, 760.0, 0.0] and Map.runway_name(B, 1.0, 760.0) == "Runway 09R" and Map.runway_name(B, -1.0, 760.0) == "Runway 27L" and Map.runway_name(0, 1.0, 900.0) == "Runway 09", "each runway has its name")
+	var linked := true; for u in [-1480.0, 0.0, 1480.0]: for v in range(0, 761, 10): var p := Map.to_world(B, u, v); linked = linked and Map.on_pavement(p.x, p.z)
+	ok(linked, "taxiways join them"); var road := 0; var wet := 0; var steep := 0.0
+	for r in Map.ROADS:
+		var a: Vector2 = Map.ISLANDS[B].center + Vector2(r[0], r[1]); var z: Vector2 = Map.ISLANDS[B].center + Vector2(r[2], r[3]); var last := INF
+		for k in int(a.distance_to(z) / 10.0): var q := a.move_toward(z, k * 10.0); var h := Map.height(q.x, q.y); road += int(Map.hits_building(Vector3(q.x, h + 2, q.y))); wet += int(h < 1.0); steep = maxf(steep, absf(h - last) / 10.0 if last != INF else 0.0); last = h
+	ok(road == 0 and wet == 0 and steep < 0.2, "main roads: %d buildings on them, %d places under water, steepest %.0f%%" % [road, wet, steep * 100]); ok(City.tops.size() >= 50 and City.tops.all(func(t): return t[1] < 260.0), "%d tall towers, the highest %.0f m" % [City.tops.size(), City.tops.map(func(t): return t[1]).max()])
+	var low := 1e9
+	for x in range(400, 12000, 50): for v in [-200.0, 0.0, 200.0]: var p := Map.to_world(Map.SHIP, -x, v); low = minf(low, Map.ISLANDS[Map.SHIP].elev + x * tan(Map.glide(Map.SHIP)) - maxf(Map.height(p.x, p.z), 0.0))
+	ok(low > 20.0 and Map.on_deck(Map.ISLANDS[Map.SHIP].center.x, Map.ISLANDS[Map.SHIP].center.y), "the way to the ship is clear, at least %.0f m" % low)
 
 func _clock():
 	var day := 0; var jump := 0.0; var worst := ""; var l := Day.look(0.0); var dark := 0; var sun_up := 0
@@ -37,8 +55,8 @@ func _fly(i: int, limit := 2000.0) -> Missions:
 			a.ap = true; f.throttle = 1.0; f.burner = true; f.gear_down = false; a.ap_bank = 0.0; a.ap_gamma = clampf((f.ias() - 225.0) * 0.004, 0.0, 0.35) if f.pos.y < 21500 else clampf((22500.0 - f.pos.y) * 0.00012, -0.05, 0.05); a.update(f, 0, 0, 0, dt)
 		elif p.on and p.phase != "done": p.update(dt)
 		elif Map.is_ship(d.to):
-			var L := Map.to_local(4, f.pos.x, f.pos.z); var x: float = Map.aim(4) - L.x; var tgt: float = 20.0 + maxf(x, 0) * tan(Map.glide(4)) - s.wheels[1].y; a.ap = f.contact == 0
-			a.ap_gamma = clampf((tgt - f.pos.y) * 0.004 - Map.glide(4), -0.12, 0.05); a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), deg_to_rad(Map.ISLANDS[4].hdg) + clampf(-L.y * 0.004, -0.3, 0.3)) * 1.5, -0.4, 0.4); f.throttle = clampf(0.4 + (s.vref * 1.02 - f.ias()) * 0.08, 0, 1) if f.contact == 0 else 0.0; a.update(f, 0, 0, 0, dt)
+			var L := Map.to_local(Map.SHIP, f.pos.x, f.pos.z); var x: float = Map.aim(Map.SHIP) - L.x; var tgt: float = 20.0 + maxf(x, 0) * tan(Map.glide(Map.SHIP)) - s.wheels[1].y; a.ap = f.contact == 0
+			a.ap_gamma = clampf((tgt - f.pos.y) * 0.004 - Map.glide(Map.SHIP), -0.12, 0.05); a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), deg_to_rad(Map.ISLANDS[Map.SHIP].hdg) + clampf(-L.y * 0.004, -0.3, 0.3)) * 1.5, -0.4, 0.4); f.throttle = clampf(0.4 + (s.vref * 1.02 - f.ias()) * 0.08, 0, 1) if f.contact == 0 else 0.0; a.update(f, 0, 0, 0, dt)
 		else: a.update(f, 0, 0, 0, dt)
 		f.step(dt); m.update(f, dt, p.on and p.phase != "done" and not Map.is_ship(d.to) and not d.has("mach")); t += dt
 	return m

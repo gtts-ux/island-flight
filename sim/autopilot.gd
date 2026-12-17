@@ -152,6 +152,7 @@ func update(dt: float):
 func _intercept(y: float, R: float) -> float: return minf(minf(acos(clampf(1.0 - y / (R * 1.3), -1.0, 1.0)), 1.4), y * 0.0022)
 func _level(alt: float):
 	var up: float = f.s.ap.up
+	if f.s.ap.has("speed_first"): up = lerpf(0.045, up, clampf((f.ias() / f.s.vref - 1.08) / 0.30, 0.0, 1.0))
 	a.ap_gamma = clampf((alt - f.pos.y) * 0.0012 * 130.0 / maxf(f.V, 60.0), f.s.ap.dn, up)
 
 func off():

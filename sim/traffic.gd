@@ -2,7 +2,7 @@ class_name Traffic
 extends RefCounted
 # Other airliners. They follow ready-made paths instead of the full physics, so they cost almost nothing.
 const STEP := 40.0; const FINE := 8.0; const R := 3200.0; const TAXI := 13.0; const HOLD := -88.0      # STEP: metres between path points, HOLD: waiting line beside the runway
-const USE := [1.0, 1.0, 1.0, 1.0]          # the runway direction they all use at each airport, so nobody meets head-on
+const USE := [1.0, 1.0, 1.0, 1.0, 1.0]          # the runway direction they all use at each airport, so nobody meets head-on
 const HALF := {"b737": [Vector3(2.1, 2.6, 19.5), Vector3(17.0, 1.0, 4.5)], "b747": [Vector3(3.4, 4.6, 35.0), Vector3(32.0, 1.6, 9.0)]}
 
 class Jet:
@@ -19,7 +19,7 @@ func _init(seed_ := 0): rng.seed = seed_
 func reset(home: int, dest: int):
 	all.clear(); var h := home if home < Map.LAND else 1; var d := dest if dest < Map.LAND else 0
 	if h == d: d = (h + 1) % Map.LAND
-	var other: int = [1, 0, 3, 2][h]; if other == d: other = [2, 3, 0, 1][h]
+	var other: int = [4, 4, 4, 4, 0][h]; if other == d: other = [1, 0, 3, 2, 1][h]
 	var a := _new("b737", 0, h); a.end = USE[h]; a.to = d; _taxi(a, -600.0 * a.end); all.append(a)
 	var b := _new("b737", 1, other); b.to = h; b.end = USE[other]; _depart(b); b.along = maxf(b.pts.size() * STEP - 24000.0, 3000.0); b.phase = "fly"; b.v = 120.0; all.append(b)
 	var c := _new("b747", 2, 2 if h != 2 else 3); c.to = d if d != c.at else h; c.end = USE[c.at]; _depart(c); c.along = minf(9000.0, c.pts.size() * STEP * 0.5); c.phase = "fly"; c.v = 130.0; all.append(c)

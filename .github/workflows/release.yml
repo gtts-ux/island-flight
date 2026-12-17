@@ -21,6 +21,7 @@ jobs:
           - {name: autopilot fighter, scene: test_autopilot, plane: f16}
           - {name: autopilot 747, scene: test_autopilot, plane: b747}
           - {name: autopilot Blackbird, scene: test_autopilot, plane: sr71}
+          - {name: autopilot Concorde, scene: test_autopilot, plane: conc}
     name: test ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5

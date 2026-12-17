@@ -4,7 +4,9 @@ extends Node
 func _ready():
 	var dirs := []; var n := 72
 	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := i * 2.39996; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
+	var only := Array(OS.get_cmdline_user_args())          # -- conc bakes just that one
 	for id in Specs.ALL:
+		if only.size() and not id in only: continue
 		var p := Cockpit.new().build(null, id); var s := p.solid; var lo: Vector3 = p.get_meta("lo"); var hi: Vector3 = p.get_meta("hi"); var N := Cockpit.VOL; var val := []; var bad := []; var t0 := Time.get_ticks_msec()
 		for z in N.z:
 			for y in N.y:

@@ -1,22 +1,24 @@
 extends "res://ui/hud.gd"
-# One cockpit screen. Four of these share a single texture. kind: pfd, map, eng, ap
-var kind := "pfd"; var m          # the game
+# One screen. Four of these share a single texture in every cockpit, and three stand in frames in the outside views. kind: pfd, map, eng, ap, dials
+var kind := "pfd"
 static var land := []
-func _ready(): clip_contents = true; font = Kit.font(); bold = Kit.font(true)
-static func coast() -> Array:     # small land pictures for the map
+func _ready(): clip_contents = true; shade = false; font = Kit.font(); bold = Kit.font(true)
+static func coast() -> Array:     # small land pictures for the maps
 	if land.is_empty():
 		for i in Map.LAND:
-			var im := Image.create(96, 96, false, Image.FORMAT_RGBA8)
-			for y in 96:
-				for x in 96:
-					var h: float = Map.h[i][(y * 16 + 8) * Map.N + x * 16 + 8]
-					im.set_pixel(x, y, Color(0, 0, 0, 0) if h < 0 else Color(0.10, 0.30, 0.14).lerp(Color(0.55, 0.40, 0.18), clampf(h / 700.0, 0, 1)))
+			var n := 128; var st := Map.N / n; var im := Image.create(n, n, false, Image.FORMAT_RGBA8); var H := Map.h[i]
+			var at_ := func(x: int, y: int) -> float: return H[(clampi(y, 0, n - 1) * st + st / 2) * Map.N + clampi(x, 0, n - 1) * st + st / 2]
+			for y in n:
+				for x in n:
+					var h: float = at_.call(x, y); var edge: bool = h >= 0.0 and minf(minf(at_.call(x - 1, y), at_.call(x + 1, y)), minf(at_.call(x, y - 1), at_.call(x, y + 1))) < 0.0
+					var lit := clampf(1.0 + (h - at_.call(x - 1, y - 1)) * 0.10 / Map.cell(i), 0.6, 1.5); var c := Color(0.09, 0.25, 0.13).lerp(Color(0.50, 0.37, 0.17), clampf(h / 600.0, 0, 1)) * lit
+					im.set_pixel(x, y, Color(0, 0, 0, 0) if h < 0 else Color(0.45, 0.62, 0.52) if edge else Color(c, 1.0))
 			land.append(ImageTexture.create_from_image(im))
 	return land
 func _draw():
 	if m == null or m.f == null: return
 	f = m.f; dest = m.hud.dest
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.006, 0.010, 0.016))
+	draw_rect(Rect2(Vector2.ZERO, size), Kit.GLASS)
 	match kind:
 		"pfd": _pfd()
 		"map": _map()
@@ -25,76 +27,167 @@ func _draw():
 		"dials": _dials()
 ## Round gauges: one needle each, all real values.
 func _dials():
-	var met: bool = Settings.d.metric
+	var met: bool = Settings.d.metric; var slow: bool = f.s.get("mne", 3.0) < 2.5
 	for i in 4:
-		var g: Array = [["MACH", f.mach + f.jolt * 0.08 * sin(f.jolt * 22.0), 0.0, 3.5, 0.5, "%.1f"], ["KM" if met else "FT x1000", f.pos.y / (1000.0 if met else 304.8), 0.0, 30.0 if met else 90.0, 5.0 if met else 10.0, "%d"], ["CLIMB m/s" if met else "CLIMB x1000", f.vel.y * (1.0 if met else 0.19685), -60.0 if met else -12.0, 60.0 if met else 12.0, 20.0 if met else 4.0, "%d"], ["G", f.nz, -3.0, 9.0, 3.0, "%d"]][i]
+		var g: Array = [["MACH", f.mach + f.jolt * 0.08 * sin(f.jolt * 22.0), 0.0, 2.5 if slow else 3.5, 0.5, "%.1f"], ["KM" if met else "FT x1000", f.pos.y / (1000.0 if met else 304.8), 0.0, (20.0 if met else 70.0) if slow else 30.0 if met else 90.0, 5.0 if met else 10.0, "%d"], ["CLIMB m/s" if met else "CLIMB x1000", f.vel.y * (1.0 if met else 0.19685), -60.0 if met else -12.0, 60.0 if met else 12.0, 20.0 if met else 4.0, "%d"], ["G", f.nz, -3.0, 9.0, 3.0, "%d"]][i]
 		var c := Vector2(100 + 200 * i, 100); draw_circle(c, 98, Color(0.010, 0.011, 0.013)); var n := roundi((g[3] - g[2]) / g[4])
 		for k in n * 5 + 1:
 			var d := Vector2.from_angle(PI * (0.75 + 1.5 * k / (n * 5.0))); draw_line(c + d * (78 if k % 5 == 0 else 84), c + d * 92, Color(0.9, 0.9, 0.84), 3.5 if k % 5 == 0 else 1.6)
 			if k % 5 == 0: txt(c + d * 60 + Vector2(0, 8), g[5] % (g[2] + g[4] * k / 5), 21, Color(0.9, 0.9, 0.84), 1, true)
-		txt(c + Vector2(0, 62), g[0], 17, Kit.DIM, 1, true); var v := Vector2.from_angle(PI * (0.75 + 1.5 * clampf((g[1] - g[2]) / (g[3] - g[2]), -0.02, 1.02))); draw_line(c - v * 18, c + v * 74, Color(1, 0.55, 0.15) if i == 0 and f.mach >= 1.0 else Color(0.95, 0.95, 0.9), 5.0); draw_circle(c, 11, Color(0.12, 0.12, 0.13))
+		txt(c + Vector2(0, 62), g[0], 17, Kit.DIM, 1, true); var v := Vector2.from_angle(PI * (0.75 + 1.5 * clampf((g[1] - g[2]) / (g[3] - g[2]), -0.02, 1.02))); draw_line(c - v * 18, c + v * 74, Color(1, 0.55, 0.15) if i == 0 and f.mach >= 1.0 else Color(0.95, 0.95, 0.9), 5.0); draw_circle(c, 11, Color(0.16, 0.165, 0.17))
+
+# ---- flight display. The picture in the middle, then black round it, then the scales
+const PIC := Rect2(86, 40, 214, 268)
 func _pfd():
-	var c := size * 0.5; var k := 7.5; var b := f.bank(); var p := rad_to_deg(f.pitch())
+	var met: bool = Settings.d.metric; var c := PIC.get_center(); var k := 6.6; var b := f.bank(); var p := rad_to_deg(f.pitch())
 	var up := Vector2(0, -1).rotated(-b); var rt := Vector2(1, 0).rotated(-b); var o := c - up * clampf(p, -60, 60) * k
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.30, 0.62))
-	draw_colored_polygon(PackedVector2Array([o - rt * 900, o + rt * 900, o + rt * 900 - up * 1600, o - rt * 900 - up * 1600]), Color(0.33, 0.20, 0.09)); draw_line(o - rt * 900, o + rt * 900, Color.WHITE, 2.5)
-	for d in range(-40, 41, 5):
-		if d == 0 or absf(d - p) > 14: continue
-		var q: Vector2 = o + up * d * k; var w := 42.0 if d % 10 == 0 else 20.0; draw_line(q - rt * w, q + rt * w, Color.WHITE, 2.0)
-		if d % 10 == 0: txt(q + rt * 50 + Vector2(0, 6), str(absi(d)), 17)
-	for s in [-1.0, 1.0]: draw_line(c + Vector2(s * 26, 0), c + Vector2(s * 78, 0), Kit.AMBER, 6.0); draw_line(c + Vector2(s * 26, 0), c + Vector2(s * 26, 12), Kit.AMBER, 6.0)
-	draw_circle(c, 4, Kit.AMBER)
-	var met: bool = Settings.d.metric
-	_tape(Rect2(4, 70, 74, 250), f.shown_ias() * (3.6 if met else 1.9438), 10, 2, "", true); _tape(Rect2(size.x - 84, 70, 74, 250), maxf(f.pos.y, 0) * (1.0 if met else 3.2808), 50 if met else 100, 2, "", false)
-	draw_rect(Rect2(0, 0, size.x, 38), Color(0, 0, 0, 0.75)); txt(Vector2(c.x, 28), m.ap_text(), 24, Color(0.45, 1, 0.55) if m.pilot else Kit.INK, 1, true)
-	draw_rect(Rect2(0, size.y - 40, size.x, 40), Color(0, 0, 0, 0.75)); txt(Vector2(c.x, size.y - 11), "HDG %03d" % (roundi(f.heading()) % 360), 25, Kit.INK, 1, true)
-	txt(Vector2(size.x - 8, size.y - 12), ("%+.1f m/s" % f.vel.y) if met else "%+d fpm" % (roundi(f.vel.y * 196.85 / 50) * 50), 17, Kit.INK, 2)
-	if f.agl < 450 and f.contact == 0: txt(Vector2(c.x, size.y - 50), "%d" % int(maxf(f.agl, 0) * (1.0 if met else 3.2808)), 24, Kit.AMBER, 1, true)
+	draw_rect(PIC, Color(0.085, 0.345, 0.640)); shape([o - rt * 900, o + rt * 900, o + rt * 900 + up * 26, o - rt * 900 + up * 26], Color(0.19, 0.46, 0.73))      # paler near the horizon
+	shape([o - rt * 900, o + rt * 900, o + rt * 900 - up * 1600, o - rt * 900 - up * 1600], Color(0.30, 0.185, 0.085)); draw_line(o - rt * 900, o + rt * 900, Color.WHITE, 2.5)
+	var ln := PackedVector2Array()
+	for i in range(-16, 17):          # pitch lines every 2.5 degrees
+		var d := i * 2.5
+		if i == 0 or absf(d - p) > 14.5: continue
+		var q: Vector2 = o + up * d * k; var w := 40.0 if i % 4 == 0 else 20.0 if i % 2 == 0 else 9.0; ln.append_array([q - rt * w, q + rt * w])
+		if i % 4 == 0: txt(q + rt * 47 + Vector2(0, 6), str(absi(int(d))), 16); txt(q - rt * 47 + Vector2(0, 6), str(absi(int(d))), 16, Kit.INK, 2)
+	# bank scale: the triangle moves, the marks stay
+	for a in [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60]: var v := Vector2(0, -1).rotated(deg_to_rad(a)); ln.append_array([c + v * 104, c + v * (116 if a % 30 == 0 else 111)])
+	lines(ln, Color.WHITE, 2.0)
+	shape([c + Vector2(0, -104), c + Vector2(-7, -116), c + Vector2(7, -116)], Color.WHITE); shape([c + up * 102, c + up * 89 + rt * 8, c + up * 89 - rt * 8], Kit.AMBER if absf(b) > deg_to_rad(45) else Color.WHITE)
+	for s in [-1.0, 1.0]:          # our wings
+		for e in [[Kit.GLASS, 9.0], [Kit.AMBER, 5.0]]: draw_line(c + Vector2(s * 34, 0), c + Vector2(s * 76, 0), e[0], e[1]); draw_line(c + Vector2(s * 34, -2), c + Vector2(s * 34, 12), e[0], e[1])
+	draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), Kit.GLASS); draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), Kit.AMBER)
+	if f.agl < 750.0 and f.contact == 0: txt(Vector2(c.x, PIC.end.y - 12), "%d" % _round(maxf(f.agl, 0.0) * (1.0 if met else 3.2808)), 25, Kit.AMBER if f.agl < 60.0 else Color.WHITE, 1, true)
+	for r in [Rect2(0, 0, PIC.position.x, size.y), Rect2(PIC.end.x, 0, size.x, size.y), Rect2(0, 0, size.x, PIC.position.y), Rect2(0, PIC.end.y, size.x, size.y)]: draw_rect(r, Kit.GLASS)
+	# what flies the plane
+	for x in [132.0, 268.0]: draw_line(Vector2(x, 5), Vector2(x, 33), Color(1, 1, 1, 0.3), 1.0)
+	var mode: String = "EASY" if m.assist.easy else "REAL"; txt(Vector2(66, 27), "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "THR %d%%" % roundi(f.throttle * 100), 20, Kit.AMBER if f.ab > 0.1 or f.reverse > 0.3 else Kit.INK, 1, true)
+	txt(Vector2(200, 27), m.ap_text(), 20, Kit.GREEN if m.pilot else Kit.INK, 1, true); txt(Vector2(334, 27), mode, 20, Kit.INK, 1, true)
+	_speed(Rect2(6, 40, 72, 268), f.shown_ias() * (3.6 if met else 1.9438), 3.6 if met else 1.9438); _height(Rect2(318, 40, 54, 268), maxf(f.pos.y, 0) * (1.0 if met else 3.2808), met)
+	# climb and descent
+	var y := clampf(f.vel.y / 20.0, -1.0, 1.0) * 112.0; draw_line(Vector2(379, c.y), Vector2(379, c.y - y), Kit.GREEN if absf(y) < 100 else Kit.AMBER, 5.0)
+	ln = PackedVector2Array(); for i in range(-2, 3): ln.append_array([Vector2(386, c.y + i * 56), Vector2(394, c.y + i * 56)])
+	lines(ln, Color(1, 1, 1, 0.75), 2.0)
+	# approach: two diamonds on their scales
 	var g := guide()
 	if g.size():
-		var M := Color(1, 0.45, 0.95); draw_rect(Rect2(c.x - 70, size.y - 84, 140, 3), Color(1, 1, 1, 0.5)); draw_circle(Vector2(c.x + g[0] * 66, size.y - 82), 7, M); draw_rect(Rect2(size.x - 96, c.y - 70, 3, 140), Color(1, 1, 1, 0.5)); draw_circle(Vector2(size.x - 94, c.y + g[1] * 66), 7, M)
+		for i in [-2, -1, 1, 2]: arc(Vector2(c.x + i * 40, 300), 3, 0, TAU, 10, Color.WHITE, 1.5); arc(Vector2(292, c.y + i * 46), 3, 0, TAU, 10, Color.WHITE, 1.5)
+		draw_line(Vector2(c.x, 294), Vector2(c.x, 306), Color.WHITE, 2.0); draw_line(Vector2(286, c.y), Vector2(298, c.y), Color.WHITE, 2.0)
+		_diamond(Vector2(c.x + g[0] * 84, 300)); _diamond(Vector2(292, c.y + g[1] * 100))
+	_compass(Vector2(c.x, 356)); txt(Vector2(6, 334), "M %.2f" % f.mach, 20, Kit.GREEN if f.mach >= 1.0 else Kit.INK, 0, true); txt(Vector2(6, 354), "km/h" if met else "kt", 16, Kit.DIM)
+	txt(Vector2(394, 334), "%+.1f" % f.vel.y if met else "%+d" % (roundi(f.vel.y * 196.85 / 50) * 50), 19, Kit.INK, 2, true); txt(Vector2(394, 354), "m/s" if met else "ft/min", 16, Kit.DIM, 2)
+	if m.warn_on(): draw_rect(Rect2(86, 40, 214, 30), Color(0.66, 0.06, 0.03)); txt(Vector2(c.x, 61), warning_short(), 18, Color.WHITE, 1, true)
+func warning_short() -> String: return m.warning().get_slice(":", 0)
+static func _round(v: float) -> int: return roundi(v) if v < 50.0 else roundi(v / 5.0) * 5 if v < 200.0 else roundi(v / 10.0) * 10
+func _diamond(p: Vector2, r := 8.0): shape([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], Kit.PINK)
+func _read(r: Rect2, s: String, size_: int):          # the box with the number itself
+	draw_rect(r, Color.BLACK); draw_rect(r, Color.WHITE, false, 1.5); txt(Vector2(r.get_center().x, r.get_center().y + size_ * 0.36), s, size_, Color.WHITE, 1, true)
+func _speed(r: Rect2, v: float, kk: float):
+	draw_rect(r, Color(0.105, 0.125, 0.145)); var cy := r.get_center().y; var px := 2.3 if kk < 2.0 else 1.25; var st := 10 if kk < 2.0 else 20; var ln := PackedVector2Array()
+	for k in range(maxi(int((v - 135 / px) / st), 0), int((v + 135 / px) / st) + 1):
+		var y := cy - (k * st - v) * px
+		if y < r.position.y + 8 or y > r.end.y - 8: continue
+		ln.append_array([Vector2(r.end.x - (12 if k % 2 == 0 else 7), y), Vector2(r.end.x, y)])
+		if k % 2 == 0 and absf(y - cy) > 24: txt(Vector2(r.end.x - 17, y + 6), str(k * st), 17, Color(1, 1, 1, 0.9), 2)
+	if ln.size(): lines(ln, Color(1, 1, 1, 0.8), 2.0)
+	# red: too slow to fly, and too fast for the plane. Cyan: take-off or approach speed
+	var vst := sqrt(2.0 * f.s.mass * f.G / (1.225 * f.s.S * (f.lift0() + f.s.CLa * deg_to_rad(f.stall_deg())))) * 1.04; var y0 := clampf(cy - (vst * kk - v) * px, r.position.y, r.end.y); draw_rect(Rect2(r.end.x, y0, 5, r.end.y - y0), Kit.RED)
+	var y2 := clampf(cy - (f.s.vne * kk - v) * px, r.position.y, r.end.y); draw_rect(Rect2(r.end.x, r.position.y, 5, y2 - r.position.y), Kit.RED)
+	var vr: float = (f.s.vr if f.contact > 0 else f.s.vref) * kk; var y1 := cy - (vr - v) * px
+	if y1 > r.position.y and y1 < r.end.y: draw_line(Vector2(r.end.x - 14, y1), Vector2(r.end.x + 6, y1), Kit.CYAN, 3.0); shape([Vector2(r.end.x - 2, y1), Vector2(r.end.x + 8, y1 - 7), Vector2(r.end.x + 8, y1 + 7)], Kit.CYAN)
+	if m.pilot and m.ap_mode == "hold": var y3 := clampf(cy - (m.sel_s * kk - v) * px, r.position.y + 3, r.end.y - 3); draw_rect(Rect2(r.end.x - 9, y3 - 7, 9, 14), Kit.PINK, false, 2.0)
+	_read(Rect2(r.position.x - 3, cy - 18, r.size.x - 6, 36), str(roundi(v)), 27)
+func _height(r: Rect2, v: float, met: bool):
+	draw_rect(r, Color(0.105, 0.125, 0.145)); var cy := r.get_center().y; var st := 50 if met else 100; var px := 34.0 / st; var ln := PackedVector2Array()
+	for k in range(maxi(int((v - 135 / px) / st), 0), int((v + 135 / px) / st) + 1):
+		var y := cy - (k * st - v) * px
+		if y < r.position.y + 8 or y > r.end.y - 8: continue
+		ln.append_array([Vector2(r.position.x, y), Vector2(r.position.x + (9 if k % 2 == 0 else 5), y)])
+		if k % 2 == 0 and absf(y - cy) > 24: txt(Vector2(r.end.x - 2, y + 5), str(k * st), 14, Color(1, 1, 1, 0.9), 2)
+	if ln.size(): lines(ln, Color(1, 1, 1, 0.8), 2.0)
+	var ge := maxf(Map.height(f.pos.x, f.pos.z), 0.0) * (1.0 if met else 3.2808); var y0 := clampf(cy - (ge - v) * px, r.position.y, r.end.y); draw_rect(Rect2(r.position.x, y0, r.size.x, r.end.y - y0), Color(0.42, 0.26, 0.10, 0.75)); if y0 < r.end.y: draw_line(Vector2(r.position.x, y0), Vector2(r.end.x, y0), Kit.AMBER, 2.0)      # the ground
+	if m.pilot and m.ap_mode == "hold": var y3 := clampf(cy - (m.sel_a * (1.0 if met else 3.2808) - v) * px, r.position.y + 3, r.end.y - 3); draw_rect(Rect2(r.position.x, y3 - 7, 9, 14), Kit.PINK, false, 2.0)
+	_read(Rect2(r.position.x - 10, cy - 17, r.size.x + 12, 34), str(roundi(v / 10.0) * 10 if v > 100 else roundi(v)), 21)
+func _compass(c: Vector2):
+	var h := f.heading(); var w := 100.0; var ln := PackedVector2Array([Vector2(c.x - w, c.y - 30), Vector2(c.x + w, c.y - 30)])
+	for k in range(int(h / 5.0) - 7, int(h / 5.0) + 9):
+		var x := c.x + (k * 5 - h) * 3.4; var mm := posmod(k * 5, 360)
+		if absf(x - c.x) > w: continue
+		ln.append_array([Vector2(x, c.y - 30), Vector2(x, c.y - (24 if mm % 10 else 20))])
+		if mm % 30 == 0: txt(Vector2(x, c.y - 4), {0: "N", 90: "E", 180: "S", 270: "W"}.get(mm, str(mm / 10)), 18, Kit.INK, 1, true)
+	lines(ln, Color(1, 1, 1, 0.8), 1.8); var t := _target(); var b := atan2(t.x - f.pos.x, -(t.z - f.pos.z)); var x2 := c.x + clampf(rad_to_deg(angle_difference(deg_to_rad(h), b)) * 3.4, -w, w)
+	shape([Vector2(x2, c.y - 31), Vector2(x2 - 7, c.y - 41), Vector2(x2 + 7, c.y - 41)], Kit.PINK); draw_line(Vector2(c.x, c.y - 34), Vector2(c.x, c.y - 18), Kit.AMBER, 3.0)
+	_read(Rect2(c.x - 30, c.y + 4, 60, 30), "%03d" % (roundi(h) % 360), 23)
+
+var rings := PackedVector2Array()
+# ---- map, north up
 func _map():
-	var c := size * 0.5; var k: float = size.x * 0.5 / m.map_range; var at := Vector2(f.pos.x, f.pos.z)
-	for r in [0.5, 1.0]: draw_arc(c, size.x * 0.5 * r - 2, 0, TAU, 48, Color(1, 1, 1, 0.22), 1.5)
-	for i in Map.ISLANDS.size():
-		if Map.is_ship(i):
-			var S := (Vector2(Map.ISLANDS[i].center) - at) * k + c; var hd := deg_to_rad(Map.HULL_HDG); draw_line(S - Vector2(0, 7).rotated(hd), S + Vector2(0, 7).rotated(hd), Color.WHITE, 5.0); txt(S + Vector2(0, -12), Map.ISLANDS[i].code, 20, Color(0.35, 0.9, 1) if i == dest else Kit.INK, 1, true); continue
-		var o := (Map.origin(i) - at) * k + c; draw_texture_rect(coast()[i], Rect2(o, Vector2.ONE * Map.SIZE * k), false)
-		var a := Map.to_world(i, -1500, 0); var b := Map.to_world(i, 1500, 0); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c
-		draw_line(A, B, Color.WHITE, 4.0); txt((A + B) * 0.5 + Vector2(0, -12), Map.ISLANDS[i].code, 20, Color(0.35, 0.9, 1) if i == dest else Kit.INK, 1, true)
-	var M := Color(1, 0.45, 0.95)
+	var c := Vector2(size.x * 0.5, 206); var k: float = size.x * 0.5 / m.map_range; var at := Vector2(f.pos.x, f.pos.z); draw_rect(Rect2(Vector2.ZERO, size), Color(0.010, 0.026, 0.044))
+	for i in Map.LAND: draw_texture_rect(coast()[i], Rect2((Map.origin(i) - at) * k + c, Vector2.ONE * Map.size(i) * k), false)
+	var big: Dictionary = Map.ISLANDS[Map.BIG]          # the city and its roads
+	var rd := PackedVector2Array()
+	for r in Map.ROADS: var a: Vector2 = (big.center + Vector2(r[0], r[1]) - at) * k + c; var z: Vector2 = (big.center + Vector2(r[2], r[3]) - at) * k + c; if a.distance_to(c) < 900 or z.distance_to(c) < 900: rd.append_array([a, z])
+	if rd.size(): lines(rd, Color(0.62, 0.60, 0.50, 0.8), 1.5)
+	draw_rect(Rect2((big.center + big.town - Vector2(1300, 1100) - at) * k + c, Vector2(2600, 2200) * k), Color(0.60, 0.57, 0.48, 0.55))
+	if rings.is_empty():
+		for r in [0.5, 1.0]:
+			for i in 72: if i % 4 < 2: rings.append_array([c + Vector2.from_angle(TAU * i / 72.0) * (size.x * 0.5 - 6) * r, c + Vector2.from_angle(TAU * (i + 1) / 72.0) * (size.x * 0.5 - 6) * r])
+	lines(rings, Color(1, 1, 1, 0.30), 1.5)
+	txt(c + Vector2((size.x * 0.5 - 6) * 0.5 * 0.71, -(size.x * 0.5 - 6) * 0.5 * 0.71) + Vector2(4, 0), "%d" % int(m.map_range / 2000), 15, Kit.DIM)
+	var M := Kit.PINK
 	if m.pilot and m.pilot.mode == "route" and m.pilot.end != 0.0:
 		var p1: Vector3 = m.pilot.spot(-minf(m.pilot.far(), 20000), 0); var p2: Vector3 = m.pilot.spot(-1500, 0); var P := (Vector2(p1.x, p1.z) - at) * k + c; var Q := (Vector2(p2.x, p2.z) - at) * k + c
-		if m.pilot.phase == "cruise": draw_line(c, P, M, 2.5); draw_line(P, Q, M, 2.5)
-		else: draw_line(c, Q, M, 2.5)
+		if m.pilot.phase == "cruise": draw_line(c, P, M, 3.0); draw_line(P, Q, M, 3.0)
+		else: draw_line(c, Q, M, 3.0)
 	elif m.ap_mode == "hold": draw_line(c, c + Vector2(0, -size.x).rotated(deg_to_rad(m.sel_h)), M, 2.0)
 	else:
-		var t := _target(); draw_line(c, (Vector2(t.x, t.z) - at) * k + c, Color(M, 0.5), 2.0)
+		var t := _target(); draw_line(c, (Vector2(t.x, t.z) - at) * k + c, Color(M, 0.6), 2.0)
+	for i in Map.ISLANDS.size():
+		var col := Kit.CYAN if i == dest else Kit.INK
+		if Map.is_ship(i):
+			var S := (Vector2(Map.ISLANDS[i].center) - at) * k + c; var hd := deg_to_rad(Map.HULL_HDG); draw_line(S - Vector2(0, 8).rotated(hd), S + Vector2(0, 8).rotated(hd), col, 5.0); txt(S + Vector2(0, -12), Map.ISLANDS[i].code, 18, col, 1, true); continue
+		var mid := Vector2.ZERO
+		for j in Map.lanes(i): var a := Map.to_world(i, -1500, j * Map.LANE); var b := Map.to_world(i, 1500, j * Map.LANE); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c; draw_line(A, B, Color.WHITE, 4.0 if j == 0 else 2.5); if j == 0: mid = (A + B) * 0.5
+		txt(mid + Vector2(0, -11), Map.ISLANDS[i].code, 18, col, 1, true)
 	if m.others.tr:
 		for o in m.others.tr.all:
-			var P := (Vector2(o.pos.x, o.pos.z) - at) * k + c; var d: Vector3 = o.q * Vector3.FORWARD; var n := Vector2(d.x, d.z).normalized(); var s := n.orthogonal(); if not Rect2(Vector2.ZERO, size).grow(10).has_point(P): continue
-			draw_colored_polygon(PackedVector2Array([P + n * 9, P - n * 7 + s * 7, P - n * 7 - s * 7]), Color(0.75, 0.85, 1.0)); var up := roundi((o.pos.y - f.pos.y) * (1.0 if Settings.d.metric else 3.2808) / 100.0)
-			if o.phase == "fly": txt(P + Vector2(12, 5), "%+d" % up, 15, Color(0.75, 0.85, 1.0))
-	var h := deg_to_rad(f.heading()); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -16).rotated(h), c + Vector2(11, 13).rotated(h), c + Vector2(0, 6).rotated(h), c + Vector2(-11, 13).rotated(h)]), Kit.AMBER)
-	txt(Vector2(10, 26), "N up", 17, Kit.DIM); txt(Vector2(c.x, 26), Day.text(m.world.time), 20, Kit.INK, 1, true); txt(Vector2(size.x - 8, 26), "%d km" % int(m.map_range / 1000), 19, Kit.INK, 2)
-	txt(Vector2(10, size.y - 12), Map.ISLANDS[dest].name, 20, Color(0.35, 0.9, 1), 0, true); txt(Vector2(size.x - 8, size.y - 12), "%.1f km" % (at.distance_to(Vector2(_target().x, _target().z)) / 1000), 20, Kit.INK, 2)
+			var P := (Vector2(o.pos.x, o.pos.z) - at) * k + c; if not Rect2(Vector2.ZERO, size).grow(10).has_point(P): continue
+			lines([P + Vector2(0, -8), P + Vector2(7, 0), P + Vector2(7, 0), P + Vector2(0, 8), P + Vector2(0, 8), P + Vector2(-7, 0), P + Vector2(-7, 0), P + Vector2(0, -8)], Color.WHITE, 2.0)
+			if o.phase == "fly": txt(P + Vector2(11, 5), "%+d" % roundi((o.pos.y - f.pos.y) * (1.0 if Settings.d.metric else 3.2808) / 100.0), 15)
+	var h := deg_to_rad(f.heading())          # our plane, seen from above
+	for q in [[[0, -17], [3, -9], [-3, -9]], [[3, -9], [2, 15], [-2, 15], [-3, -9]], [[2, -4], [15, 5], [15, 8], [2, 5]], [[-2, -4], [-15, 5], [-15, 8], [-2, 5]], [[0, 10], [6, 15], [6, 17], [0, 15]], [[0, 10], [-6, 15], [-6, 17], [0, 15]]]:
+		shape(q.map(func(e): return c + Vector2(e[0], e[1]).rotated(h)), Kit.AMBER)
+	draw_rect(Rect2(0, 0, size.x, 34), Color(Kit.GLASS, 0.88)); txt(Vector2(10, 25), "GS", 17, Kit.DIM); txt(Vector2(36, 25), str(roundi(Vector2(f.vel.x, f.vel.z).length() * (3.6 if Settings.d.metric else 1.9438))), 20, Kit.INK, 0, true); txt(Vector2(c.x, 25), Day.text(m.world.time), 20, Kit.INK, 1, true); txt(Vector2(size.x - 10, 25), "%d km" % int(m.map_range / 1000), 18, Kit.DIM, 2)
+	var far := at.distance_to(Vector2(_target().x, _target().z)); var L := Map.to_local(dest, f.pos.x, f.pos.z); var e := 1.0 if Map.is_ship(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0
+	draw_rect(Rect2(0, size.y - 58, size.x, 58), Color(Kit.GLASS, 0.88)); txt(Vector2(10, size.y - 34), Map.ISLANDS[dest].name, 21, Kit.CYAN, 0, true); txt(Vector2(10, size.y - 11), Map.runway_name(dest, e, L.y), 18, Kit.DIM)
+	txt(Vector2(size.x - 10, size.y - 34), "%.1f km" % (far / 1000.0) if Settings.d.metric else "%.1f nm" % (far / 1852.0), 21, Kit.INK, 2, true); var v := Vector2(f.vel.x, f.vel.z).length(); if v > 40.0: txt(Vector2(size.x - 10, size.y - 11), "%d:%02d to go" % [int(far / v) / 60, int(far / v) % 60], 18, Kit.DIM, 2)
+
+# ---- engines and systems
 func _eng():
-	var n := f.thr.size(); var G := Color(0.45, 1, 0.55); txt(Vector2(size.x * 0.5, 24), "ENGINE", 19, Kit.DIM, 1)
+	var n := f.thr.size(); var G := Kit.GREEN
 	for i in n:
-		var wide := 46.0 if n < 3 else 31.0; var x := size.x * (0.5 if n == 1 else 0.28 + 0.44 * i if n == 2 else 0.13 + 0.247 * i); var c := Vector2(x, 88); var on := f.lit(i)
-		draw_arc(c, wide, PI * 0.75, PI * 2.25, 30, Color(1, 1, 1, 0.25), 8.0); var v: float = (0.2 + 0.8 * f.en1[i]) * f.spin[i]
-		if v > 0.02: draw_arc(c, wide, PI * 0.75, PI * (0.75 + 1.5 * v), 30, Color(1, 0.35, 0.1) if f.ab > 0.1 else G if on else Kit.AMBER, 8.0)
-		txt(c + Vector2(0, 8), "%d" % roundi(v * 100), 26 if n < 3 else 20, Kit.INK, 1, true)
-		var st := "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, 52), st, 18 if n < 3 else 14, G if st == "RUN" else Kit.AMBER, 1)
-	var y := 176.0
-	var first := ["FLAPS", "JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i], f.flap > 0.01]
-	if f.s.has("chute"): first = ["PARACHUTE", "OUT" if f.chute else "PACKED", f.chute]
-	for r in [first, ["GEAR", "JAMMED" if f.gear_broken else "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING", f.gear > 0.98], ["AIRBRAKE", "OUT" if f.spoil > 0.1 else "IN", f.spoil > 0.1], ["PARK BRAKE", "SET" if f.parking else "OFF", f.parking], ["LIGHTS", "ON" if m.lights.landing else "OFF", m.lights.landing]]:
-		txt(Vector2(12, y), r[0], 18, Kit.DIM); txt(Vector2(size.x - 10, y), r[1], 20, G if r[2] else Kit.INK, 2, true); y += 29
-	if f.s.has("hook"): txt(Vector2(12, y), "HOOK", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "DOWN" if f.hook else "UP", 20, G if f.hook else Kit.INK, 2, true)
-	if f.s.has("chute"): txt(Vector2(12, y), "MACH", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "%.2f" % f.mach, 22, G if f.mach > 1.0 else Kit.INK, 2, true)
-	if not f.s.fbw: txt(Vector2(12, y), "TRIM", 18, Kit.DIM); txt(Vector2(size.x - 10, y), "%+d" % roundi(m.assist.trim * 100), 20, Kit.INK, 2, true)
-	if m.warn_on(): draw_rect(Rect2(0, size.y - 34, size.x, 34), Color(0.7, 0.08, 0.04)); txt(Vector2(size.x * 0.5, size.y - 10), m.warning(), 19, Color.WHITE, 1, true)
+		var wide := 50.0 if n == 1 else 46.0 if n < 3 else 31.0; var x := size.x * (0.5 if n == 1 else 0.28 + 0.44 * i if n == 2 else 0.13 + 0.247 * i); var c := Vector2(x, 66); var on := f.lit(i); var A := func(v: float) -> float: return PI * (0.75 + 1.25 * v)
+		arc(c, wide, A.call(0.0), A.call(1.0), 30, Color(1, 1, 1, 0.75), 2.0); arc(c, wide, A.call(0.95), A.call(1.04), 6, Kit.AMBER if f.s.ab > 0.0 else Kit.RED, 5.0)
+		var v: float = (0.2 + 0.8 * f.en1[i]) * f.spin[i]; var col := Kit.AMBER if f.ab > 0.1 or not on else G
+		if v > 0.02: arc(c, wide - 6, A.call(0.0), A.call(v), 30, Color(col, 0.30), 11.0)
+		var d := Vector2.from_angle(A.call(v)); draw_line(c + d * (wide * 0.30), c + d * (wide + 3), col, 3.5); var t := Vector2.from_angle(A.call(0.2 + 0.8 * f.thr[i])); draw_line(c + t * (wide + 1), c + t * (wide + 10), Kit.CYAN, 3.5)          # cyan: where the lever is
+		txt(c + Vector2(wide * 0.35, wide * 0.55 + 8), "%d" % roundi(v * 100), 26 if n < 3 else 20, Kit.INK, 1, true)
+		var st := "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, wide + 26), st, 18 if n < 3 else 14, G if st == "RUN" else Kit.AMBER, 1, true)
+	draw_line(Vector2(10, 150), Vector2(size.x - 10, 150), Color(1, 1, 1, 0.3), 1.0)
+	# three landing gear lamps, then the rest as a list
+	txt(Vector2(12, 180), "GEAR", 18, Kit.DIM)
+	var gs := "JAMMED" if f.gear_broken else "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING"
+	for i in 3: var r := Rect2(size.x - 128 + i * 40, 164, 34, 20); draw_rect(r, Color(0.05, 0.30, 0.12) if gs == "DOWN" else Color(0.35, 0.20, 0.02) if gs != "UP" else Color(0.06, 0.07, 0.08)); draw_rect(r, G if gs == "DOWN" else Kit.AMBER if gs != "UP" else Color(1, 1, 1, 0.25), false, 1.5)
+	var y := 208.0; var rows := []
+	if f.s.flaps.size() > 1: rows.append(["FLAPS", "JAMMED" if f.flaps_broken else f.s.flap_names[f.flap_i], G if f.flap > 0.01 else Kit.INK])
+	elif f.s.has("chute"): rows.append(["PARACHUTE", "OUT" if f.chute else "PACKED", G if f.chute else Kit.INK])
+	elif f.s.has("droop"): rows.append(["NOSE", "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING", G if f.gear > 0.98 else Kit.INK])
+	rows.append(["AIRBRAKE", "OUT" if f.spoil > 0.1 else "IN", Kit.AMBER if f.spoil > 0.1 else Kit.INK]); rows.append(["BRAKES", "PARKED" if f.parking else "ON" if f.brake > 0.1 else "OFF", Kit.AMBER if f.parking else G if f.brake > 0.1 else Kit.INK]); rows.append(["LIGHTS", "ON" if m.lights.landing else "OFF", G if m.lights.landing else Kit.INK])
+	if f.s.has("hook"): rows.append(["HOOK", "DOWN" if f.hook else "UP", G if f.hook else Kit.INK])
+	if f.s.has("mne"): rows.append(["MACH", "%.2f" % f.mach, G if f.mach > 1.0 else Kit.INK])
+	if not f.s.fbw: rows.append(["TRIM", "%+d" % roundi(m.assist.trim * 100), Kit.INK])
+	for r in rows: txt(Vector2(12, y), r[0], 18, Kit.DIM); txt(Vector2(size.x - 12, y), r[1], 20, r[2], 2, true); y += 27
+	if m.warn_on(): draw_rect(Rect2(0, size.y - 36, size.x, 36), Color(0.66, 0.06, 0.03)); txt(Vector2(size.x * 0.5, size.y - 11), warning_short(), 19, Color.WHITE, 1, true)
+	else: txt(Vector2(size.x * 0.5, size.y - 12), "ALL NORMAL" if f.any_lit() and f.battery else "NO ENGINE POWER", 17, Color(G, 0.8) if f.any_lit() and f.battery else Kit.AMBER, 1)
 func _ap():
 	var met: bool = Settings.d.metric; var w := 170.0; var hold: bool = m.ap_mode == "hold"; var C := Color(1, 0.75, 0.35) if hold else Color(0.55, 0.45, 0.35)
 	for i in 3: txt(Vector2(w * (i + 0.5), 48), [str(roundi(m.sel_s * (3.6 if met else 1.9438))), "%03d" % (roundi(m.sel_h) % 360), str(roundi(m.sel_a * (1.0 if met else 3.2808) / 10.0) * 10)][i], 46, C, 1, true)

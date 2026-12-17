@@ -11,7 +11,8 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	return [f, Assist.new()]
 func _ready():
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
-	for id in Specs.ALL:
+	var one := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # -- conc tests only that plane
+	for id in (one if one.size() else Specs.ALL.keys()):
 		var s: Dictionary = Specs.ALL[id]
 		print(s.title)
 		var f := FlightModel.new(s, Map.height, Map.on_pavement)
@@ -59,9 +60,9 @@ func _ready():
 		f = FlightModel.new(s, Map.height, Map.on_pavement); f.place(Map.to_world(0, -1000, 0, 60), 90, 80); f.air_time = 5.0; f.vel.y = -14.0; f.forgiving = false
 		for i in 120 * 8: f.step(DT)
 		ok(f.crashed != "", "hard arrival crashes: " + f.crashed)
-		# every pair of islands for the 737, a few for the others
-		var pairs := [[0, 1], [1, 0], [1, 2], [3, 0]]
-		if id == "b737":
+		# every pair of islands for the 737 and Concorde, a few for the others
+		var pairs := [[0, 1], [1, 0], [1, 2], [3, 0], [0, 4], [4, 3]]
+		if id in ["b737", "conc"]:
 			pairs = []
 			for x in Map.LAND:
 				for y in Map.LAND: if x != y: pairs.append([x, y])
@@ -80,7 +81,8 @@ func _ready():
 			var L := Map.to_local(dest, f.pos.x, f.pos.z)
 			ok(f.crashed == "" and pilot.phase == "done" and absf(L.y) < 20.0 and absf(L.x) < 1500.0,
 				"flies %s to %s and lands in %.0f s, touchdown %.1f m/s, stops at %s %s (%s; %.0f us/step)" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, t, sink, L.round(), f.crashed, pilot.phase, (Time.get_ticks_usec() - t0) / (t * 120.0)])
-	_four_engines(); _fast(); _boom(); _voice(); _carrier()
+	if one.size(): if "conc" in one: _mach2(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
+	_four_engines(); _fast(); _mach2(); _boom(); _voice(); _carrier()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -113,15 +115,29 @@ func _fast():
 		while t < 1800 and f.crashed == "" and ap.on and ap.phase != "done": ap.update(DT); if ap.on: f.step(DT); t += DT
 		var L := ap.loc(); ok(f.crashed == "" and absf(L.y) < 30 and (ap.phase == "done" if land else f.agl < 95), "from Mach 3 the autopilot %s after %.0f s, %s %s" % ["lands" if land else "hands over", t, L.round(), f.crashed])
 
-## Steers down the glide path to the deck the way a player follows the pink cross. power: what to do on touchdown
+func _mach2():
+	print("Concorde speed"); var s: Dictionary = Specs.ALL.conc; var f := FlightModel.new(s, func(_x, _z): return -50.0); var a := Assist.new(); f.place(Vector3(0, 300, 0), 90, 130); f.gear_down = false; f.gear = 0; f.throttle = 1; f.n1 = 1; f.burner = true; f.air_time = 9
+	var t := 0.0; var t2 := 0.0; var top := 0.0; a.ap = true
+	while t < 1500.0 and f.crashed == "":
+		a.ap_gamma = clampf((f.ias() - 235.0) * 0.004, 0.0, 0.20) if f.pos.y < 16500 else clampf((17000.0 - f.pos.y) * 0.00012, -0.05, 0.05); a.ap_bank = 0.0; a.update(f, 0, 0, 0, DT); f.step(DT); t += DT; top = maxf(top, f.mach)
+		if t2 == 0.0 and f.mach > 2.0: t2 = t
+	ok(t2 > 60 and t2 < 900 and top < 2.2 and f.ias() < s.vne, "passes Mach 2 after %.0f s, tops out at Mach %.2f at %.0f ft, %.0f kt" % [t2, top, f.pos.y * 3.2808, f.ias() * 1.944])
+	var b := clampf(f.throttle, 0, 1); f.burner = false
+	for i in 120 * 120: a.ap_gamma = clampf((17000.0 - f.pos.y) * 0.00012, -0.05, 0.05); a.update(f, 0, 0, 0, DT); f.step(DT)
+	ok(b > 0.9 and f.mach > 1.6, "keeps Mach %.2f without the afterburner" % f.mach)
+	f = FlightModel.new(s, Map.height, Map.on_pavement); a = Assist.new(); f.place(Vector3(5000, 17000, 5000), 270, 590); f.gear_down = false; f.gear = 0; f.throttle = 1; f.n1 = 1; f.air_time = 9; var p := Autopilot.new(f, a, Map, Map.BIG, true); t = 0.0
+	while t < 1800 and f.crashed == "" and p.on and p.phase != "done": p.update(DT); f.step(DT); t += DT
+	ok(f.crashed == "" and p.phase == "done" and absf(p.loc().y) < 20, "from Mach 2 the autopilot lands at the big airport after %.0f s, %s %s" % [t, p.loc().round(), f.crashed])
+
+## Steers down the glide path to the deck the way a player follows the pink diamonds. power: what to do on touchdown
 func _to_deck(hook: bool, full: bool, low := 0.0, easy := true) -> FlightModel:
 	var s: Dictionary = Specs.ALL.f16; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = easy; f.ship = Map
-	f.place(Map.to_world(4, -1900, 25, 115), Map.ISLANDS[4].hdg, 88); f.flap_i = 1; f.flap = 1; f.throttle = 0.5; f.n1 = 0.5; f.hook = hook; f.hook_k = float(hook); f.air_time = 9; f.vel.y = -5
+	f.place(Map.to_world(Map.SHIP, -1900, 25, 115), Map.ISLANDS[Map.SHIP].hdg, 88); f.flap_i = 1; f.flap = 1; f.throttle = 0.5; f.n1 = 0.5; f.hook = hook; f.hook_k = float(hook); f.air_time = 9; f.vel.y = -5
 	var t := 0.0; var touched := false
 	while t < 60 and f.crashed == "":
-		var L := Map.to_local(4, f.pos.x, f.pos.z); var x: float = Map.aim(4) - L.x; var tgt: float = 20.0 - low + maxf(x, 0) * tan(Map.glide(4)) - s.wheels[1].y
+		var L := Map.to_local(Map.SHIP, f.pos.x, f.pos.z); var x: float = Map.aim(Map.SHIP) - L.x; var tgt: float = 20.0 - low + maxf(x, 0) * tan(Map.glide(Map.SHIP)) - s.wheels[1].y
 		a.ap = not touched
-		a.ap_gamma = clampf((tgt - f.pos.y) * 0.004 - Map.glide(4), -0.12, 0.05); var hd := deg_to_rad(Map.ISLANDS[4].hdg) + clampf(-L.y * 0.004, -0.3, 0.3)
+		a.ap_gamma = clampf((tgt - f.pos.y) * 0.004 - Map.glide(Map.SHIP), -0.12, 0.05); var hd := deg_to_rad(Map.ISLANDS[Map.SHIP].hdg) + clampf(-L.y * 0.004, -0.3, 0.3)
 		a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), hd) * 1.5, -0.4, 0.4); if not touched: f.throttle = clampf(0.4 + (s.vref * 1.02 - f.ias()) * 0.08, 0, 1)
 		if f.contact > 0 and not touched: touched = true; f.throttle = 1.0 if full else 0.0; f.burner = full
 		a.update(f, 0.6 if touched and full and f.contact == 0 and f.agl < 60 else 0.0, 0, 0, DT); f.step(DT); t += DT
@@ -200,17 +216,17 @@ func _carrier():
 				if f.contact == 0: low = minf(low, f.pos.y - 2.0)
 			ok(f.crashed == "" and not early and held and go and low > 6 and f.agl > 60, "%s launch, flaps %d: off the bow at %.0f kt, lowest %.0f m above the sea, %.0f m after 12 s %s" % ["Easy" if easy else "Realistic", flaps, v * 1.944, low, f.agl, f.crashed])
 	for easy in [true, false]:
-		var f := _to_deck(true, false, 0, easy); ok(f.crashed == "" and f.wire_no > 0 and f.V < 1 and Map.on_deck(f.pos.x, f.pos.z), "%s: wire %d stops it on deck at %s, sink %.1f m/s %s" % ["Easy" if easy else "Realistic", f.wire_no, Map.to_local(4, f.pos.x, f.pos.z).round(), f.last_sink, f.crashed])
+		var f := _to_deck(true, false, 0, easy); ok(f.crashed == "" and f.wire_no > 0 and f.V < 1 and Map.on_deck(f.pos.x, f.pos.z), "%s: wire %d stops it on deck at %s, sink %.1f m/s %s" % ["Easy" if easy else "Realistic", f.wire_no, Map.to_local(Map.SHIP, f.pos.x, f.pos.z).round(), f.last_sink, f.crashed])
 	var b := _to_deck(false, true); ok(b.crashed == "" and b.wire_no == 0 and b.agl > 15, "hook up: no wire, full power and away again, %.0f m up %s" % [b.agl, b.crashed])
 	b = _to_deck(true, false, 9.0); ok(b.crashed == "Hit the ship", "too low: " + b.crashed)
 	b = _to_deck(true, true); ok(b.crashed == "" and b.V < 1, "full power on touchdown, as carrier pilots do: the wire still holds %s" % b.crashed)
-	for st in [[2000, 60000, 1500, 0], [30000, 20000, 800, 90], [2000, 27000, 300, 80]]:
+	for st in [[2000, 60000, 1500, 0], [30000, 33000, 800, 90], [2000, 40000, 300, 80]]:
 		var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Vector3(st[0], st[2], st[1]), st[3], 200); f.gear_down = false; f.gear = 0; f.air_time = 9; f.throttle = 0.6; f.n1 = 0.6
-		var p := Autopilot.new(f, a, Map, 4, true); var t := 0.0
+		var p := Autopilot.new(f, a, Map, Map.SHIP, true); var t := 0.0
 		while t < 900 and f.crashed == "" and p.on: p.update(DT); if p.on: f.step(DT); t += DT
-		var L := p.loc(); var e: float = f.pos.y + s.wheels[1].y - 20.0 - (Map.aim(4) - L.x) * tan(Map.glide(4))
+		var L := p.loc(); var e: float = f.pos.y + s.wheels[1].y - 20.0 - (Map.aim(Map.SHIP) - L.x) * tan(Map.glide(Map.SHIP))
 		ok(p.event == "yours" and f.crashed == "" and absf(L.y) < 12 and absf(e) < 8 and f.gear > 0.98, "autopilot hands over %.0f m behind the ship, %.0f m off centre, %.0f m off the path, %.0f kt, after %.0f s %s" % [-L.x, L.y, e, f.ias() * 1.944, t, f.crashed])
 	for id in ["b737", "b747", "sr71"]:
-		var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(4, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
+		var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(Map.SHIP, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
 		for i in 120 * 30: a.update(f, 0, 0, 0, DT); f.step(DT)
 		ok(f.crashed != "", "%s cannot stop on it: %s" % [Specs.ALL[id].title, f.crashed])

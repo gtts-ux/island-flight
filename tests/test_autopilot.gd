@@ -34,12 +34,12 @@ func _ready():
 					for i in 360: a.update(f, 0, 0, 0, DT); f.step(DT); jump = maxf(jump, maxf(absf(f.bank() - b0), absf(f.pitch() - p0)))
 					ok(good and jump < 0.10, "HANDOVER " + info + " off centre %.0f m, %.0f deg, %.0f kt, then drifts %.1f deg" % [L.y, e, f.ias() * 1.944, rad_to_deg(jump)])
 		# switched on during an approach: straight in, no circle
-		for dest in ([0, 3, 4] if s.has("hook") else [1, 2]):
+		for dest in ([0, 3, 4, 5] if s.has("hook") else [1, 2, 4]):
 			var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); q.ship = Map; q.place(Map.to_world(dest, Map.aim(dest) - 6450, 60, 6450 * tan(Map.glide(dest)) - s.wheels[1].y), Map.ISLANDS[dest].hdg, s.vref * 1.12)
 			q.flap_i = s.flaps.size() - 1; q.flap = 1.0; q.throttle = 0.5; q.n1 = 0.5; q.vel.y = -4.0; q.air_time = 9.0; q.step(DT)
 			var qp := Autopilot.new(q, qa, Map, dest, true); var qt := 0.0
 			while qt < 400.0 and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
-			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 and (qp.phase == "done" or dest == 4 and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
+			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 and (qp.phase == "done" or dest == Map.SHIP and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
 		# the same in a storm: it has to get down in one piece every time
 		for dest in ([0, 1] if s.b < 60 else [2, 3]):
 			for seed_ in 4:

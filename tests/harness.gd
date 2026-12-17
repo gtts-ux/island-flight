@@ -7,6 +7,8 @@ func _ready():
 	await get_tree().create_timer(1.0).timeout
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
+	elif a[0] == "--cost": await cost()
+	elif a[0] == "--gui": await gui(a[1])
 	elif a[0] == "--shots": await shots(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--prof-pit": var q = load("res://tests/prof_pit.gd").new(); q.main = main; add_child(q); await q.run()
 	elif a[0] == "--prof": var p = load("res://tests/prof.gd").new(); p.main = main; add_child(p); await p.run()
@@ -36,6 +38,31 @@ func snap(p: String):
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(p, 0.85)
 func wait(t: float): await get_tree().create_timer(t, true).timeout
+## What each part of the city view costs: the same frozen picture with one thing left out at a time
+func cost():
+	Settings.d.merge(Settings.PRESETS.Medium, true); Settings.d.auto_res = false; Settings.d.fps = 0; Settings.d.fullscreen = true; Settings.d.plane = "b737"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 0
+	var f = main.f; var sea: bool = "sea" in OS.get_cmdline_user_args(); f.place(Vector3(-6000, 900, 1500) if sea else Vector3(-2500, 500, 26500), 120 if sea else 45, 130); main.p0 = f.pos; main.p1 = f.pos; main.cam_q = f.q; main.set_physics_process(false); await wait(6.0)
+	var w = main.world; var mat: ShaderMaterial = w.terrains[4].mat; var town := []; for n in w.get_children(): if n is MeshInstance3D and n.visibility_range_end == City.FAR or n is MultiMeshInstance3D: town.append(n)
+	var parts := {"all" = [], "no city" = town, "no big island" = [w.terrains[4]], "no other islands" = [w.terrains[0], w.terrains[1], w.terrains[2], w.terrains[3]], "no trees" = w.forests, "no instruments" = [main.hud], "no traffic" = [main.others], "no sea" = [w.ocean], "no clouds" = [w.clouds], "no airports" = w.airports}
+	var sum := {}; var info := {}
+	for round_ in 4:
+		for k in parts:
+			for n in parts[k]: n.visible = false
+			await wait(0.25); var a := Time.get_ticks_usec(); for q in 60: await get_tree().process_frame
+			sum[k] = sum.get(k, 0.0) + (Time.get_ticks_usec() - a) / 240000.0; info[k] = "%d draws  %d k tris" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+			for n in parts[k]: n.visible = true
+	for k in sum: print("%-18s %.1f ms  saves %.1f  %s" % [k, sum[k], sum.all - sum[k], info[k]])
+
+## Every menu page, and the outside instruments in three window shapes, both unit systems and at night
+func gui(dir: String):
+	Settings.d.fullscreen = false; Settings.d.plane = "conc"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.tod = "Midday"; main.apply(); main.spawn()
+	for w in [["n", 1280, 800], ["w", 1720, 720], ["s", 960, 640]]:
+		get_window().size = Vector2i(w[1], w[2]); main.go_menu(); await wait(0.8); await snap("%s/g_%s_menu.jpg" % [dir, w[0]])
+		for p in (["missions", "settings"] if w[0] == "n" else ["missions"]): main.menu.tab = "Game"; main.menu.show_page(p); await wait(0.4); await snap("%s/g_%s_%s.jpg" % [dir, w[0], p])
+		Settings.d.start = "Approach"; Settings.d.metric = w[0] == "w"; main.start(); main.cam_i = 0; await wait(2.5); main.toggle_ap(); main.hud.msg_t = 0.0; await wait(1.5); await snap("%s/g_%s_fly.jpg" % [dir, w[0]])
+		if w[0] != "n": continue
+		main.pause(true); await wait(0.3); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
+		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(2.6); await snap(dir + "/g_crash.jpg")
 func shots(dir: String, only: String):
 	await wait(1.0); await snap(dir + "/s_menu.jpg")
 	main.menu.show_page("settings"); await wait(0.3); await snap(dir + "/s_settings.jpg")
@@ -50,8 +77,8 @@ func shots(dir: String, only: String):
 ## Fixed viewpoints for checking how things look: [name, plane, from, to, start, time, seconds, camera offset from the plane or world position, target]
 func look(dir: String):
 	var all := [["b747", "b747", 2, 0, "Runway", "Midday", [-60, 14, -70], null], ["b747b", "b747", 2, 0, "Runway", "Morning", [42, 6, 62], null], ["sr71", "sr71", 1, 3, "Runway", "Midday", [-26, 9, -26], null], ["sr71b", "sr71", 1, 3, "Air", "Midday", [22, 10, 34], null],
-		["ship", "f16", 4, 3, "Runway", "Midday", [-150, 60, 190], null], ["shipn", "f16", 4, 3, "Runway", "Night", [-130, 45, 200], null], ["cat", "f16", 4, 3, "Runway", "Morning", [-14, 5, 16], null], ["sstern", "f16", 3, 4, "Landing", "Midday", null, null],
-		["stern", "f16", 4, 3, "Runway", "Midday", [-80, 12, 235], [-35, -8, 180]], ["tower", "f16", 4, 3, "Runway", "Morning", [-60, 22, 20], [25, 8, 30]], ["d747", "b747", 2, 0, "Runway", "Morning", [-46, 9, -62], null], ["dship", "f16", 4, 3, "Runway", "Morning", [-120, 40, 170], [-5, 0, 40]], ["dsr", "sr71", 1, 0, "Air", "Midday", [-17, 5, -24], null], ["coral", "f16", 2, 0, "Runway", "Midday", [-2600, 900, 2800], [0, 0, 0]], ["corallow", "f16", 2, 0, "Runway", "Midday", [420, 30, -900], [0, 5, -2200]], ["frost", "f16", 3, 0, "Runway", "Midday", [-2500, 900, 4200], [0, 300, 0]], ["frostlow", "f16", 3, 0, "Runway", "Morning", [60, 8, 120], [0, 120, -900]], ["old", "b737", 0, 1, "Runway", "Midday", [-2500, 900, 3200], [0, 0, 0]]]
+		["ship", "f16", 5, 3, "Runway", "Midday", [-150, 60, 190], null], ["shipn", "f16", 5, 3, "Runway", "Night", [-130, 45, 200], null], ["cat", "f16", 5, 3, "Runway", "Morning", [-14, 5, 16], null], ["sstern", "f16", 3, 5, "Landing", "Midday", null, null],
+		["stern", "f16", 5, 3, "Runway", "Midday", [-80, 12, 235], [-35, -8, 180]], ["tower", "f16", 5, 3, "Runway", "Morning", [-60, 22, 20], [25, 8, 30]], ["d747", "b747", 2, 0, "Runway", "Morning", [-46, 9, -62], null], ["dship", "f16", 5, 3, "Runway", "Morning", [-120, 40, 170], [-5, 0, 40]], ["dsr", "sr71", 1, 0, "Air", "Midday", [-17, 5, -24], null], ["coral", "f16", 2, 0, "Runway", "Midday", [-2600, 900, 2800], [0, 0, 0]], ["corallow", "f16", 2, 0, "Runway", "Midday", [420, 30, -900], [0, 5, -2200]], ["frost", "f16", 3, 0, "Runway", "Midday", [-2500, 900, 4200], [0, 300, 0]], ["frostlow", "f16", 3, 0, "Runway", "Morning", [60, 8, 120], [0, 120, -900]], ["hub", "b747", 4, 0, "Runway", "Midday", [-900, 420, 900], [-300, 0, -1400]], ["hublow", "b747", 4, 0, "Runway", "Midday", [60, 12, 60], [-400, 10, -1200]], ["three", "b747", 4, 0, "Runway", "Midday", [380, 140, 620], [380, 0, -200]], ["city", "b747", 4, 0, "Runway", "Midday", [-3200, 700, 1200], [-6800, 60, -1500]], ["citylow", "b747", 4, 0, "Runway", "Morning", [-5900, 160, -700], [-6800, 70, -1500]], ["street", "b747", 4, 0, "Runway", "Midday", [-5400, 14, -2390], [-7000, 24, -2376]], ["cityn", "b747", 4, 0, "Runway", "Night", [-3200, 700, 1200], [-6800, 60, -1500]], ["isle", "b747", 4, 0, "Runway", "Midday", [7000, 6000, 7000], [-5000, 0, -1500]], ["conc", "conc", 4, 0, "Runway", "Midday", [-34, 7, -52], null], ["concb", "conc", 4, 0, "Runway", "Morning", [30, 9, 44], null], ["conct", "conc", 4, 0, "Runway", "Midday", [-2, 70, 30], null], ["conca", "conc", 4, 0, "Air", "Midday", [-38, 12, -50], null], ["concu", "conc", 4, 0, "Air", "Midday", [-30, -22, 20], null], ["stand", "conc", 4, 0, "Runway", "Midday", [-420, 60, -1180], [-620, 5, -1290]], ["dconc", "conc", 4, 0, "Runway", "Midday", [-40, 9, -60], [0, 2, -6]], ["dcity", "conc", 4, 0, "Runway", "Sunset", [-3600, 520, 2400], [-6600, 80, -1300]], ["dhub", "b747", 4, 0, "Runway", "Morning", [-700, 260, 500], [-250, 0, -900]], ["old", "b737", 0, 1, "Runway", "Midday", [-2500, 900, 3200], [0, 0, 0]]]
 	var only: String = OS.get_cmdline_user_args()[2] if OS.get_cmdline_user_args().size() > 2 else ""
 	for c in all:
 		if only != "" and not c[0] in only.split(","): continue
@@ -73,7 +100,7 @@ func sit_down(): main.stand(); await wait(0.1); if main.cabin and not main.risin
 func count() -> int: return main.find_children("*", "", true, false).size() - main.world.find_children("*", "", true, false).size()      # trees come and go
 func walk():
 	fly_start("f16", "Air"); await wait(0.3); main.stand(); await wait(0.6); ok(main.cabin == null and main.pilot == null, "fighter: you stay in your seat"); print("       ", main.hud.msg)
-	for plane in ["b737", "b747"]:
+	for plane in ["b737", "b747", "conc"]:
 		print(plane); var f
 		fly_start(plane, "Air"); await wait(0.3); f = main.f; f.vel.x = 60.0; f.place(Vector3(0, 25, 9000), 90, 100.0); main.p0 = f.pos; main.p1 = f.pos; await wait(0.05); main.stand(); await wait(0.5); ok(main.cabin == null, "too low: " + main.hud.msg)
 		fly_start(plane, "Air"); f = main.f; f.battery = false; await wait(0.2); main.stand(); await wait(0.5); ok(main.cabin == null, "no battery: " + main.hud.msg)
@@ -91,8 +118,8 @@ func walk():
 		while todo.size():
 			var q = todo.pop_back(); var key := Vector3i((q[0] * 25.0).round()); if seen.has(key): continue
 			seen[key] = true; zs[q[1]] = zs.get(q[1], 0) + 1; lo = lo.min(q[0]); hi = hi.max(q[0])
-			var r: float = absf(q[0].x) + 0.2; var y: float = q[0].y + 1.0; var lim := 1.85 if plane == "b737" else 3.25 if q[0].y < 2.0 else 2.40
-			if r > lim or y > (2.0 if plane == "b737" else 5.6): out += 1
+			var r: float = absf(q[0].x) + 0.2; var y: float = q[0].y + 1.0; var lim := 1.85 if plane == "b737" else 1.36 if plane == "conc" else 3.25 if q[0].y < 2.0 else 2.40
+			if r > lim or y > (2.0 if plane == "b737" else 1.2 if plane == "conc" else 5.6): out += 1
 			for d in [Vector2(0.04, 0), Vector2(-0.04, 0), Vector2(0, 0.04), Vector2(0, -0.04)]:
 				c.at = q[0]; c.zone = q[1]; c.step(d, 1.0)
 				if not c.at.is_equal_approx(q[0]): todo.append([c.at, c.zone])
@@ -117,6 +144,7 @@ func cabin(dir: String, plane: String, tod: String):
 	print("standing after ", Time.get_ticks_msec() - t0, " ms"); await wait(0.5)
 	var v := [["pit", 0, -0.05, -15.6, 0.0, -0.1], ["door", 0, -0.05, -15.5, 3.1, 0.0], ["front", 0, -0.4, -14.2, 3.0, 0.0], ["lead", 0.8, -0.4, -14.1, 2.4, -0.1], ["aisle", 0, -0.4, -12.6, 3.14, 0.0], ["mid", 0, -0.4, -3.0, 3.3, -0.1], ["window", -0.13, -0.4, -1.5, 1.9, -0.35], ["back", 0, -0.4, 11.0, 3.14, 0.0], ["rear", 0, -0.4, 12.8, 0.0, 0.0], ["exit", 0.6, -0.4, 12.8, 1.57, 0.0], ["wing", -0.14, -0.4, -6.5, 2.0, -0.28], ["wingr", 0.14, -0.4, 5.0, -1.0, -0.28]]
 	if plane == "b747": v = [["pit", 0, 3.55, -26.0, 0.0, -0.1], ["door", 0, 3.55, -25.8, 3.14, -0.1], ["upper", 0, 2.9, -24.2, 3.14, 0.0], ["upback", 0, 2.9, -13.0, 0.0, 0.0], ["stairs", 0, 2.9, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["foyer", 0, -0.45, -7.0, 2.2, 0.0], ["doors", -0.8, -0.45, -13.4, 0.9, 0.0], ["first", -1.28, -0.45, -22.0, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["ecof", -1.28, -0.45, 9.0, -0.2, 0.0], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
+	if plane == "conc": v = [["pit", 0, -0.58, -26.7, 0.0, -0.1], ["door", 0, -0.58, -26.6, 3.1, 0.0], ["front", 0, -0.72, -24.6, 3.14, 0.0], ["aisle", 0, -0.72, -20.6, 3.14, 0.0], ["mid", 0, -0.72, -12.0, 0.0, 0.0], ["window", -0.13, -0.72, -15.0, 1.7, -0.45], ["doors", 0, -0.72, -8.4, 3.14, 0.0], ["second", 0, -0.72, -6.3, 3.14, 0.0], ["wing", -0.14, -0.72, 3.0, 1.9, -0.45], ["sign", 0, -0.72, -1.0, 0.0, 0.05], ["back", 0, -0.72, 10.4, 0.0, 0.0], ["kitchen", 0, -0.72, 9.6, 3.14, 0.0]]
 	var n := []
 	for p in v:
 		main.cabin.at = Vector3(p[1], p[2], p[3]); main.cabin.zone = 0; main.cabin.eye_y = INF; var g = main.cabin._find(main.cabin.at)
@@ -244,8 +272,8 @@ func carrier(dir: String):
 	while main.pilot and t < 120 and f.crashed == "": await wait(0.1); t += 0.1
 	print("  waited %.1f s, at %s, %.0f m" % [t, main.pilot.phase if main.pilot else "-", f.agl]); say(f.crashed == "" and main.pilot == null, "hands over: " + main.hud.msg); await snap(dir + "/k_deck.jpg"); t = 0.0
 	var seen := false
-	while f.contact == 0 and t < 40 and f.crashed == "":      # small stick movements, following the pink cross
-		var x: float = Map.aim(4) - Map.to_local(4, f.pos.x, f.pos.z).x; var err: float = Map.ISLANDS[4].elev + maxf(x, 0.0) * tan(Map.glide(4)) - f.s.wheels[1].y - f.pos.y; var g: float = clampf(err * 0.003 - Map.glide(4), -0.09, 0.0) - f.gamma()
+	while f.contact == 0 and t < 40 and f.crashed == "":      # small stick movements, following the pink diamonds
+		var x: float = Map.aim(Map.SHIP) - Map.to_local(Map.SHIP, f.pos.x, f.pos.z).x; var err: float = Map.ISLANDS[Map.SHIP].elev + maxf(x, 0.0) * tan(Map.glide(Map.SHIP)) - f.s.wheels[1].y - f.pos.y; var g: float = clampf(err * 0.003 - Map.glide(Map.SHIP), -0.09, 0.0) - f.gamma()
 		for a in ["pitch_up", "pitch_down"]: Input.action_release(a)
 		if absf(g) > 0.005: Input.action_press("pitch_up" if g > 0 else "pitch_down", clampf(absf(g) * 4.0, 0.0, 0.3))
 		if x < 600 and not seen: seen = true; await snap(dir + "/k_near.jpg")
@@ -260,7 +288,10 @@ func bench(mins: float, only: String):
 		while t < mins * 60.0:
 			if main.state != main.FLY or main.pilot == null or k == 0:
 				var far: bool = OS.get_cmdline_user_args().size() > 4      # a fifth word: the new planes and islands
-				Settings.d.airport = [2, 3][(k + odd) % 2] if far else 1 - dest; Settings.d.to = [0, 1][(k + odd) % 2] if far else dest; Settings.d.plane = (["b747", "sr71"] if far else ["b737", "f16"])[(k + odd) % 2]; main.start(); main.pilot = Autopilot.new(main.f, main.assist, Map, Settings.d.to); k += 1; dest = 1 - dest; await wait(0.5)
+				Settings.d.airport = [2, 3][(k + odd) % 2] if far else 1 - dest; Settings.d.to = [0, 1][(k + odd) % 2] if far else dest; Settings.d.plane = (["b747", "sr71"] if far else ["b737", "f16"])[(k + odd) % 2]; if OS.has_environment("HUB"): Settings.d.airport = 4; Settings.d.to = 0
+				main.start(); if OS.has_environment("HUB"): main.f.place(Vector3(-4500, 500, 27500), 35, 130); main.p0 = main.f.pos; main.p1 = main.f.pos; main.cam_i = 0
+				main.pilot = Autopilot.new(main.f, main.assist, Map, Settings.d.to); k += 1; dest = 1 - dest; await wait(0.5)
+			if OS.has_environment("CHASE"): main.cam_i = 0
 			var a := Time.get_ticks_usec(); await get_tree().process_frame; var d := (Time.get_ticks_usec() - a) / 1e6
 			if d > 0.05:
 				slow += 1; if d > 0.1: print("   hitch %.0f ms at %.1f s, %s, process %.0f ms, physics %.0f ms, tiles %d" % [d * 1000, t, main.pilot.phase if main.pilot else "-", Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, main.world.forests.reduce(func(n, x): return n + x.tiles.size(), 0)])

@@ -58,14 +58,14 @@ func update(cam: Vector3):
 	if not jobs.is_empty() and WorkerThreadPool.is_task_completed(jobs[0][0]):
 		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); _show(j[1])
 	var o := Map.origin(idx); var cx := floori((cam.x - o.x) / T); var cz := floori((cam.z - o.y) / T)
-	var r := ceili(reach / T)
-	if cx < -r or cz < -r or cx > 31 + r or cz > 31 + r: return
+	var r := ceili(reach / T); var top := int(Map.size(idx) / T) - 1
+	if cx < -r or cz < -r or cx > top + r or cz > top + r: return
 	if cx == last.x and cz == last.y and r == last.z: return
 	if reach <= 0.0 or cam.y > reach + 1500.0 or jobs.size() > 6: return
 	for ring in r + 1:
 		for z in range(cz - ring, cz + ring + 1):
 			for x in range(cx - ring, cx + ring + 1):
-				if maxi(absi(x - cx), absi(z - cz)) != ring or x < 0 or z < 0 or x > 31 or z > 31: continue
+				if maxi(absi(x - cx), absi(z - cz)) != ring or x < 0 or z < 0 or x > top or z > top: continue
 				var k := Vector2i(x, z)
 				if tiles.has(k): continue
 				tiles[k] = true
@@ -85,7 +85,7 @@ func _plant(tx: int, tz: int, o: Vector2, out: Array):
 	for j in PER:
 		for i in PER:
 			var x := tx * T + (i + rng.randf()) * st; var z := tz * T + (j + rng.randf()) * st
-			var d: int = dens[int(z / Map.CELL) * Map.N + int(x / Map.CELL)]
+			var d: int = dens[int(z / Map.cell(idx)) * Map.N + int(x / Map.cell(idx))]
 			var roll := rng.randf() * 255.0
 			if roll > d * 1.15 + (4.0 if d > 0 else 0.0): continue
 			var wx := o.x + x; var wz := o.y + z; var h := Map.height(wx, wz)

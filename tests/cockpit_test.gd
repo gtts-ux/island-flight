@@ -43,7 +43,7 @@ func clicks():
 		await go(id, "Air"); var pit = main.pit; var tri: TriangleMesh = pit.stat.mesh.generate_triangle_mesh(); print(Specs.ALL[id].title, ": ", pit.ctl.size(), " controls")
 		for c in pit.ctl:
 			var ground: bool = c.name in ["Reverse thrust", "Drag parachute"]
-			if c.name == "Catapult launch": await go(id, "Runway", "Midday", true, false, 4); main.f.throttle = 1.0; await wait(3.0)
+			if c.name == "Catapult launch": await go(id, "Runway", "Midday", true, false, Map.SHIP); main.f.throttle = 1.0; await wait(3.0)
 			else:
 				await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
 			if c.name == "Warning light": main.f.gear_down = false; main.f.gear = 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)

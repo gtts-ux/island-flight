@@ -8,7 +8,7 @@
 #include <string>
 #include <algorithm>
 using namespace std;
-const int N=1536; const float CELL=8.f;
+const int N=1536; float CELL=8.f;         // metres per point: 8, or 16 for the big island
 typedef vector<float> F;
 static uint32_t H(int x,int y,int s){uint32_t h=x*374761393u+y*668265263u+s*2246822519u;h=(h^(h>>13))*1274126177u;h^=h>>16;h*=2654435761u;return h^(h>>15);}
 static float grad(int ix,int iy,float fx,float fy,int s){float a=(H(ix,iy,s)&0xffff)/65536.f*6.2831853f;return cosf(a)*fx+sinf(a)*fy;}
@@ -21,7 +21,12 @@ static float ss(float a,float b,float x){float t=min(1.f,max(0.f,(x-a)/(b-a)));r
 static float mix(float a,float b,float t){return a+(b-a)*t;}
 struct Isl{const char*name;float ax,az;float rx,rz,hdg,elev;float mx,mz,mr,mh;float tx,tz,tw,tl;int seed;float hill;
  // options for the newer islands: coral reef and lagoon, second mountain, valley width, how much forest
- int atoll=0;float lx=0,lz=0,lr=0;float nx=0,nz=0,nr=0,nh=0;float v0=250,v1=2100;float fk=1;};
+ int atoll=0;float lx=0,lz=0,lr=0;float nx=0,nz=0,nr=0,nh=0;float v0=250,v1=2100;float fk=1;int hub=0;};
+// The big island's roads, in metres from its centre. Same numbers as ROADS in world/map.gd
+static const float ROAD[][4]={{-936,1200,-936,5640},{936,1200,936,5640},{-936,5640,936,5640},
+ {-2200,-1900,2200,-1900},{2200,-1900,2200,1500},{2200,1500,-2200,1500},{-2200,1500,-2200,-1900},
+ {-2200,-200,2200,-200},{0,-1900,0,1500},{2200,-200,7200,600},{-2200,-200,-7000,-900},{0,-1900,600,-6200}};
+static float roadd(float x,float z){float b=1e9;for(auto&r:ROAD){float dx=r[2]-r[0],dz=r[3]-r[1],t=min(1.f,max(0.f,((x-r[0])*dx+(z-r[1])*dz)/(dx*dx+dz*dz)));b=min(b,hypotf(x-r[0]-dx*t,z-r[1]-dz*t));}return b;}
 static float boxd(float u,float v,float u0,float u1,float v0,float v1){float dx=max(max(u0-u,u-u1),0.f),dy=max(max(v0-v,v-v1),0.f);return sqrtf(dx*dx+dy*dy);}
 F blur(const F&h,int r){F t(N*N),o(N*N);for(int y=0;y<N;y++){double s=0;for(int x=-r;x<=r;x++)s+=h[y*N+clamp(x,0,N-1)];for(int x=0;x<N;x++){t[y*N+x]=s/(2*r+1);s+=h[y*N+min(N-1,x+r+1)]-h[y*N+max(0,x-r)];}}
  for(int x=0;x<N;x++){double s=0;for(int y=-r;y<=r;y++)s+=t[clamp(y,0,N-1)*N+x];for(int y=0;y<N;y++){o[y*N+x]=s/(2*r+1);s+=t[min(N-1,y+r+1)*N+x]-t[max(0,y-r)*N+x];}}return o;}
@@ -38,17 +43,19 @@ void erode(F&h,F&flow,int drops,int seed){mt19937 g(seed);uniform_real_distribut
    sp=sqrtf(max(0.f,sp*sp-dh*4));w*=.985f;if(nh<0.002f)break;}}
  for(auto&v:h)v*=S;}
 void save(string f,const void*p,size_t n){FILE*o=fopen(f.c_str(),"wb");fwrite(p,1,n,o);fclose(o);}
-void island(const Isl&I,string out){F h(N*N),flow(N*N,0);float hr=I.hdg*M_PI/180,dx=sinf(hr),dz=-cosf(hr),vx=cosf(hr),vz=sinf(hr);
+string only;
+void island(const Isl&I,string out){if(only!=""&&only!=I.name)return;CELL=I.hub?16.f:8.f;const float V0=I.hub?-1150.f:-680.f,V1=I.hub?900.f:130.f; // the flat airport, across the runway
+ F h(N*N),flow(N*N,0);float hr=I.hdg*M_PI/180,dx=sinf(hr),dz=-cosf(hr),vx=cosf(hr),vz=sinf(hr);
  auto loc=[&](int i,int j,float&x,float&z,float&u,float&v){x=(i-N/2)*CELL;z=(j-N/2)*CELL;u=(x-I.rx)*dx+(z-I.rz)*dz;v=(x-I.rx)*vx+(z-I.rz)*vz;};
  for(int j=0;j<N;j++)for(int i=0;i<N;i++){float x,z,u,v;loc(i,j,x,z,u,v);
   float wx=x+900*fbm(x/2300,z/2300,4,I.seed),wz=z+900*fbm(x/2300,z/2300,4,I.seed+50);
   float r=sqrtf(wx*wx/(I.ax*I.ax)+wz*wz/(I.az*I.az));float m=(1-r)*min(I.ax,I.az); // metres inland, approx
-  float cap=330-boxd(u,v,-1900,1900,-700,60)+90*fbm(x/500,z/500,3,I.seed+9);m=max(m,cap);
+  float cap=330-boxd(u,v,-1900,1900,V0-20,V1-70)+90*fbm(x/500,z/500,3,I.seed+9);m=max(m,cap);
   m+=120*fbm(x/420,z/420,4,I.seed+70);
   float land=m>0? 14*ss(0,420,m)+5*ss(0,60,m) : max(-70.f,m*.06f);
   if(I.atoll)land=m>0? 5.2f*ss(0,330,m)+1.6f*ss(0,700,m) : -2.8f*ss(0,170,-m)-1.2f*ss(0,650,-m)-60*ss(650,1250,-m);
   float in=ss(150,1500,m);
-  float ad=boxd(u,v,-5200,5200,-500,400);float clear=ss(I.v0,I.v1,ad);
+  float ad=boxd(u,v,-5200,5200,-500,I.hub?1100:400);float clear=ss(I.v0,I.v1,ad);if(I.hub)clear*=ss(300,2300,boxd(x,z,-2300,2300,-2000,1600));
   float md=hypotf(wx-I.mx,wz-I.mz)/I.mr;float mt=exp(-md*md*1.6f),m2=0;if(I.nr>0){float e=hypotf(wx-I.nx,wz-I.nz)/I.nr;m2=exp(-e*e*1.6f)*I.nh;}
   float rg=ridged(x/2600+3,z/2600+8,7,I.seed+20);
   land+=in*(I.hill*(0.55f+fbm(x/1300,z/1300,6,I.seed+30))*mix(.12f,1,clear)+clear*mt*I.mh*(.25f+1.05f*rg));
@@ -61,8 +68,8 @@ void island(const Isl&I,string out){F h(N*N),flow(N*N,0);float hr=I.hdg*M_PI/180
  F bl=blur(h,24);
  for(int j=0;j<N;j++)for(int i=0;i<N;i++){float x,z,u,v;loc(i,j,x,z,u,v);float&q=h[j*N+i];
   if(I.tw>0){float d=boxd(x,z,I.tx-I.tw,I.tx+I.tw,I.tz-I.tl,I.tz+I.tl);q=mix(mix(26.f,bl[j*N+i],.35f),q,ss(0,420,d));}
-  float d=boxd(u,v,-1850,1850,-680,130);float t=ss(20,d>0&&v>130?260:520,d);q=mix(I.elev,q,t);}
- if(I.atoll||I.nr>0)for(auto&q:h)q=roundf(q*32)/32; // whole 1/32 m steps pack much smaller
+  float d=boxd(u,v,-1850,1850,V0,V1);float t=ss(20,d>0&&v>V1?260:520,d);if(I.hub){float rd=roadd(x,z);q=mix(bl[j*N+i],q,ss(30,260,rd));}q=mix(I.elev,q,t);}
+ if(I.atoll||I.nr>0||I.hub)for(auto&q:h)q=roundf(q*32)/32; // whole 1/32 m steps pack much smaller
  // maps
  vector<uint8_t> sf(N*N*4),fo(N*N);F b1=blur(h,6),b2=blur(h,30);F fl=blur(flow,1);
  for(int j=0;j<N;j++)for(int i=0;i<N;i++){int k=j*N+i;int l=j*N+max(0,i-1),r=j*N+min(N-1,i+1),t=max(0,j-1)*N+i,d=min(N-1,j+1)*N+i;
@@ -71,8 +78,9 @@ void island(const Isl&I,string out){F h(N*N),flow(N*N,0);float hr=I.hdg*M_PI/180
   sf[k*4]=clamp(nx*L*127.5f+127.5f,0.f,255.f);sf[k*4+1]=clamp(nz*L*127.5f+127.5f,0.f,255.f);sf[k*4+2]=clamp(ao*255,0.f,255.f);sf[k*4+3]=clamp(log2f(1+fl[k])*26,0.f,255.f);
   float x,z,u,v;loc(i,j,x,z,u,v);float slope=1-L;
   float f=ss(-.12f,.16f,fbm(x/900,z/900,5,I.seed+90)+.08f*log2f(1+fl[k])/8)*(I.atoll?ss(3.2f,5.2f,h[k]):ss(7,16,h[k]))*I.fk*(1-ss(I.mh*.5f,I.mh*.75f,h[k]))*(1-ss(.10f,.22f,slope));
-  f*=ss(40,200,boxd(u,v,-1850,1850,-680,130))*ss(60,220,boxd(u,v,-3200,3200,-90,90));
+  f*=ss(40,200,boxd(u,v,-1850,1850,V0,V1))*ss(60,220,boxd(u,v,-3200,3200,-90,I.hub?850:90));if(I.hub)f*=ss(25,70,roadd(x,z));
   if(I.tw>0)f*=mix(.0f,1,ss(0,130,boxd(x,z,I.tx-I.tw,I.tx+I.tw,I.tz-I.tl,I.tz+I.tl)));
+  if(I.hub&&boxd(x,z,430,818,12,380)<=0)f=.30f+.5f*ss(-.1f,.2f,fbm(x/90,z/90,3,7)); // the city park
   fo[k]=clamp(f*255,0.f,255.f);}
  save(out+"/"+I.name+"_height.bin",h.data(),N*N*4);save(out+"/"+I.name+"_surf.bin",sf.data(),sf.size());save(out+"/"+I.name+"_forest.bin",fo.data(),fo.size());
  printf("%s max %.0f m\n",I.name,*max_element(h.begin(),h.end()));}
@@ -118,7 +126,7 @@ void sounds(string d){int n=SR*4;
  snd(d+"/snd_click.bin",cl,.6);snd(d+"/snd_apoff.bin",ao,.5);
  snd(d+"/snd_chirp.bin",c,.7);snd(d+"/snd_crash.bin",e,.95);snd(d+"/snd_stall.bin",st,.5);snd(d+"/snd_beep.bin",be,.5);snd(d+"/snd_clunk.bin",ck,.7);}
 int main(int c,char**a){string o=c>1?a[1]:"baked";
- if(c>2){sounds(o);return 0;} // any extra argument: sounds only
+ if(c>2){only=a[2];if(only=="sounds"){sounds(o);return 0;}} // a second argument bakes one island ("e") or only the sounds
  //        name ax   az    runway x,z hdg elev  mountain x,z radius height  town x,z half-w half-l seed hill
  island({"a",5300,4300, 0,2200,90,14,  500,-1500,2600,620, -2300,200,520,330, 11, 95},o);
  island({"b",4500,5000, -2500,2750,135,12, 700,-900,2700,1250, 0,0,0,0, 431, 110},o);
@@ -126,4 +134,6 @@ int main(int c,char**a){string o=c>1?a[1]:"baked";
  island({"c",5000,4100, 0,1500,60,6,  -600,-2700,900,70, 0,0,0,0, 77, 14, 1, 500,-1750,2350, 0,0,0,0, 250,1400, 1.25f},o);
  //        frozen peaks on both sides of a valley that is open to the sea at both ends
  island({"d",5200,5000, 0,0,20,22,  2750,950,2300,1350, 0,0,0,0, 913, 120, 0, 0,0,0, -3000,-1050,2100,1500, 260,1500, .45f},o);
- sounds(o);}
+ //        the big one: a city on flat ground in the middle, three runways by the south beach, hills in the north
+ {Isl e{"e",10200,9300, 0,6500,90,12,  -2600,-5600,3000,330, 0,-200,1750,1450, 2027, 70};e.nx=4300;e.nz=-5200;e.nr=2600;e.nh=270;e.hub=1;island(e,o);}
+ if(only=="")sounds(o);}

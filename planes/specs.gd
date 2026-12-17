@@ -1,7 +1,7 @@
 class_name Specs
 # All plane numbers live here. Axes: x right, y up, z back. Control power is per full deflection.
 # Inertia order: pitch (x), yaw (y), roll (z).
-# ap: autopilot habits. far: where the final approach starts, up/dn: steepest climb and descent, alt: highest cruise, slow: speed before the approach, from slow_d metres out.
+# ap: autopilot habits. far: where the final approach starts, up/dn: steepest climb and descent, alt: highest cruise, slow: speed before the approach, from slow_d metres out. speed_first: a delta wing that has to gain speed before it can climb well.
 # wave: transonic drag, wcap its limit, wfall how fast it fades again when supersonic. ram: thrust gained per Mach above 0.8. mne: highest Mach.
 const ALL := {
 	"b737": {
@@ -59,5 +59,19 @@ const ALL := {
 		nmax = 3.0, nmin = -0.5, dn = 1.1, gam = 40.0, bank = 45.0, pmax = 55.0, amax = 16.0, tail = 12.0, sink_ok = 4.4, fbw = true,
 		vr = 95.0, vref = 98.0, cruise = 210.0, chase = 44.0, eye = Vector3(0, 0.98, -13.1), start_flap = 0, pit = "fighter", wcap = 0.026, wfall = 2.6, gear_arm = 1.7, air = [21000.0, 840.0],
 		ap = {far = 22000.0, bank = 0.6, climb = 0.16, up = 0.20, dn = -0.16, alt = 6000.0, slow = 135.0, slow_d = 26000.0},
+	},
+	"conc": {
+		title = "Concorde", short = "Concorde", kind = "Supersonic airliner", blurb = "Mach 2 with passengers on board. No flaps: it lands fast with the nose high.",
+		mass = 105000.0, I = Vector3(1.7e7, 1.9e7, 2.6e6), S = 358.0, b = 25.6, c = 27.7,
+		CL0 = 0.04, CLa = 3.0, stall = 21.0, CD0 = 0.009, K = 0.30, flap_CL = 0.0, flap_CD = 0.0, gear_CD = 0.012,
+		brake_CD = 0.03, brake_CL = 0.0, mcrit = 0.93, wave = 0.35, CYb = 0.7,
+		Cm0 = 0.0, Cma = -0.07, Cmq = -1.6, Cmde = 0.15, Clb = -0.05, Clp = -0.26, Clda = 0.044, Cnb = 0.10, Cnr = -0.26, Cndr = 0.055, Cnda = 0.0,
+		engines = [-6.1, -4.3, 4.3, 6.1], start_time = 13.0, thrust = 340000.0, ab = 150000.0, reverse = 0.35, spool = 0.40, thrust_y = 0.0, ram = 2.6, mne = 2.15,
+		flaps = [0.0], flap_names = ["NONE"], vfe = 165.0, vle = 165.0, vne = 285.0, gear_time = 7.0, droop = 12.5,
+		wheels = [Vector3(0, -5.3, -15.8), Vector3(-3.86, -5.3, 2.4), Vector3(3.86, -5.3, 2.4)], k = [8.0e5, 2.1e6, 2.1e6], steer = 0.85,
+		body = [Vector3(0, -0.75, -35.5), Vector3(0, 0.85, 25.0), Vector3(-12.6, -0.9, 10.8), Vector3(12.6, -0.9, 10.8), Vector3(-5.2, -2.15, 13.6), Vector3(5.2, -2.15, 13.6), Vector3(0, -1.65, -8.0), Vector3(0, 6.9, 20.0)],
+		nmax = 2.4, nmin = 0.0, dn = 0.75, gam = 25.0, bank = 35.0, pmax = 28.0, amax = 15.5, tail = 10.0, sink_ok = 4.4, fbw = true,
+		vr = 98.0, vref = 88.0, cruise = 170.0, chase = 74.0, eye = Vector3(-0.42, 0.62, -27.3), start_flap = 0, pit = "airliner", wcap = 0.016, wfall = 2.6, gear_arm = 2.4, air = [16500.0, 560.0],
+		ap = {far = 14500.0, bank = 0.50, climb = 0.06, up = 0.13, dn = -0.09, alt = 3000.0, slow = 125.0, slow_d = 15000.0, speed_first = true},
 	},
 }

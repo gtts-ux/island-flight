@@ -3,7 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D h_a : filter_linear, repeat_disable;
 uniform sampler2D h_b : filter_linear, repeat_disable;
-uniform vec2 o_a; uniform vec2 o_b;
+uniform vec2 o_a; uniform vec2 o_b; uniform float s_a = 12288.0; uniform float s_b = 12288.0;
 uniform vec3 sun_dir; uniform vec3 sun_col; uniform vec3 sky_top; uniform vec3 sky_hor;
 uniform vec3 beam_at; uniform vec3 beam_dir; uniform float beam = 0.0; uniform vec2 beam_cos; uniform float storm = 0.0;       // the plane's front light
 varying vec3 wp;
@@ -19,7 +19,7 @@ void fragment() {
 	vec2 s = (a * mix(0.05, 0.20, near) + b * 0.10) * mix(0.6, 1.4, patch_) * (1.0 + storm * 0.9);
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	// the two islands nearest to the camera
-	vec2 ua = (wp.xz - o_a) / 12288.0, ub = (wp.xz - o_b) / 12288.0;
+	vec2 ua = (wp.xz - o_a) / s_a, ub = (wp.xz - o_b) / s_b;
 	float h = -70.0;
 	if (ua.x > 0.0 && ua.y > 0.0 && ua.x < 1.0 && ua.y < 1.0) h = textureLod(h_a, ua, 0.0).r;
 	else if (ub.x > 0.0 && ub.y > 0.0 && ub.x < 1.0 && ub.y < 1.0) h = textureLod(h_b, ub, 0.0).r;

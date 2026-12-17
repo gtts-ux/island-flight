@@ -2,8 +2,15 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Four planes, four islands with airports, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Five planes including Concorde, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
 
+![Flying Concorde with the instruments](docs/instruments.jpg)
+![Meridian City](docs/city.jpg)
+![The three runways of Meridian City](docs/runways.jpg)
+![Concorde](docs/concorde.jpg)
+![Concorde with its afterburners on](docs/concorde_air.jpg)
+![The Concorde cabin, with speed and height over the aisle](docs/concorde_cabin.jpg)
+![The main menu](docs/menu.jpg)
 ![The 737 cockpit](docs/cockpit.jpg)
 ![The aircraft carrier](docs/carrier.jpg)
 ![The 747 at Coral Atoll](docs/747.jpg)
@@ -28,7 +35,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Roll | A / D, or Left / Right | Left stick |
 | Rudder, steer on the ground | Q / E | LB / RB |
 | Throttle up / down | Shift / Ctrl, or = / - | RT / LT |
-| Afterburner (fighter, Blackbird) | Tab | Press left stick |
+| Afterburner (fighter, Blackbird, Concorde) | Tab | Press left stick |
 | Landing gear | G | X |
 | Flaps down / up | F / V | D-pad down / up |
 | Airbrake | B | B |
@@ -39,7 +46,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Trim (Realistic airliners) | . / , | D-pad left / right |
 | Autopilot on / off | Z | Press right stick |
 | Autoland on / off | X | |
-| Stand up / sit down (737 and 747) | T | |
+| Stand up / sit down (737, 747, Concorde) | T | |
 | Camera: outside, cockpit, orbit, ground | C, wheel to zoom | Y, right stick |
 | Look around in the cockpit | Hold right mouse or Option | Right stick |
 | Easy / Realistic | M | |
@@ -53,7 +60,14 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 2. When the speed reaches the orange mark, hold S.
 3. Press G to raise the gear, then V for the flaps.
 4. Follow the blue marker on the compass to your destination.
-5. To land: slow down, gear down (G), flaps down (F), and keep the pink cross centred.
+5. To land: slow down, gear down (G), flaps down (F), and keep the two pink diamonds centred.
+
+## Instruments
+Outside the cockpit three screens sit along the bottom, the same ones the cockpits have:
+- **Flight display**, left: the horizon in the middle, speed on the left tape, height on the right one, climb or descent beside it, the compass below. The top line shows the throttle, who flies (MANUAL or the autopilot) and Easy or Realistic. The cyan mark on the speed tape is the take-off or landing speed; red means too slow or too fast. Near the ground the height above it shows in the middle.
+- **Engines**, middle: one dial per engine, with a cyan mark where the throttle is. Below are the gear lamps, flaps or nose, airbrake, brakes and lights.
+- **Map**, right: north is up, the magenta line is your way. The bottom line shows the destination, its runway, how far and how long.
+On the approach two pink diamonds appear on the flight display: keep both in the middle. H hides the instruments.
 
 ## Cockpit
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.
@@ -61,9 +75,9 @@ The airliners have their lights above you and the throttles, flaps and engine sw
 An engine that is off needs the battery to start again.
 
 ## Walking around
-In the 737 and the 747 press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
+In the 737, the 747 and Concorde press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
 In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
-The 747 has an upper cabin, stairs and a long main deck. The cabin only exists while you walk, so it costs no speed when you fly.
+The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
 ## Missions
 Ten jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
@@ -90,15 +104,18 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 | F-16 style fighter | The only one that can use the ship |
 | Boeing 747 | Four engines, slow and heavy. Start the descent early |
 | Blackbird | Passes Mach 3 above 70,000 ft. Turns are very wide, and it lands fast: press J for the parachute |
+| Concorde | Four engines with afterburner. Use them (Tab, or the REHEAT lever) to pass Mach 1, then climb to about 55,000 ft for Mach 2. It has no flaps: it lands at about 170 kt with the nose high, and the nose droops when the gear is down so you can see the runway |
 
 ## Places
-Verdant Bay and Stonehaven are 22 km apart. Coral Atoll and Frostpeak are 50 to 70 km from them, with the ship in between.
-Pick From and To in the menu. In the air, N or the DEST button picks the next destination.
+Meridian City is the big island in the middle, twice as wide as the others. The city stands in the middle, its airport by the south beach has three runways side by side (09L, 09C and 09R), a long terminal with four piers, and main roads into town.
+Around it lie Verdant Bay and Stonehaven in the north, and Coral Atoll and Frostpeak in the south. The carrier is about 7 km off Meridian's south beach.
+Land on any of the three runways: the pink diamonds follow the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
+Pick From and To in the menu, or click a place on its map. In the air, N or the DEST button picks the next destination.
 
 ## Aircraft carrier
 1. **Launch:** hold Shift for full throttle, press Space (or the LAUNCH button), then hold S.
 2. **Land:** pick the ship as To. J lowers the hook. The autopilot lines you up and hands over at 300 ft.
-3. Keep the pink cross centred and fly it onto the deck without raising the nose. One of four wires stops you.
+3. Keep the pink diamonds centred and fly it onto the deck without raising the nose. One of four wires stops you.
 4. Missed them? Full throttle, climb away and try again.
 
 ## Voice
@@ -123,7 +140,8 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `planes/` plane numbers (`specs.gd`), shapes, paint and cockpits
 - `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
-- `tools/bake.cpp` makes the islands and sounds in `baked/`
+- `world/city.gd` builds Meridian City, its street lamps and the cars on its roads
+- `tools/bake.cpp` makes the islands and sounds in `baked/`. `bake baked e` makes only the big island
 - `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
 - `tools/bake_weather.py` makes the rain and thunder sounds
 - `tools/fg_voice.py` converts the voice recordings in `audio/flightgear/`
@@ -139,7 +157,9 @@ godot --path . -- --keys /tmp
 godot --path . -- --clicks      # uses every cockpit control
 godot --path . -- --mouse
 godot --path . -- --trip
-godot --path . -- --bench 1 Medium
+godot --path . -- --bench 1 Medium      # CHASE=1 flies it in 3rd person, HUB=1 over the city
+godot --path . -- --gui /tmp       # every menu page and the instruments in three window sizes
+godot --path . -- --cost city      # what each part of the picture costs
 ```
 
 Ground and cockpit textures come from ambientCG (CC0).

@@ -14,6 +14,7 @@ func solid(u: float, v: float, w: float, d: float, h: float, col: Color, style :
 
 func setup(i: int, bmat: Material):
 	idx = i; F = Map.frame(i); transform = F
+	if i == Map.BIG: _hub(bmat); return
 	# terminal: glass hall, curved roof, piers and jet bridges
 	solid(0, -522, 250, 42, 13, Color(0.5, 0.52, 0.54), MeshBuilder.GLASS)
 	mb.xf = Transform3D(Basis(Vector3.UP, PI / 2), p(0, -520))
@@ -66,7 +67,44 @@ func setup(i: int, bmat: Material):
 	var m := mb.build(bmat); m.visibility_range_end = 14000; add_child(m)
 	_lights()
 
+## The big airport: a long glass hall with four piers, room for dozens of planes, and everything else in double.
+func _hub(bmat: Material):
+	var G := Color(0.5, 0.52, 0.54); var R := Color(0.62, 0.64, 0.66)
+	solid(0, -772, 940, 76, 24, G, MeshBuilder.GLASS)
+	mb.xf = Transform3D(Basis(Vector3.UP, PI / 2), p(0, -772)); mb.arch(Vector3.ZERO, 964, 96, 24.0, 13.0, 14, R); mb.arch(Vector3(0, 0, 0), 300, 108, 27.0, 20.0, 16, R.lightened(0.12)); mb.xf = Transform3D.IDENTITY
+	for s in [-1.0, 1.0]: solid(s * 515, -772, 70, 48, 17, WHITE, MeshBuilder.OFFICE)
+	for u in PIERS:
+		solid(u, -598, 25, 272, 10, G, MeshBuilder.GLASS); mb.xf = Transform3D(Basis.IDENTITY, p(u, -598)); mb.arch(Vector3.ZERO, 276, 31, 10.0, 5.0, 10, R); mb.xf = Transform3D.IDENTITY
+		mb.cyl(p(u, -458, -0.5), 17, 17, 12.0, 18, G, MeshBuilder.GLASS); mb.cyl(p(u, -458, 11.5), 19, 6, 4.5, 18, R); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -458, 7)), Vector3(13, 8, 13))
+		for v in STANDS:
+			for s in [-1.0, 1.0]: mb.box(p(u + s * 21, v + 9.0, 5.2), Vector3(3.0, 2.9, 18), Color(0.55, 0.57, 0.6), MeshBuilder.METAL); mb.cyl(p(u + s * 28, v + 9.0), 0.5, 0.5, 4.0, 6, Color(0.3, 0.3, 0.32))
+	# control tower, 85 m
+	mb.cyl(p(600, -800, -0.5), 9.0, 5.5, 69.5, 16, WHITE); mb.cyl(p(600, -800, 69), 5.5, 11.0, 5.0, 16, Color(0.42, 0.43, 0.45)); mb.cyl(p(600, -800, 74), 9.6, 11.2, 5.6, 16, Color(0.3, 0.34, 0.36), MeshBuilder.GLASS); mb.cyl(p(600, -800, 79.6), 12.0, 11.0, 1.6, 16, Color(0.5, 0.5, 0.5)); mb.cyl(p(600, -800, 81), 0.35, 0.1, 13, 5, Color(0.6, 0.1, 0.08))
+	Map.add_box(F * Transform3D(Basis.IDENTITY, p(600, -800, 42)), Vector3(10, 42, 10)); solid(634, -800, 34, 30, 9, WHITE, MeshBuilder.OFFICE)
+	for k in 4:          # hangars
+		var u := 735.0 + 140.0 * k; mb.xf = Transform3D(Basis.IDENTITY, p(u, -790)); mb.box(Vector3(0, 6.5, 0), Vector3(96, 14, 112), Color(0.46, 0.49, 0.52), MeshBuilder.METAL)
+		mb.arch(Vector3.ZERO, 96, 112, 13.5, 13.0, 12, [Color(0.48, 0.5, 0.53), Color(0.30, 0.38, 0.46), Color(0.5, 0.47, 0.42), Color(0.36, 0.40, 0.42)][k]); mb.quad(Vector3(48.2, -0.5, 46), Vector3(48.2, -0.5, -46), Vector3(48.2, 17, -46), Vector3(48.2, 17, 46), Color(0.36, 0.38, 0.41), MeshBuilder.DOOR); mb.xf = Transform3D.IDENTITY
+		Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -790, 12)), Vector3(48, 13, 56))
+	solid(-640, -770, 60, 30, 10, Color(0.42, 0.10, 0.07), MeshBuilder.DOOR)          # fire station
+	for k in 3: solid(-760 - 130 * k, -785, 112, 60, 14, [Color(0.45, 0.47, 0.48), Color(0.40, 0.44, 0.50), Color(0.50, 0.48, 0.43)][k], MeshBuilder.METAL)          # cargo
+	for k in 8: mb.cyl(p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), -0.5), 13, 13, 13, 18, Color(0.66, 0.66, 0.64)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), 6)), Vector3(12, 7, 12))
+	# hotels and car parks on the city side of the road
+	for s in [-1.0, 1.0]: solid(s * 330, -925, 90, 24, 44, Color(0.55, 0.53, 0.48), MeshBuilder.OFFICE); solid(s * 190, -930, 110, 60, 12, Color(0.40, 0.40, 0.40), MeshBuilder.OFFICE)
+	var rng := RandomNumberGenerator.new(); rng.seed = 15; var paint := [Color(0.5, 0.5, 0.5), Color(0.05, 0.05, 0.06), Color(0.35, 0.04, 0.03), Color(0.06, 0.12, 0.3), Color(0.6, 0.6, 0.58), Color(0.2, 0.22, 0.24)]
+	for c in [-620.0, 0.0, 620.0]:
+		mb.box(p(c, -955, -0.42), Vector3(120, 1, 230), Color(0.09, 0.09, 0.095), 0, Color(0.10, 0.10, 0.105))
+		for r in 7:
+			for k in 40:
+				if rng.randf() < 0.35: continue
+				var q := p(c - 105 + k * 5.3, -906 - r * 16, 0); var cc: Color = paint[rng.randi() % 6]; mb.box(q + Vector3(0, 0.6, 0), Vector3(4.3, 0.75, 1.8), cc, 0, cc); mb.box(q + Vector3(0.2, 1.2, 0), Vector3(2.2, 0.55, 1.6), Color(0.04, 0.05, 0.06), 0, cc)
+	for k in 40: var q := p(rng.randf_range(-1100, 1100), rng.randf_range(-452, -425)); mb.box(q + Vector3(0, 1.1, 0), Vector3(2.2, 1.8, 5.0), Color(0.75, 0.5, 0.05) if k % 2 else Color(0.6, 0.6, 0.6), 0, Color(0.6, 0.6, 0.6))
+	for k in 12: mb.cyl(p(-1210 + k * 220.0, -736), 0.4, 0.25, 28, 5, Color(0.4, 0.4, 0.42))
+	var m := mb.build(bmat); m.visibility_range_end = 20000; add_child(m)
+	_lights()
+const PIERS := [-360.0, -120.0, 120.0, 360.0]; const STANDS := [-500.0, -575.0, -650.0]
+
 func _lights():
+	var hub := idx == Map.BIG
 	var v := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
 	var add := func(u: float, w: float, y: float, col: Color, size: float, papi := 0.0, dir := 0.0):
 		var q := F * p(u, w, y)
@@ -76,28 +114,38 @@ func _lights():
 			v.append(q); uv.append(e); c.append(Color(col, size)); uv2.append(Vector2(papi, dir))
 		ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	var wh := Color(1.0, 0.86, 0.6)
-	for k in 51:
+	for q in Map.lanes(idx) * 51:
+		var k := q % 51; var o := (q / 51) * Map.LANE
 		var u := -1500.0 + 60.0 * k
-		for s in [-24.0, 24.0]: add.call(u, s, 0.5, wh if absf(u) < 900 else Color(1, 0.7, 0.25), 0.3)
-		if k % 2 == 0: add.call(u, 0, 0.15, Color(0.9, 0.9, 0.85), 0.12)
-	for e in [-1.0, 1.0]:
-		for k in 15: add.call(e * 1503, -21.0 + 3.0 * k, 0.4, Color(0.1, 1.0, 0.35), 0.3)
+		for s in [o - 24.0, o + 24.0]: add.call(u, s, 0.5, wh if absf(u) < 900 else Color(1, 0.7, 0.25), 0.3)
+		if k % 2 == 0: add.call(u, o, 0.15, Color(0.9, 0.9, 0.85), 0.12)
+	for z in Map.lanes(idx) * 2:
+		var e := -1.0 if z % 2 == 0 else 1.0; var o := (z / 2) * Map.LANE
+		for k in 15: add.call(e * 1503, o - 21.0 + 3.0 * k, 0.4, Color(0.1, 1.0, 0.35), 0.3)
 		for k in range(1, 16):
-			for j in [-3.0, 0.0, 3.0]: add.call(e * (1503 + 40.0 * k), j, 1.5, Color(1, 0.95, 0.85), 0.4)
-		for j in range(-7, 8): add.call(e * (1503 + 300.0), j * 3.0, 1.5, Color(1, 0.95, 0.85), 0.4)
+			for j in [-3.0, 0.0, 3.0]: add.call(e * (1503 + 40.0 * k), o + j, 1.5, Color(1, 0.95, 0.85), 0.4)
+		for j in range(-7, 8): add.call(e * (1503 + 300.0), o + j * 3.0, 1.5, Color(1, 0.95, 0.85), 0.4)
 		var hd := deg_to_rad(Map.ISLANDS[idx].hdg + (180.0 if e > 0 else 0.0))
-		for k in 4: add.call(e * 1130, e * (40.0 + 9.0 * k), 0.8, Color.WHITE, 0.7, 3.5 - 0.33 * k, hd)
+		for k in 4: add.call(e * 1130, o + e * (40.0 + 9.0 * k), 0.8, Color.WHITE, 0.7, 3.5 - 0.33 * k, hd)
 	for k in 49:
 		for s in [-167.0, -193.0]: add.call(-1470.0 + 61.0 * k, s, 0.4, Color(0.1, 0.25, 1.0), 0.16)
-	for k in 9: add.call(-380.0 + k * 100.0, -483, 22.5, Color(1.0, 0.8, 0.5), 1.1)
-	add.call(330, -530, 52.0, Color(1, 0.05, 0.03), 0.5)
+	if hub:
+		for k in 12: add.call(-1210.0 + k * 220.0, -735, 28.5, Color(1.0, 0.8, 0.5), 1.3)
+		for u in PIERS: add.call(u, -440, 17.0, Color(1.0, 0.8, 0.5), 0.8)
+		add.call(600, -800, 94.5, Color(1, 0.05, 0.03), 0.7)
+	else:
+		for k in 9: add.call(-380.0 + k * 100.0, -483, 22.5, Color(1.0, 0.8, 0.5), 1.1)
+		add.call(330, -530, 52.0, Color(1, 0.05, 0.03), 0.5)
+	add_child(lamps(v, c, uv, uv2, ix))
+
+static func lamps(v: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array, ix: PackedInt32Array) -> MeshInstance3D:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.top_level = true
 	var mat := ShaderMaterial.new(); mat.shader = load("res://world/lights.gdshader"); mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	return mi
 
 static func town(parent: Node3D, i: int, bmat: Material):
 	var m = Map.ISLANDS[i]

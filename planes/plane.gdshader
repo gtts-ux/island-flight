@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde
 uniform float gloss = 0.28; uniform float cut = -99.0;       // from inside, the nose ahead of the pilot is left out
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 #include "res://world/reflect.gdshaderinc"
@@ -100,6 +100,31 @@ void fragment() {
 			} else rough = 0.55;
 			c = mix(c, vec3(0.35, 0.02, 0.015), 0.8 * (1.0 - smoothstep(0.0, 0.02 + fz, abs(abs(p.x) - 3.4) - 0.02)) * step(-1.0, p.z) * step(p.z, 7.0) * step(0.0, p.y)); // walkway lines
 		}
+	} else if (mode == 5) {
+		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y)); float w = max(fz, 0.012); float far = smoothstep(0.10, 0.30, fz);
+		if (COLOR.r > 0.9) {
+			bool wing = abs(p.x) > 1.5 || p.y < -0.9; c = vec3(0.57);
+			if (!wing && p.z > -32.0) {
+				// deep green swoosh into the tail with a gold edge, and a fine line under the windows
+				float sweep = p.z - 9.5 - p.y * 2.6; vec3 green = vec3(0.012, 0.19, 0.205), gold = vec3(0.60, 0.42, 0.12);
+				c = mix(c, green, smoothstep(0.0, w, sweep)); c = mix(c, gold, 1.0 - smoothstep(0.0, w, abs(sweep + 0.55) - 0.22));
+				c = mix(c, green, (1.0 - smoothstep(0.0, w, abs(p.y + 0.18) - 0.07)) * step(sweep, -0.8) * step(-26.0, p.z));
+			}
+			if (p.z > -23.0 && p.z < 9.2 && abs(p.x) > 0.8) { // very small windows
+				float d = rbox(vec2((fract(p.z / 0.51) - 0.5) * 0.51, p.y - 0.20), vec2(0.075, 0.105), 0.06);
+				float m = mix(fillm(d), step(abs(p.y - 0.20), 0.105) * 0.24, far); c = mix(c, vec3(0.02, 0.025, 0.03), m); rough = mix(rough, 0.08, m);
+				e = vec3(1.0, 0.75, 0.45) * m * night * 0.9 * step(0.25, fract(sin(floor(p.z / 0.51) * 12.7) * 431.0));
+			}
+			for (int i = 0; i < 3; i++) { float d = abs(rbox(vec2(p.z - float[3](-24.2, -7.4, 10.4)[i], p.y - 0.12), vec2(0.40, 0.84), 0.12)) - 0.010; if (abs(p.x) > 0.7 && !wing) c = mix(c, vec3(0.25), fillm(d) * 0.7); }
+			// windscreen behind the nose, and the glass visor on top of it
+			float a = abs(p.x);
+			if (p.z < -27.0 && p.z > -30.6 && p.y > 0.1) {
+				float d = max(max(0.46 + (p.z + 28.2) * 0.22 - p.y, p.z + 27.05), -30.3 - p.z); float posts = min(min(abs(a - 0.02), abs(a - 0.55)), abs(p.z + 28.0)) - 0.035;
+				float m = fillm(max(d, -posts)); c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
+			}
+			float seam = abs(fract(p.z / 2.2) - 0.5) * 2.2; c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.010 + fz, seam)) * (1.0 - far);
+			c *= mix(0.94, 1.03, g);
+		} else c *= mix(0.92, 1.04, g);
 	} else c *= mix(0.92, 1.04, g);
 	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, met, SPECULAR);
 }

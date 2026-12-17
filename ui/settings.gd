@@ -54,7 +54,7 @@ func _ready():
 func route():
 	var last := Map.SHIP if Specs.ALL[d.plane].has("hook") else Map.LAND - 1
 	if d.airport < 0 or d.airport > last: d.airport = 0
-	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0][d.airport]
+	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0, 4][d.airport]
 
 func save():
 	var c := ConfigFile.new()

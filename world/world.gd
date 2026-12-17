@@ -40,7 +40,8 @@ func build():
 	var AP = load("res://world/airport.gd")
 	for i in Map.LAND:
 		var a = AP.new(); add_child(a); a.setup(i, bmat); airports.append(a)
-		AP.town(self, i, bmat)
+		if i == Map.BIG: City.new().setup(self, i, bmat)
+		else: AP.town(self, i, bmat)
 		var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(i); forests.append(sc)
 	var ship = load("res://world/carrier.gd").new(); add_child(ship); ship.setup(bmat, noise)
 
@@ -69,19 +70,20 @@ var near := []
 ## The sea only knows the two nearest shores; that is all anyone can see close enough.
 func _coasts(cam: Vector3):
 	var l := range(Map.LAND); var at := Vector2(cam.x, cam.z)
-	l.sort_custom(func(a, b): return at.distance_squared_to(Map.ISLANDS[a].center) < at.distance_squared_to(Map.ISLANDS[b].center))
+	var far := func(i): return at.distance_to(Map.ISLANDS[i].center) - Map.size(i) * 0.5
+	l.sort_custom(func(a, b): return far.call(a) < far.call(b))
 	l.resize(2)
 	if l == near: return
 	if near.size() and l[0] == near[1] and l[1] == near[0]: return
 	near = l
 	for i in 2:
 		sea_mat.set_shader_parameter(["h_a", "h_b"][i], terrains[l[i]].mat.get_shader_parameter("height_map"))
-		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(l[i]))
+		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(l[i])); sea_mat.set_shader_parameter(["s_a", "s_b"][i], Map.size(l[i]))
 
 func _build_clouds():
 	cloud_mat.shader = load("res://world/clouds.gdshader"); cloud_mat.set_shader_parameter("noise_tex", noise); add_child(clouds)
 	_cloud_field(Vector2.ZERO, Vector2(24000, 17000), 42, 12)
-	_cloud_field(Vector2(2000, 31000), Vector2(22000, 13000), 22, 5); _cloud_field(Vector2(-34000, 46000), Vector2(13000, 13000), 14, 8); _cloud_field(Vector2(38000, 46000), Vector2(13000, 13000), 20, 9)
+	_cloud_field(Vector2(2000, 31000), Vector2(22000, 13000), 28, 5); _cloud_field(Vector2(-34000, 46000), Vector2(13000, 13000), 14, 8); _cloud_field(Vector2(38000, 46000), Vector2(13000, 13000), 20, 9)
 func _cloud_field(at: Vector2, half: Vector2, count: int, seed_: int):
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_
 	var inst := []

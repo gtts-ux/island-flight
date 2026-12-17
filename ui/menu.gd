@@ -35,11 +35,12 @@ func _first_focus(n: Node) -> bool:
 	return false
 
 func _col(panel_w: float, right := false) -> VBoxContainer:
-	var pc := PanelContainer.new(); pc.custom_minimum_size.x = panel_w
+	var pc := Kit.panel(panel_w)
 	holder.add_child(pc)
 	pc.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT if right else PRESET_CENTER_LEFT); pc.grow_vertical = GROW_DIRECTION_BOTH
-	pc.offset_left = 48; pc.offset_right = 48 + panel_w
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pc.add_child(v)
+	if right: pc.offset_left = -36 - panel_w; pc.offset_right = -36
+	else: pc.offset_left = 36; pc.offset_right = 36 + panel_w
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); pc.add_child(v)
 	return v
 
 func _pick(v: VBoxContainer, name: String, key: String, opts: Array, names := [], rebuild := false):
@@ -47,35 +48,65 @@ func _pick(v: VBoxContainer, name: String, key: String, opts: Array, names := []
 	v.add_child(Kit.choice(opts, Settings.d[key], func(x): Settings.put(key, x); preview.emit(); if rebuild: show_page("main"), names))
 
 func _main():
-	var v := _col(430)
-	v.add_child(Kit.label("Island Flight", 46, Kit.INK, true))
-	var s: Dictionary = Specs.ALL[Settings.d.plane]
-	_pick(v, "Plane", "plane", Specs.ALL.keys(), Specs.ALL.values().map(func(x): return x.short), true)
-	var bl := Kit.label(s.blurb, 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(374, 42); v.add_child(bl)
-	Settings.route()
-	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); v.add_child(r)
-	for k in [["From", "airport"], ["To", "to"]]:
-		var c := VBoxContainer.new(); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.add_theme_constant_override("separation", 8); r.add_child(c); c.add_child(Kit.label(k[0], 14, Kit.DIM))
-		var o := OptionButton.new(); o.custom_minimum_size = Vector2(0, 38); c.add_child(o)
-		for i in Map.ISLANDS.size():
-			if not Map.is_ship(i) or s.has("hook"): o.add_item(Map.ISLANDS[i].name, i)
-		o.select(Settings.d[k[1]])
-		o.item_selected.connect(func(i):
-			var other: String = "to" if k[1] == "airport" else "airport"
-			if Settings.d[other] == i: Settings.d[other] = Settings.d[k[1]]      # picked the same place twice: swap them
-			Settings.put(k[1], i); preview.emit(); show_page.call_deferred("main"))
-	v.add_child(Kit.label(("%.0f km" % (Map.dist(Settings.d.airport, Settings.d.to) / 1000.0) if Settings.d.metric else "%.0f nautical miles" % (Map.dist(Settings.d.airport, Settings.d.to) / 1852.0)), 14, Kit.DIM))
+	var v := _col(424); v.add_child(Kit.label("Island Flight", 40, Kit.INK, true)); var s: Dictionary = Specs.ALL[Settings.d.plane]; Settings.route()
+	# the planes, one line each, like the pages of a flight computer
+	var rc := Kit.recess(Vector2(4, 4)); v.add_child(rc); var l := VBoxContainer.new(); l.add_theme_constant_override("separation", 1); rc.add_child(l); var g := ButtonGroup.new()
+	for k in Specs.ALL: _plane_row(l, k, g)
+	var bl := Kit.label(s.blurb, 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(372, 40); v.add_child(bl)
 	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["Takeoff", "Landing", "In the air"])
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])
 	_pick(v, "Weather", "weather", ["Clear", "Rain", "Storm"])
 	_pick(v, "Flying", "easy", [true, false], ["Easy", "Realistic"], true)
-	var t := "Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane."
-	v.add_child(Kit.label(t, 15, Kit.DIM))
+	v.add_child(Kit.label("Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane.", 14, Kit.DIM))
 	var f := Kit.button("Fly", func(): fly.emit(), true); v.add_child(f)
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
 	for e in [["Missions", func(): show_page("missions")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
 		var b := Kit.button(e[0], e[1]); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
-	f.grab_focus.call_deferred()
+	_route(s); f.grab_focus.call_deferred()
+func _plane_row(l: VBoxContainer, k: String, g: ButtonGroup):
+	var s: Dictionary = Specs.ALL[k]; var on: bool = Settings.d.plane == k; var b := Button.new(); b.toggle_mode = true; b.button_group = g; b.button_pressed = on; b.custom_minimum_size.y = 33; l.add_child(b)
+	for e in ["normal", "hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(e, Kit.box(Color(0.035, 0.135, 0.170) if "pressed" in e else Color(1, 1, 1, 0.07) if e == "hover" else Color(0, 0, 0, 0), 2))
+	var h := HBoxContainer.new(); h.set_anchors_and_offsets_preset(PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -10; h.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(h)
+	var n := Kit.label(s.short, 18, Kit.CYAN if on else Kit.INK, true); n.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(n); var kd := Kit.label(s.kind, 14, Kit.CYAN if on else Kit.DIM); h.add_child(kd)
+	var t := Kit.label("%d t" % roundi(s.mass / 1000.0), 14, Kit.CYAN if on else Kit.DIM); t.custom_minimum_size.x = 48; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(t)
+	for c in h.get_children(): c.mouse_filter = MOUSE_FILTER_IGNORE; c.size_flags_vertical = SIZE_EXPAND_FILL; c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.pressed.connect(func(): Settings.put("plane", k); preview.emit(); show_page.call_deferred("main"))
+## Where from and where to: a map of every place, and the same as two lists.
+func _route(s: Dictionary):
+	var v := _col(364, true); var mp := Control.new(); mp.custom_minimum_size = Vector2(312, 250); var rc := Kit.recess(Vector2(2, 2)); rc.add_child(mp); v.add_child(rc); mp.draw.connect(_draw_map.bind(mp, s)); mp.mouse_default_cursor_shape = CURSOR_POINTING_HAND; mp.tooltip_text = "Click a place to fly there"
+	mp.gui_input.connect(func(e: InputEvent):
+		if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
+		var best := -1; var bd := 46.0
+		for i in Map.ISLANDS.size():
+			var d := _on_map(mp, Map.ISLANDS[i].center).distance_to(e.position) - (Map.size(i) * 0.5 * _scale_of(mp) if not Map.is_ship(i) else 8.0)
+			if d < bd and (not Map.is_ship(i) or s.has("hook")): bd = d; best = i
+		if best >= 0 and best != Settings.d.to: _set_place("to", "airport", best))
+	for k in [["From", "airport", "to"], ["To", "to", "airport"]]:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h); var t := Kit.label(k[0], 16, Kit.DIM); t.custom_minimum_size.x = 44; h.add_child(t)
+		var o := OptionButton.new(); o.custom_minimum_size = Vector2(0, 36); o.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(o)
+		for i in Map.ISLANDS.size():
+			if not Map.is_ship(i) or s.has("hook"): o.add_item(Map.ISLANDS[i].name, i)
+		o.select(o.get_item_index(Settings.d[k[1]])); o.item_selected.connect(func(n): _set_place(k[1], k[2], o.get_item_id(n)))
+	var d := Map.dist(Settings.d.airport, Settings.d.to); v.add_child(Kit.label("%.0f km, heading %03d" % [d / 1000.0, _bearing()] if Settings.d.metric else "%.0f nautical miles, heading %03d" % [d / 1852.0, _bearing()], 15, Kit.DIM))
+func _bearing() -> int: var q: Vector2 = Map.ISLANDS[Settings.d.to].center - Map.ISLANDS[Settings.d.airport].center; return posmod(roundi(rad_to_deg(atan2(q.x, -q.y))), 360)
+func _set_place(key: String, other: String, i: int):
+	if Settings.d[other] == i: Settings.d[other] = Settings.d[key]      # picked the same place twice: swap them
+	Settings.put(key, i); preview.emit(); show_page.call_deferred("main")
+func _scale_of(c: Control) -> float: return minf(c.size.x / 92000.0, c.size.y / 70000.0)
+func _on_map(c: Control, p: Vector2) -> Vector2: return (p - Vector2(1500, 23000)) * _scale_of(c) + c.size * 0.5
+func _draw_map(c: Control, s: Dictionary):
+	var k := _scale_of(c); var D = load("res://ui/displays.gd"); var fo := Kit.font(true); c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.010, 0.030, 0.050))
+	for i in range(1, 10): var x := c.size.x * i / 10.0; c.draw_line(Vector2(x, 0), Vector2(x, c.size.y), Color(1, 1, 1, 0.05)); if i < 8: c.draw_line(Vector2(0, c.size.y * i / 8.0), Vector2(c.size.x, c.size.y * i / 8.0), Color(1, 1, 1, 0.05))
+	for i in Map.LAND: c.draw_texture_rect(D.coast()[i], Rect2(_on_map(c, Map.origin(i)), Vector2.ONE * Map.size(i) * k), false)
+	var big: Dictionary = Map.ISLANDS[Map.BIG]; c.draw_rect(Rect2(_on_map(c, big.center + big.town - Vector2(1300, 1100)), Vector2(2600, 2200) * k), Color(0.66, 0.63, 0.54))
+	var pt := func(i: int) -> Vector2: var w: Vector3 = Map.to_world(i, 0, 0); return _on_map(c, Vector2(w.x, w.z))
+	var a: Vector2 = pt.call(Settings.d.airport); var b: Vector2 = pt.call(Settings.d.to); c.draw_line(a, b, Kit.PINK, 2.0, true)
+	for i in Map.ISLANDS.size():
+		var p: Vector2 = pt.call(i); var here: bool = i == Settings.d.airport; var there: bool = i == Settings.d.to; var col := Kit.CYAN if here or there else Kit.INK if not Map.is_ship(i) or s.has("hook") else Color(Kit.DIM, 0.6)
+		c.draw_circle(p, 5.0 if here or there else 3.0, Kit.GLASS); c.draw_arc(p, 4.5 if here or there else 2.5, 0, TAU, 16, col, 2.0, true)
+		if there: c.draw_circle(p, 2.5, Kit.PINK)
+		var w := fo.get_string_size(Map.ISLANDS[i].name, 0, -1, 13).x; var y := 19.0 if i != 4 else 20.0; var q := Vector2(clampf(p.x - w * 0.5, 4, c.size.x - w - 4), p.y + y)
+		c.draw_string(fo, q + Vector2(1, 1), Map.ISLANDS[i].name, 0, -1, 13, Color(0, 0, 0, 0.8)); c.draw_string(fo, q, Map.ISLANDS[i].name, 0, -1, 13, col)
 
 func _stars(n: int, size := 22) -> HBoxContainer:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 3); h.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -92,9 +123,9 @@ func _missions():
 	for m in Missions.ALL: sum += Missions.stars.get(m.id, 0)
 	v.add_child(Kit.label("Missions", 36, Kit.INK, true)); v.add_child(Kit.label("%d of %d stars. Finish a mission to open the next one." % [sum, Missions.ALL.size() * 3], 15, Kit.DIM))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 440; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
-	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 10); sc.add_child(b); var go: Button = null
+	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 5); sc.add_child(b); var go: Button = null
 	for i in Missions.ALL.size():
-		var m: Dictionary = Missions.ALL[i]; var can := Missions.open(i); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); b.add_child(h); h.modulate.a = 1.0 if can else 0.45
+		var m: Dictionary = Missions.ALL[i]; var can := Missions.open(i); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); var rc := Kit.recess(Vector2(14, 8)); rc.add_child(h); b.add_child(rc); h.modulate.a = 1.0 if can else 0.45
 		var t := VBoxContainer.new(); t.add_theme_constant_override("separation", 0); t.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(t)
 		var best: float = Missions.best.get(m.id, 0.0); t.add_child(Kit.label("%d. %s" % [i + 1, m.name], 19, Kit.INK, true))
 		t.add_child(Kit.label(m.text, 15, Kit.DIM)); t.add_child(Kit.label("%s, %s, %s%s" % [Specs.ALL[m.plane].short, m.tod.to_lower(), m.weather.to_lower(), ", best time " + Missions.clock(best) if best > 0.0 else ""], 14, Kit.DIM))
@@ -114,7 +145,7 @@ func _result():
 ## A bar along the bottom: play, time, speed, camera.
 var bar: HSlider; var play: Button; var clock_: Label; var moving := false
 func _replay():
-	var pc := PanelContainer.new(); holder.add_child(pc); pc.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); pc.offset_left = 120; pc.offset_right = -120; pc.offset_top = -134; pc.offset_bottom = -30
+	var pc := Kit.panel(0); holder.add_child(pc); pc.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); pc.offset_left = 120; pc.offset_right = -120; pc.offset_top = -134; pc.offset_bottom = -30
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pc.add_child(v)
 	bar = HSlider.new(); bar.min_value = 0.0; bar.max_value = main.film.length(); bar.step = 0.01; bar.focus_mode = FOCUS_NONE; bar.custom_minimum_size.y = 22; v.add_child(bar)
 	bar.value_changed.connect(func(x): if not moving: main.show_t = x)
@@ -156,7 +187,7 @@ func _settings():
 	var v := _col(760)
 	v.add_child(Kit.label("Settings", 36, Kit.INK, true))
 	v.add_child(Kit.choice(["Graphics", "Game", "Controls"], tab, func(x): tab = x; show_page("settings")))
-	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 452; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var rc := Kit.recess(Vector2(14, 10)); v.add_child(rc); var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 440; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rc.add_child(sc)
 	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 8); sc.add_child(b)
 	var yn := [false, true]; var off := ["Off", "On"]
 	match tab:

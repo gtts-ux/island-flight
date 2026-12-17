@@ -1,10 +1,9 @@
 extends Node
 # Where everything is. Island values must match tools/bake.cpp. Islands come first, the ship is last.
 const N := 1536
-const CELL := 8.0
-const SIZE := N * CELL
-const LAND := 4                      # places 0..3 are islands
-const SHIP := 4
+const LAND := 5                      # places 0..4 are islands
+const BIG := 4                       # the big one in the middle. Its map has the same number of points, twice as far apart
+const SHIP := 5
 const ISLANDS := [
 	{id = "a", name = "Verdant Bay", code = "VRB", center = Vector2(-11000, 0), rwy = Vector2(0, 2200), hdg = 90.0, elev = 14.0,
 		town = Vector2(-2300, 200), town_half = Vector2(520, 330), rock = Color(0.36, 0.33, 0.29), grass = Color(0.125, 0.158, 0.06), num = [9, 27]},
@@ -14,8 +13,10 @@ const ISLANDS := [
 		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.42, 0.38, 0.31), grass = Color(0.115, 0.175, 0.055), num = [6, 24]},
 	{id = "d", name = "Frostpeak", code = "FRP", center = Vector2(38000, 46000), rwy = Vector2.ZERO, hdg = 20.0, elev = 22.0, snow = 150.0,
 		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
+	{id = "e", name = "Meridian City", code = "MRD", center = Vector2(0, 24000), rwy = Vector2(0, 6500), hdg = 90.0, elev = 12.0, cell = 16.0, lanes = 3,
+		town = Vector2(0, -200), town_half = Vector2(1768, 1452), rock = Color(0.38, 0.35, 0.31), grass = Color(0.130, 0.162, 0.062), num = [9, 27]},
 	# The ship's "runway" is its angled landing strip. The hull points 9 degrees further right.
-	{id = "ship", name = "Carrier", code = "CVN", ship = true, center = Vector2(2000, 28000), rwy = Vector2.ZERO, hdg = 80.0, elev = 20.0, num = [8, 26],
+	{id = "ship", name = "Carrier", code = "CVN", ship = true, center = Vector2(2000, 41000), rwy = Vector2.ZERO, hdg = 80.0, elev = 20.0, num = [8, 26],
 		half = 115.0, aim = -46.0, glide = 3.6},
 ]
 # Ship frame: s along the hull towards the bow, t to starboard, origin amidships.
@@ -25,6 +26,10 @@ const DECK := [Vector2(-165, -24), Vector2(-110, -33), Vector2(-60, -39), Vector
 const WIRES := [-64.0, -52.0, -40.0, -28.0]         # along the landing strip
 const CAT := Vector2(58.0, 6.0); const CAT_LEN := 96.0   # catapult start in the ship frame, and its length
 var deck_poly := PackedVector2Array(DECK)
+const LANE := 380.0                  # distance between the parallel runways of the big airport
+# Main roads of the big island, metres from its centre: from x, z to x, z. Same numbers as ROAD in tools/bake.cpp
+const ROADS := [[-936, 1200, -936, 5640], [936, 1200, 936, 5640], [-936, 5640, 936, 5640], [-2200, -1900, 2200, -1900], [2200, -1900, 2200, 1500], [2200, 1500, -2200, 1500], [-2200, 1500, -2200, -1900],
+	[-2200, -200, 2200, -200], [0, -1900, 0, 1500], [2200, -200, 7200, 600], [-2200, -200, -7000, -900], [0, -1900, 600, -6200]]
 const RWY_HALF := 1500.0
 const RWY_W := 22.5
 var h: Array[PackedFloat32Array] = []
@@ -33,9 +38,11 @@ var grid := {}                       # 64 m cell -> building boxes
 func _ready():
 	for i in LAND: h.append(FileAccess.get_file_as_bytes("res://baked/%s_height.bin" % ISLANDS[i].id).to_float32_array())
 
-func origin(i: int) -> Vector2: return ISLANDS[i].center - Vector2(SIZE, SIZE) * 0.5
+func cell(i: int) -> float: return ISLANDS[i].get("cell", 8.0)
+func size(i: int) -> float: return N * cell(i)
+func origin(i: int) -> Vector2: return ISLANDS[i].center - Vector2.ONE * size(i) * 0.5
 ## The island whose quarter of the sea this is. Cheap, because the physics asks many times per step.
-func quarter(x: float, z: float) -> int: return (0 if x < 0.0 else 1) + (2 if z > 24000.0 else 0)
+func quarter(x: float, z: float) -> int: return BIG if absf(x) < 12288.0 and absf(z - 24000.0) < 12288.0 else (0 if x < 0.0 else 1) + (2 if z > 24000.0 else 0)
 func is_ship(i: int) -> bool: return i == SHIP
 ## Nearest place.
 func place_at(x: float, z: float) -> int:
@@ -44,7 +51,18 @@ func place_at(x: float, z: float) -> int:
 func aim(i: int) -> float: return ISLANDS[i].get("aim", -1150.0)        # touchdown point along the runway
 func glide(i: int) -> float: return deg_to_rad(ISLANDS[i].get("glide", 3.0))
 func half(i: int) -> float: return ISLANDS[i].get("half", RWY_HALF)
-func runway_name(i: int, e: float) -> String: return "Flight deck" if is_ship(i) else "Runway %02d" % ISLANDS[i].num[0 if e > 0.0 else 1]
+## How many runways lie side by side, and how far the one nearest to v is from the first.
+func lanes(i: int) -> int: return ISLANDS[i].get("lanes", 1)
+func lane(i: int, v: float) -> float: return clampf(roundf(v / LANE), 0.0, lanes(i) - 1.0) * LANE
+func runway_name(i: int, e: float, v := 0.0) -> String:
+	if is_ship(i): return "Flight deck"
+	var k := roundi(lane(i, v) / LANE)
+	return "Runway %02d" % ISLANDS[i].num[0 if e > 0.0 else 1] + ("" if lanes(i) == 1 else "LCR"[k if e > 0.0 else 2 - k])
+## Distance from the middle of the nearest main road.
+func road(x: float, z: float) -> float:
+	var p: Vector2 = Vector2(x, z) - ISLANDS[BIG].center; var best := 1e9
+	for r in ROADS: best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r[0], r[1]), Vector2(r[2], r[3]))))
+	return best
 func dist(a: int, b: int) -> float: return ISLANDS[a].center.distance_to(ISLANDS[b].center)
 
 # ---- the ship
@@ -56,16 +74,16 @@ func ship_world(s: float, t: float, y := 0.0) -> Vector3:
 	return Vector3(p.x, ISLANDS[SHIP].elev + y, p.y)
 func ship_frame() -> Transform3D: return Transform3D(Basis(Vector3.UP, -deg_to_rad(HULL_HDG)), ship_world(0, 0))
 func on_deck(x: float, z: float) -> bool:
-	if absf(x - 2000.0) > 260.0 or absf(z - 28000.0) > 260.0: return false
+	if absf(x - ISLANDS[SHIP].center.x) > 260.0 or absf(z - ISLANDS[SHIP].center.y) > 260.0: return false
 	return Geometry2D.is_point_in_polygon(to_ship(x, z), deck_poly)
 
 ## Terrain height, negative under the sea.
 func height(x: float, z: float) -> float:
 	if on_deck(x, z): return ISLANDS[SHIP].elev
 	var i := quarter(x, z)
-	var o: Vector2 = ISLANDS[i].center
-	var fx := (x - o.x + SIZE * 0.5) / CELL
-	var fz := (z - o.y + SIZE * 0.5) / CELL
+	var o: Vector2 = ISLANDS[i].center; var c := 16.0 if i == BIG else 8.0
+	var fx := (x - o.x) / c + N * 0.5
+	var fz := (z - o.y) / c + N * 0.5
 	if fx < 0.0 or fz < 0.0 or fx >= N - 1 or fz >= N - 1: return -70.0
 	var ix := int(fx); var iz := int(fz)
 	fx -= ix; fz -= iz
@@ -91,16 +109,21 @@ func frame(i: int) -> Transform3D:
 
 func on_pavement(x: float, z: float) -> bool:
 	if on_deck(x, z): return true
-	var p := to_local(quarter(x, z), x, z)
+	var i := quarter(x, z); var p := to_local(i, x, z); var hub := i == BIG
+	if hub and p.y >= 190.0:
+		for c in [-1480.0, -750.0, 0.0, 750.0, 1480.0]:          # links between the runways
+			if absf(p.x - c) < 16.0 and p.y < 2.0 * LANE: return true
+		p.y -= lane(i, p.y)
 	if absf(p.x) < RWY_HALF + 60.0 and absf(p.y) < RWY_W + 7.0: return true
 	if absf(p.x) < 1495.0 and absf(p.y + 180.0) < 14.0: return true
-	if p.y < 0.0 and p.y > -190.0:
+	if p.y < (190.0 if hub else 0.0) and p.y > -190.0:
 		for c in [-1480.0, -750.0, 0.0, 750.0, 1480.0]:
 			if absf(p.x - c) < 16.0: return true
+	if hub: return absf(p.x) < 1250.0 and p.y < -180.0 and p.y > -730.0
 	return p.x > -450.0 and p.x < 1050.0 and p.y < -180.0 and p.y > -480.0
 
 func hits_building(p: Vector3) -> bool:
-	if p.y > 140.0: return false
+	if p.y > 330.0: return false
 	for b in grid.get(Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)), []):
 		var q: Vector3 = b[0] * p
 		if absf(q.x) < b[1].x and absf(q.y) < b[1].y and absf(q.z) < b[1].z: return true

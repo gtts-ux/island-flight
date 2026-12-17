@@ -1,7 +1,7 @@
 extends Node3D
 # Quadtree terrain. Every tile is the same 48x48 grid, lifted by the height map on the GPU.
 const G := 48
-const LEAF := 384.0
+var leaf := 384.0         # size of the smallest tile, 48 map points
 var idx := 0
 var split := 1.6
 var mat: ShaderMaterial
@@ -11,7 +11,7 @@ var top := {}            # level -> PackedFloat32Array of max heights
 var cam_at := Vector3.INF
 
 func setup(i: int):
-	idx = i
+	idx = i; leaf = G * Map.cell(i)
 	var m = Map.ISLANDS[i]
 	var sz := Map.N
 	var hi := Image.create_from_data(sz, sz, false, Image.FORMAT_RF, FileAccess.get_file_as_bytes("res://baked/%s_height.bin" % m.id))
@@ -20,13 +20,27 @@ func setup(i: int):
 	sf.generate_mipmaps(); fo.generate_mipmaps()
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://world/terrain.gdshader")
+	if i == Map.BIG: var sh := Shader.new(); sh.code = mat.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define HUB"); mat.shader = sh
 	var d := Map.dir(i)
-	var p := {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
+	var p: Dictionary = {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
 		detail = load("res://textures/detail.res"), noise_tex = load("res://textures/noise.res"), origin = Map.origin(i),
 		ap_pos = m.center + m.rwy, ap_dir = d, town_pos = m.center + m.town, town_half = m.town_half,
-		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0)}
+		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i)}
+	if i == Map.BIG: p.lanes = Map.lanes(i); p.roads = Map.ROADS.map(func(r): return Vector4(r[0] + m.center.x, r[1] + m.center.y, r[2] + m.center.x, r[3] + m.center.y)); p.road_n = Map.ROADS.size(); p.road_map = _road_map()
 	for k in p: mat.set_shader_parameter(k, p[k])
 	_make_mesh(); _make_tops()
+
+## 256 x 256 cells: the numbers of the two nearest roads within reach of each one, 0 for none.
+func _road_map() -> ImageTexture:
+	var im := Image.create(256, 256, false, Image.FORMAT_RG8); var c := Map.size(idx) / 256.0; var reach := c * 0.75 + 45.0
+	for y in 256:
+		for x in 256:
+			var p := Vector2((x + 0.5) * c, (y + 0.5) * c) - Vector2.ONE * Map.size(idx) * 0.5; var l := []
+			for i in Map.ROADS.size():
+				var r: Array = Map.ROADS[i]; var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r[0], r[1]), Vector2(r[2], r[3])))
+				if d < reach: l.append([d, i + 1])
+			l.sort(); im.set_pixel(x, y, Color8(l[0][1] if l.size() else 0, l[1][1] if l.size() > 1 else 0, 0))
+	return ImageTexture.create_from_image(im)
 
 func _make_mesh():
 	var v := PackedVector3Array(); var ix := PackedInt32Array()
@@ -89,7 +103,7 @@ func _visit(l: int, x: int, z: int, cam: Vector3, out: Array):
 	var n := 32 >> l
 	var mx: float = top[l][z * n + x]
 	if mx < -25.0: return
-	var s := LEAF * (1 << l)
+	var s := leaf * (1 << l)
 	var o := Map.origin(idx)
 	var dx := maxf(maxf(o.x + x * s - cam.x, cam.x - o.x - (x + 1) * s), 0.0)
 	var dz := maxf(maxf(o.y + z * s - cam.z, cam.z - o.y - (z + 1) * s), 0.0)

@@ -48,7 +48,7 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		# running out of speed: lower the nose before the wing lets go
 		var vmin := sqrt(2.0 * s.mass * f.G / (f.rho * s.S * (f.lift0() + s.CLa * amax)))
 		var m := f.V / vmin
-		var top := lerpf(deg_to_rad(-9.0), lim, clampf((m - 1.04) / (1.1 if s.fbw else 0.45), 0.0, 1.0))
+		var top := lerpf(deg_to_rad(-9.0), lim, clampf((m - 1.04) / (1.1 if s.fbw and s.b < 20.0 else 0.45), 0.0, 1.0))
 		gamma_cmd = clampf(gamma_cmd, -lim, maxf(top, gam - 0.14 * 2.0))
 		var gc := gamma_cmd
 		if f.gear > 0.9 and f.agl < 22.0 and f.vel.y < 0.0 and pitch > -0.5 and not f.hook:   # soft flare
