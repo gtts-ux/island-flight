@@ -595,7 +595,7 @@ func _hints():
 	if f.cat == 1: h = "Hold %s for full throttle" % K.call("throttle_up") if f.throttle < 0.95 or f.n1 < 0.85 else "Press %s to launch, then hold %s" % [K.call("brake"), K.call("pitch_up" if not Settings.d.invert else "pitch_down")]
 	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
-		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the orange speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
+		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the cyan speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
 		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact == 0 and pilot == null:
 		var d := Vector2(Map.to_world(hud.dest, 0, 0).x - f.pos.x, Map.to_world(hud.dest, 0, 0).z - f.pos.z).length()
