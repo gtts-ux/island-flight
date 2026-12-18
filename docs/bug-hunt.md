@@ -78,3 +78,13 @@ How: every warning and error the game prints during a session (menus, flights at
 | 16 | The take-off tip said to wait for the "orange speed mark", and the README spoke of an orange mark and a blue compass marker: the new screens show the speed mark in cyan and the destination marker in pink | Tip and README name the colours the screens show |
 
 Checked and fine: the game prints no warnings or errors while running; the only messages come from Godot itself when quitting, exactly as in 1.5.
+
+## Round 8
+
+How: every piece of information the 1.5 instruments showed looked for on the new screens; every key tried in every plane; the GitHub releases checked for the Mac app.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 17 | The flap keys did nothing in Concorde and the Blackbird, and the afterburner key nothing in the 737 and 747, without a word, so it looked broken | A short message says the plane has no flaps or no afterburner, as the hook key already did |
+
+Checked and fine: everything the old instruments showed is on the new screens (the old "Not lined up" text is replaced by the diamonds being away); each release has its Mac app (115.6 MB).

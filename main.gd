@@ -391,6 +391,7 @@ func _unhandled_input(e: InputEvent):
 	if cabin: return          # walking: the keys do not fly the plane
 	if e.is_action_pressed("gear"):
 		set_gear(not f.gear_down)
+	elif (e.is_action_pressed("flaps_down") or e.is_action_pressed("flaps_up")) and f.s.flaps.size() < 2: hud.say("%s has no flaps" % f.s.short, 2)
 	elif e.is_action_pressed("flaps_down"): set_flaps(f.flap_i + 1)
 	elif e.is_action_pressed("flaps_up"): set_flaps(f.flap_i - 1)
 	elif e.is_action_pressed("airbrake"): f.airbrake = not f.airbrake
@@ -402,6 +403,7 @@ func _unhandled_input(e: InputEvent):
 	elif e.is_action_pressed("dest"): next_dest()
 	elif e.is_action_pressed("burner") and f.s.ab > 0.0:
 		set_burner(not f.burner)
+	elif e.is_action_pressed("burner"): hud.say("%s has no afterburner" % f.s.short, 2)
 	elif e.is_action_pressed("camera"): cam_i = (cam_i + 1) % 4; look = Vector2.ZERO; held = null; _pointer(); _tower(); hud.say({"chase": "Chase view", "cockpit": "Cockpit", "orbit": "Orbit view: move the mouse", "tower": "Ground view"}[CAMS[cam_i]], 1.5)
 	elif e.is_action_pressed("autopilot"): toggle_ap()
 	elif e.is_action_pressed("autoland"): toggle_land()
