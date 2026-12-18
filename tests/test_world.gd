@@ -5,8 +5,8 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "traffic", "replay", "missions"]:
-		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); call("_" + t)
+	for t in ["clock", "island", "trees", "traffic", "replay", "missions"]:
+		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
 ## The big airport has to be flat and paved, and nothing may stand in the way.
@@ -45,6 +45,21 @@ func _island():
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
 			while t < 900.0 and f.crashed == "" and p.phase != "done": p.update(1.0 / 60.0); f.step(1.0 / 60.0); t += 1.0 / 60.0; close = minf(close, over.call(f.pos))
 			ok(f.crashed == "" and close > 150.0, "%s from %s to %s: %s above the towers %s" % [id, Map.ISLANDS[pr[0]].code, Map.ISLANDS[pr[1]].code, "never near" if close > 1e8 else "%.0f m" % close, f.crashed])
+
+## Trees are planted near the camera and let go far behind it, so a long low flight does not keep collecting them
+func _trees():
+	var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(Map.BIG); var c: Vector2 = Map.ISLANDS[Map.BIG].center; var most := 0; var at_start := 0
+	for lap in 2:
+		for k in 120:
+			var x := lerpf(-11000.0, 11000.0, k / 119.0) * (1.0 if lap == 0 else -1.0); var cam := Vector3(c.x + x, 150.0, c.y - 6000.0 + 3000.0 * float(lap))
+			for i in 40:
+				sc.update(cam); OS.delay_msec(1)
+			await get_tree().process_frame
+			most = maxi(most, sc.get_child_count())
+			if lap == 0 and k == 3: at_start = sc.get_child_count()
+	await get_tree().process_frame
+	ok(most < 260 and at_start > 0 and sc.get_child_count() > 0, "trees across the big island: never more than %d tree groups at once, %d at the start, %d at the end" % [most, at_start, sc.get_child_count()])
+	sc.queue_free()
 
 func _clock():
 	var day := 0; var jump := 0.0; var worst := ""; var l := Day.look(0.0); var dark := 0; var sun_up := 0

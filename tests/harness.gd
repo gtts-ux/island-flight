@@ -8,6 +8,8 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--focus": await focus()
+	elif a[0] == "--soak": await soak(float(a[1]))
 	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
 	elif a[0] == "--cost": await cost()
 	elif a[0] == "--gui": await gui(a[1])
@@ -52,6 +54,49 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## The menu with the keyboard only: where focus goes with up, down, left and right from the Fly button
+func focus():
+	main.go_menu(); await wait(0.6); var vp := get_viewport(); var seen := {}
+	var name_of := func(c): return "none" if c == null else (c.text if c is Button and c.text != "" else c.get_class() + ":" + str(c.get_child(0).get_child(0).text if c.get_child_count() and c.get_child(0).get_child_count() else ""))
+	for dir in ["ui_up", "ui_down"]:
+		vp.gui_get_focus_owner(); main.menu.show_page("main"); await wait(0.3); var path := []
+		for i in 14:
+			var e := InputEventAction.new(); e.action = dir; e.pressed = true; Input.parse_input_event(e); await get_tree().process_frame; e = InputEventAction.new(); e.action = dir; e.pressed = false; Input.parse_input_event(e); await get_tree().process_frame
+			var c = vp.gui_get_focus_owner(); path.append(name_of.call(c)); seen[name_of.call(c)] = true
+		print("  %s: %s" % [dir, " > ".join(path)])
+	for from_ in ["In the air", "Night", "Storm", "Realistic", "Quit"]:
+		main.menu.show_page("main"); await wait(0.2); var b = main.menu.find_children("*", "Button", true, false).filter(func(x): return x.text == from_); b[0].grab_focus(); await get_tree().process_frame; var path := []
+		for i in 3:
+			var e := InputEventAction.new(); e.action = "ui_right"; e.pressed = true; Input.parse_input_event(e); await get_tree().process_frame; e = InputEventAction.new(); e.action = "ui_right"; e.pressed = false; Input.parse_input_event(e); await get_tree().process_frame
+			path.append(name_of.call(vp.gui_get_focus_owner()))
+		print("  right from %s: %s" % [from_, " > ".join(path)])
+	main.menu.show_page("main"); await wait(0.3); var o = main.menu.find_children("*", "OptionButton", true, false); print("  route lists can take focus: ", o.all(func(x): return x.focus_mode != Control.FOCUS_NONE), "  plane rows reached: ", ["737", "Fighter", "747", "Blackbird", "Concorde"].filter(func(n): return seen.keys().any(func(k): return n in k)))
+
+## Plays by itself for a while: random plane, random route, the autopilot flies and lands, then the next. Watches for leaks and trouble.
+func soak(mins: float):
+	var rng := RandomNumberGenerator.new(); rng.seed = 18; var t0 := Time.get_ticks_msec(); var n := 0; var landed := 0; var nodes := []; var mem := []
+	Settings.d.hints = true; Settings.d.traffic = true; Engine.time_scale = 6.0; Engine.physics_ticks_per_second = 720; Engine.max_physics_steps_per_frame = 96
+	while Time.get_ticks_msec() - t0 < mins * 60000.0:
+		var id: String = Specs.ALL.keys()[rng.randi() % Specs.ALL.size()]; var last := Map.SHIP if Specs.ALL[id].has("hook") else Map.LAND - 1; var a := rng.randi_range(0, last); var b := (a + rng.randi_range(1, last)) % (last + 1)
+		if a != Map.BIG and b != Map.BIG and rng.randf() < 0.6: b = Map.BIG          # long sea crossings take long: favour the middle
+		Settings.d.plane = id; Settings.d.airport = a; Settings.d.to = b; Settings.d.start = ["Runway", "Air"][rng.randi() % 2]; Settings.d.tod = ["Morning", "Midday", "Sunset", "Night"][rng.randi() % 4]; Settings.d.weather = ["Clear", "Rain", "Storm"][rng.randi() % 3]
+		main.apply(); main.start(); main.cam_i = rng.randi() % 4; n += 1; await wait(0.5); var f = main.f
+		if f.contact > 0: f.throttle = 1.0; f.parking = false
+		if Map.is_ship(a) and f.cat == 1: f.throttle = 1.0; await wait(1.0); main.launch()
+		var up := 0.0
+		while f.agl < 60.0 and up < 90.0 and main.state == main.FLY:
+			await wait(0.5); up += 0.5; if f.contact == 0 and f.agl > 15.0: f.gear_down = false
+			if f.V > f.s.vr: Input.action_press("pitch_up")          # rotate, as a player would
+		Input.action_release("pitch_up")
+		main.ap_land = not Map.is_ship(b); main.toggle_ap(); var w := 0.0
+		while w < 900.0 and main.state == main.FLY and main.pilot != null: await wait(1.0); w += 1.0
+		var out: String = "landed" if main.pilot == null and f.contact > 0 and f.V < 2.0 else f.crashed if f.crashed != "" else "handed over" if main.pilot == null else "still flying"
+		if out == "landed": landed += 1
+		nodes.append(main.world.forests.reduce(func(c, q): return c + q.get_child_count(), 0)); mem.append(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
+		print("  %2d  %-9s %-14s -> %-14s %-8s %-7s %-6s %s  (tree nodes %d, %.0f MB)" % [n, Specs.ALL[id].short, Map.ISLANDS[a].name, Map.ISLANDS[b].name, Settings.d.start, Settings.d.tod, Settings.d.weather, out, nodes[-1], mem[-1]])
+	Engine.time_scale = 1.0; Engine.physics_ticks_per_second = 120
+	print("soak: %d flights, %d landed by themselves, tree nodes %d -> %d, memory %.0f -> %.0f MB" % [n, landed, nodes[0], nodes[-1], mem[0], mem[-1]])
+
 ## Starts every plane everywhere in every way and lets it fly itself a while. Anything odd is printed.
 func sweep(only: String):
 	Settings.d.hints = true; Settings.d.traffic = true; var bad_ := 0; Engine.time_scale = 3.0; Engine.physics_ticks_per_second = 360; Engine.max_physics_steps_per_frame = 48

@@ -37,3 +37,24 @@ How: menu pages (pause, settings, controls, missions) in three window sizes; clo
 | 9 | The pause and result pages covered the flight display | The instruments step aside while a menu page is open |
 | 10 | The car parks in front of the terminal were laid over its road | Car parks and hotels moved beyond the road |
 | 11 | The airport's mown lawn was painted over that road, so it could not be seen at all | The lawn ends behind the terminal |
+
+## Round 4
+
+How: everything changed since 1.5 read through line by line; towers checked for being solid; the game left to play itself (random plane, route, time and weather, the autopilot flying) to look for errors and leaks.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 12 | Forest tiles were planted as you flew but never let go. Meridian is four times larger than the other islands, so a long low flight over it could collect well over a thousand tree groups | Trees far behind the camera are let go and planted again on return; a test flies across the island and back, now at most about 210 groups at once |
+| 13 | Starting a flight, or leaving the cockpit, showed the previous flight's engine and map screens for a moment | All three screens redraw at once when they come into view |
+
+Checked and fine: map, traffic and flight changes since 1.5 (heights match the ground drawing, runway names L/C/R match each direction, old saved settings stay valid); every tower is solid and flying into one is a crash; the self-playing runs had no errors.
+
+## Round 5
+
+How: every cockpit's screens by day, at sunset and at night; the menus with keyboard or gamepad only; the frame rate measured part by part.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 14 | The metal frames and screws round the three outside screens were drawn again every frame, about 4 fps on a small graphics chip | They are painted into the screens' pictures. The outside view is now as fast as in 1.5 (43 against 44 fps here, with fewer slow frames), the city 46 fps |
+
+Checked and fine: every cockpit by day and night; up, down, left and right reach every plane, option and both route lists from the Fly button, so the menu works without a mouse.

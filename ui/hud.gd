@@ -5,27 +5,33 @@ var mode_easy := true; var trim := 0.0; var dest := 1
 var clock := ""; var job := ""; var late := false; var ap_line := ""; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
 var msg := ""; var msg_t := 0.0; var hint := ""; var fps := 0.0
 var shade := true; var font: Font; var bold: Font; var screens := []; var turn := 0
-const SH := Color(0, 0, 0, 0.45); const TALL := 264.0; const GAP := 30.0
+const EDGE := 24.0; const SH := Color(0, 0, 0, 0.45); const TALL := 264.0; const GAP := 30.0
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; font = Kit.font(); bold = Kit.font(true)
 	if get_script().resource_path.ends_with("displays.gd"): return
 	# each one is drawn into its own picture when it changes; putting those on the screen costs almost nothing
 	for k in [["pfd", 400.0], ["eng", 304.0], ["map", 400.0]]:
-		var vp := SubViewport.new(); vp.size = Vector2i(int(k[1] * 1.4), 560); vp.size_2d_override = Vector2i(int(k[1]), 400); vp.size_2d_override_stretch = true; vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp); pics.append(vp)
-		var d = load("res://ui/displays.gd").new(); d.kind = k[0]; d.size = Vector2(k[1], 400.0); vp.add_child(d); screens.append(d)
+		var w: float = k[1] + 2.0 * EDGE; var vp := SubViewport.new(); vp.size = Vector2i(int(w * 1.4), int((400.0 + 2.0 * EDGE) * 1.4)); vp.size_2d_override = Vector2i(int(w), int(400.0 + 2.0 * EDGE)); vp.size_2d_override_stretch = true
+		vp.transparent_bg = true; vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp); pics.append(vp)
+		var frame := Control.new(); frame.size = Vector2(w, 400.0 + 2.0 * EDGE); frame.draw.connect(func(): Kit.bezel(frame, Rect2(EDGE, EDGE, k[1], 400.0))); vp.add_child(frame)          # the metal frame is part of the picture: drawn with it, not every frame
+		var d = load("res://ui/displays.gd").new(); d.kind = k[0]; d.position = Vector2(EDGE, EDGE); d.size = Vector2(k[1], 400.0); vp.add_child(d); screens.append(d)
 	resized.connect(queue_redraw)
 var pics: Array[SubViewport] = []
 ## Flight display on the left, engines and map on the right. In a narrow window they shrink so the middle stays free.
 func _screens():
 	var k := clampf(size.x / 1280.0, 0.62, 1.0) * TALL / 400.0; var y := size.y - GAP - 400.0 * k; var x := size.x - GAP - 400.0 * k
-	for i in 3: var r := Rect2([GAP, x - 34.0 - 304.0 * k, x][i], y, screens[i].size.x * k, 400.0 * k); Kit.bezel(self, r); draw_texture_rect(pics[i].get_texture(), r, false)
+	for i in 3: var r := Rect2([GAP, x - 34.0 - 304.0 * k, x][i], y, screens[i].size.x * k, 400.0 * k); draw_texture_rect(pics[i].get_texture(), r.grow(EDGE * k), false)
 func say(s: String, t := 4.0): msg = s; msg_t = t
 static func speed(v: float) -> String: return "%d km/h" % roundi(v * 3.6) if Settings.d.metric else "%d kt" % roundi(v * 1.9438)
-var since := 0.0
+var since := 0.0; var shown := false; var last_f: FlightModel
 var widths := {}
 func tick(dt: float):
 	msg_t = maxf(msg_t - dt, 0.0); since += dt
+	if full and (not shown or f != last_f):          # screens coming into view, or a new flight: all three at once, not the last flight's
+		shown = true; last_f = f
+		for i in 3: screens[i].m = m; screens[i].queue_redraw(); pics[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+	shown = shown and full
 	# the nose-view ladder must match the horizon every frame; the rest is fine at about 25 Hz
 	if glass or mouse_fly or tip != "" or since > 0.05:
 		if since > 0.05:

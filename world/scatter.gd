@@ -5,7 +5,7 @@ const PER := 24
 var idx := 0
 var dens: PackedByteArray
 var palms := false; var snowy := false
-var tiles := {}
+var gone := Vector2i(-999, 0); var tiles := {}            # tile -> its tree nodes, or [] while they are being planted
 var meshes := []
 var jobs := []
 var last := Vector3i(-999, 0, 0)
@@ -56,9 +56,10 @@ func _palm() -> ArrayMesh:
 
 func update(cam: Vector3):
 	if not jobs.is_empty() and WorkerThreadPool.is_task_completed(jobs[0][0]):
-		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); _show(j[1])
+		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); if tiles.has(j[2]): tiles[j[2]] = _show(j[1])
 	var o := Map.origin(idx); var cx := floori((cam.x - o.x) / T); var cz := floori((cam.z - o.y) / T)
 	var r := ceili(reach / T); var top := int(Map.size(idx) / T) - 1
+	if Vector2i(cx, cz) != gone: gone = Vector2i(cx, cz); _forget(cx, cz, r)          # also when flying away from the island
 	if cx < -r or cz < -r or cx > top + r or cz > top + r: return
 	if cx == last.x and cz == last.y and r == last.z: return
 	if reach <= 0.0 or cam.y > reach + 1500.0 or jobs.size() > 6: return
@@ -68,11 +69,17 @@ func update(cam: Vector3):
 				if maxi(absi(x - cx), absi(z - cz)) != ring or x < 0 or z < 0 or x > top or z > top: continue
 				var k := Vector2i(x, z)
 				if tiles.has(k): continue
-				tiles[k] = true
+				tiles[k] = []
 				var out := [PackedFloat32Array(), PackedFloat32Array()]
-				jobs.append([WorkerThreadPool.add_task(_plant.bind(x, z, o, out)), out])
+				jobs.append([WorkerThreadPool.add_task(_plant.bind(x, z, o, out)), out, k])
 				if jobs.size() > 6: return
 	last = Vector3i(cx, cz, r)
+## Trees far behind are let go, so a long flight over the big island does not keep collecting them.
+func _forget(cx: int, cz: int, r: int):
+	for k in tiles.keys():
+		if maxi(absi(k.x - cx), absi(k.y - cz)) <= r + 3 or tiles[k].is_empty(): continue          # near, or still being planted
+		for n in tiles[k]: n.queue_free()
+		tiles.erase(k)
 
 func _exit_tree():
 	for j in jobs: WorkerThreadPool.wait_for_task_completion(j[0])
@@ -102,7 +109,8 @@ func _plant(tx: int, tz: int, o: Vector2, out: Array):
 			bufs[1 if con else 0].append_array(PackedFloat32Array([cs, 0, sn, wx, 0, s, 0, h - 0.6, -sn, 0, cs, wz, col.r * 1.35, col.g * 1.35, col.b * 1.35, 1]))
 	out[0] = bufs[0]; out[1] = bufs[1]
 
-func _show(out: Array):
+func _show(out: Array) -> Array:
+	var made := []
 	for m in 2:
 		if out[m].is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = meshes[m]
@@ -110,4 +118,5 @@ func _show(out: Array):
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 3000.0
-		add_child(mi)
+		add_child(mi); made.append(mi)
+	return made
