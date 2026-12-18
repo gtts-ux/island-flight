@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "pits", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "trees", "pits", "skins", "traffic", "replay", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -46,6 +46,49 @@ func _pits():
 		var ks := seen.keys(); ks.sort()
 		for k in ks: print("    %s  x%d  leaves the cockpit at %s" % [k, seen[k][0], seen[k][1].snapped(Vector3.ONE * 0.01)])
 		ok(holes.is_empty(), "%s cockpit has no holes (%d of %d lines of sight escape)" % [s.title, holes.size(), n * (3 if fighter else 2)]); c.free(); if body: body.free()
+
+## No gaps in the planes' skins: from points inside each body, every line of sight has to end on the plane.
+## A line that gets out is a gap you could see through, or into the body, from outside.
+func _skins():
+	var n := 6000; var dirs := []
+	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
+	for run in Specs.ALL.keys() + ["conc droop"]:
+		var id: String = run.split(" ")[0]; var body := PlaneModel.new().build(id); var parts := []; var box := AABB()
+		if run.ends_with("droop"):      # Concorde's nose down, as for take-off and landing
+			for h in body.hinges:
+				if h[3] == "nose": var a := -deg_to_rad(Specs.ALL[id].droop); h[0].transform = Transform3D(Basis(h[1], a), h[2].origin + PlaneModel.NOSE - Basis(h[1], a) * PlaneModel.NOSE)
+		for mi in body.find_children("*", "MeshInstance3D", true, false):
+			var shown := true; var up: Node = mi
+			while up != body: shown = shown and up.visible; up = up.get_parent()
+			if mi.mesh == null or not shown or mi.mesh is QuadMesh or mi in body.flames or mi == body.vapour or mi.mesh.get_faces().size() == 0: continue      # lights and flames are not skin
+			var xf := Transform3D(); var nd: Node = mi
+			while nd != body: xf = nd.transform * xf; nd = nd.get_parent()
+			parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse()]); box = box.merge(xf * mi.mesh.get_aabb()) if box.size != Vector3.ZERO else xf * mi.mesh.get_aabb()
+		var hit := func(o: Vector3, d: Vector3) -> float:
+			var best := INF
+			for q in parts:
+				var h: Dictionary = q[0].intersect_ray(q[1] * o, q[1].basis * d)
+				if not h.is_empty(): best = minf(best, (q[1].affine_inverse() * h.position).distance_to(o))
+			return best
+		var inside := []; var holes := {}; var count := 0
+		for k in 60:
+			var z: float = box.position.z + box.size.z * (k + 0.5) / 60.0; var top: float = box.end.y + 1.0; var bot: float = box.position.y - 1.0
+			var a: float = hit.call(Vector3(0, top, z), Vector3.DOWN); var b: float = hit.call(Vector3(0, bot, z), Vector3.UP)
+			if a == INF or b == INF: continue
+			var p := Vector3(0.023, ((top - a) + (bot + b)) * 0.5, z)      # a little off the middle: a line along it would pass exactly through the tip of a cone
+			if (top - a) - (bot + b) < 0.6: continue      # not in the last sliver of a tapering tail
+			var shut := true
+			for d in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]:
+				if hit.call(p, d) == INF: shut = false
+			if shut: inside.append(p)
+		for p in inside:
+			for d in dirs:
+				if hit.call(p, d) == INF:
+					count += 1; var key := "from (%.1f, %+.1f, %+.1f): %+4d deg round, %+3d deg up" % [p.x, p.y, p.z, roundi(rad_to_deg(atan2(-d.x, -d.z)) / 15.0) * 15, roundi(rad_to_deg(asin(d.y)) / 15.0) * 15]; holes[key] = holes.get(key, 0) + 1
+		var per := {}
+		for k in holes: var z: String = k.split(":")[0]; per[z] = per.get(z, 0) + holes[k]
+		for z in per: print("    %s: %d lines get out, e.g. %s" % [z, per[z], holes.keys().filter(func(k): return k.begins_with(z + ":")).slice(0, 3)])
+		ok(inside.size() > 10 and count == 0, "%s%s skin has no gaps (%d points inside, %d lines of sight get out)" % [Specs.ALL[id].title, " with the nose down" if run.ends_with("droop") else "", inside.size(), count]); body.free()
 
 ## Where a line of sight from the eye leaves the cockpit's box: tells where a hole is
 func _leave(e: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> Vector3:

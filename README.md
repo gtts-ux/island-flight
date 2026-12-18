@@ -150,7 +150,7 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 ```
 godot --headless --path . res://tests/test_flight.tscn
 godot --headless --path . res://tests/test_autopilot.tscn
-godot --headless --path . res://tests/test_world.tscn      # clock, other planes, missions, holes in the cockpits
+godot --headless --path . res://tests/test_world.tscn      # clock, other planes, missions, holes in the cockpits and in the planes' skins
 godot --path . -- --replay /tmp
 godot --path . -- --jobs /tmp      # a mission from start to end
 godot --path . -- --keys /tmp
@@ -163,6 +163,8 @@ godot --path . -- --cost city      # what each part of the picture costs
 godot --path . -- --sweep            # every plane started everywhere in every way
 godot --path . -- --around /tmp      # every plane from twelve sides, gear up and down
 godot --path . -- --ring /tmp        # every cockpit all the way round, one picture per plane
+godot --path . -- --cabinholes       # looks out from every spot in the cabins: sky may only show through windows
+godot --path . -- --closeup /tmp b747 x y z 3   # ten pictures around one spot on a plane
 godot --path . -- --soak 10          # plays by itself for 10 minutes and watches for leaks
 godot --path . -- --focus            # the menu with the keyboard only
 godot --path . -- --mapclick         # clicking places on the route map

@@ -40,7 +40,7 @@ func area(z: int, x0: float, x1: float, z0: float, z1: float, y0: float, y1 := I
 
 ## One window's length of wall with everything from the floor to the ceiling, right side, z from -CELL/2 to CELL/2.
 func _cell(window: bool) -> Shape:
-	var s := Shape.new(); var e := CELL * 0.5 + 0.0008; var y0: float = D.yw - 0.27; var y1: float = D.yw + 0.27; var IN := Vector3.LEFT
+	var s := Shape.new(); var e := CELL * 0.5 + 0.004; var y0: float = D.yw - 0.27; var y1: float = D.yw + 0.27; var IN := Vector3.LEFT
 	var ws: float = D.get("win", 1.0)
 	var strip := func(pts: Array, c: Color, out: Vector3):
 		for i in pts.size() - 1: s.quad([Vector3(pts[i].x, pts[i].y, -e), Vector3(pts[i].x, pts[i].y, e), Vector3(pts[i + 1].x, pts[i + 1].y, e), Vector3(pts[i + 1].x, pts[i + 1].y, -e)], c, out)
@@ -64,6 +64,10 @@ func _cell(window: bool) -> Shape:
 	for k in 2: s.rod(Vector3(x + 0.22 + k * 0.10, b + 0.03, 0), Vector3(x + 0.22 + k * 0.10, b - 0.006, 0), 0.022, 8, DARK if k else GLOW)
 	strip.call([Vector2(x + 0.04, t), Vector2(x + 0.16, t + 0.02)], CEIL, Vector3.UP); strip.call([Vector2(x + 0.16, t + 0.02), Vector2(x + 0.12, t + 0.07)], GLOW, IN)
 	strip.call([Vector2(x + 0.12, t + 0.07), Vector2(x * 0.82, D.ceil - 0.05), Vector2(x * 0.62, D.ceil)], CEIL, Vector3.DOWN)
+	# a backing strip just outside the wall where one window piece meets the next, so no seam ever lets light through
+	var back := [[], []]
+	for i in 25: var y: float = lerpf(lo, b, i / 24.0); back[0].append(Vector3(wx(y) + 0.004, y, e - 0.03)); back[1].append(Vector3(wx(y) + 0.004, y, e + 0.004))
+	s.grid(back, false, WALL, IN)
 	return s
 ## Both side walls from z0 to z1 in whole window cells. Returns where they really end.
 func sides(z: int, z0: float, z1: float, window := true):
@@ -136,6 +140,10 @@ func _caps(s: Shape, z: float):
 		var rows := [[], []]
 		for i in 9: var y: float = lerpf(D.yb, D.ceil, i / 8.0); rows[0].append(Vector3((D.xb - 0.04 if y < D.yt + 0.08 else lerpf(D.xb, D.xb * 0.62, (y - D.yt - 0.08) / (D.ceil - D.yt - 0.08))) * k, y, z)); rows[1].append(Vector3((wx(y) + 0.02) * k, y, z))
 		s.grid(rows, false, WALL, Vector3.BACK)
+		# and below the bins, where the window wall and the plain lining are drawn a little differently
+		var low := [[], []]
+		for i in 13: var y: float = lerpf(D.floor, D.yb, i / 12.0); low[0].append(Vector3((wx(y) - 0.045) * k, y, z)); low[1].append(Vector3((wx(y) + 0.02) * k, y, z))
+		s.grid(low, false, WALL, Vector3.BACK)
 ## Kitchen front. It faces the way `out` points, w wide, standing at p (middle of the bottom edge).
 func galley(s: Shape, p: Vector3, yaw: float, w: float, hh: float, deep := 0.6):
 	var t := Transform3D(Basis(Vector3.UP, yaw), p); var B := func(x: float, y: float, z: float, a: float, b: float, d: float, c: Color): s.box(t * Transform3D(Basis(), Vector3(x, y, z)), Vector3(a, b, d), c)

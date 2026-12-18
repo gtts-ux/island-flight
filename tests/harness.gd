@@ -8,6 +8,8 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--cabinholes": await cabin_holes()
+	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
 	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
@@ -58,6 +60,16 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## One place on a plane from eight sides and from above and below, gear up and down: -- --closeup <dir> <plane> x y z distance
+func closeup(dir: String, id: String, at: Vector3, R: float):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
+	Settings.d.plane = id; main.apply(); main.start(); main.cam_i = 2; main.hud.visible = false; main.set_physics_process(false); var f = main.f
+	for up in [false, true]:
+		f.pos = Vector3(0, 1500, 60000); f.q = Quaternion.IDENTITY; f.gear = 0.0 if up else 1.0; f.gear_down = not up; f.contact = 0; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q
+		for k in 10:
+			var a := TAU * k / 8.0; var e: Vector3 = Vector3(sin(a) * R, R * 0.25, cos(a) * R) if k < 8 else Vector3(0.01, R if k == 8 else -R, 0.0)
+			main.spy = [at + e, at]; await wait(0.3); await snap("%s/c_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
+	main.spy = []; main.set_physics_process(true)
 ## Approach to Meridian with the autopilot, printing frame times: for the hang found in the soak test
 func hang(id: String, cam: int, speed: float):
 	Settings.d.plane = id; Settings.d.airport = 0; Settings.d.to = int(OS.get_environment("TO")) if OS.has_environment("TO") else Map.BIG; Settings.d.start = "Air" if speed > 1.0 or OS.has_environment("AIR") else "Approach"; Settings.d.tod = "Midday"; Settings.d.weather = OS.get_environment("WX") if OS.has_environment("WX") else "Storm"; main.apply(); main.start(); main.cam_i = cam
@@ -267,6 +279,7 @@ func cabin(dir: String, plane: String, tod: String):
 	var v := [["pit", 0, -0.05, -15.6, 0.0, -0.1], ["door", 0, -0.05, -15.5, 3.1, 0.0], ["front", 0, -0.4, -14.2, 3.0, 0.0], ["lead", 0.8, -0.4, -14.1, 2.4, -0.1], ["aisle", 0, -0.4, -12.6, 3.14, 0.0], ["mid", 0, -0.4, -3.0, 3.3, -0.1], ["window", -0.13, -0.4, -1.5, 1.9, -0.35], ["back", 0, -0.4, 11.0, 3.14, 0.0], ["rear", 0, -0.4, 12.8, 0.0, 0.0], ["exit", 0.6, -0.4, 12.8, 1.57, 0.0], ["wing", -0.14, -0.4, -6.5, 2.0, -0.28], ["wingr", 0.14, -0.4, 5.0, -1.0, -0.28]]
 	if plane == "b747": v = [["pit", 0, 3.55, -26.0, 0.0, -0.1], ["door", 0, 3.55, -25.8, 3.14, -0.1], ["upper", 0, 2.9, -24.2, 3.14, 0.0], ["upback", 0, 2.9, -13.0, 0.0, 0.0], ["stairs", 0, 2.9, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["foyer", 0, -0.45, -7.0, 2.2, 0.0], ["doors", -0.8, -0.45, -13.4, 0.9, 0.0], ["first", -1.28, -0.45, -22.0, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["ecof", -1.28, -0.45, 9.0, -0.2, 0.0], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
 	if plane == "conc": v = [["pit", 0, -0.58, -26.7, 0.0, -0.1], ["door", 0, -0.58, -26.6, 3.1, 0.0], ["front", 0, -0.72, -24.6, 3.14, 0.0], ["aisle", 0, -0.72, -20.6, 3.14, 0.0], ["mid", 0, -0.72, -12.0, 0.0, 0.0], ["window", -0.13, -0.72, -15.0, 1.7, -0.45], ["doors", 0, -0.72, -8.4, 3.14, 0.0], ["second", 0, -0.72, -6.3, 3.14, 0.0], ["wing", -0.12, -0.72, 2.0, 2.3, -0.42], ["wingr", 0.12, -0.72, 4.0, -2.2, -0.45], ["low", -0.12, -0.72, 6.0, 1.75, -0.30], ["sign", 0, -0.72, -1.0, 0.0, 0.05], ["back", 0, -0.72, 10.4, 0.0, 0.0], ["kitchen", 0, -0.72, 9.6, 3.14, 0.0]]
+	if OS.has_environment("CABV"): var q: PackedFloat64Array = OS.get_environment("CABV").split_floats(","); v = [["probe", q[0], q[1], q[2], q[3], q[4]]]      # one view: x,floor y,z,yaw,pitch
 	var n := []
 	for p in v:
 		main.cabin.at = Vector3(p[1], p[2], p[3]); main.cabin.zone = 0; main.cabin.eye_y = INF; var g = main.cabin._find(main.cabin.at)
@@ -274,6 +287,59 @@ func cabin(dir: String, plane: String, tod: String):
 		else: print("no floor at ", p)
 		main.look = Vector2(p[4], p[5]); await wait(1.2); var t1 := Time.get_ticks_usec(); for k in 30: await get_tree().process_frame
 		print("%s  %.1f ms  %d draws  %d k tris" % [p[0], (Time.get_ticks_usec() - t1) / 30000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); await snap("%s/c_%s_%s.jpg" % [dir, plane, p[0]])
+## No holes in the cabins: from head height all over every floor, each line of sight has to end on the cabin
+## or the cockpit, or leave through a window.
+func cabin_holes():
+	var n := 1500; var dirs := []; var bad := 0
+	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
+	for plane in ["b737", "b747", "conc"]:
+		Settings.d.plane = plane; Settings.d.start = "Air"; Settings.d.tod = "Midday"; Settings.d.airport = 0; Settings.d.to = 1; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
+		main.stand(); var t0 := Time.get_ticks_msec()
+		while main.cabin == null and Time.get_ticks_msec() - t0 < 20000: await get_tree().process_frame
+		var c = main.cabin; var parts := []
+		for root in [c, main.pit]:
+			for mi in root.find_children("*", "GeometryInstance3D", true, false):
+				var xf := Transform3D(); var nd: Node = mi
+				while nd != root: xf = nd.transform * xf; nd = nd.get_parent()
+				if root == main.pit: xf = Transform3D(Basis(), main.f.s.eye) * xf
+				if mi is MeshInstance3D and mi.mesh and mi.mesh.get_faces().size():
+					parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse()])
+				elif mi is MultiMeshInstance3D:
+					var tm: TriangleMesh = mi.multimesh.mesh.generate_triangle_mesh()
+					for k in mi.multimesh.instance_count: parts.append([tm, (xf * mi.multimesh.get_instance_transform(k)).affine_inverse()])
+		var holes := {}; var count := 0; var eyes := 0
+		for ar in c.areas:
+			if ar[0] == 0: continue        # the cockpit has its own test
+			for zz in range(int(ceil(ar[3] / 0.6)), int(floor(ar[4] / 0.6)) + 1):
+				for xi in 3:
+					var e := Vector3(lerpf(ar[1], ar[2], (xi + 0.5) / 3.0), 0, zz * 0.6); e.y = lerpf(ar[5], ar[6], (e.z - ar[3]) / maxf(ar[4] - ar[3], 0.01)) + ar[7]; eyes += 1
+					var D: Dictionary = c.decks.main
+					for k in c.decks: if e.y > c.decks[k].floor and e.y < c.decks[k].ceil and k != "stairs": D = c.decks[k]
+					var blocked := func(d: Vector3) -> bool:
+						for q in parts:
+							if not q[0].intersect_ray(q[1] * e, q[1].basis * d).is_empty(): return true
+						return false
+					for d in dirs:
+						# a line that lands exactly on the edge between two triangles can slip through where the screen shows no gap:
+						# it counts only if lines turned a hair to either side get out too
+						if blocked.call(d) or blocked.call((d + Vector3(0.002, 0.0015, 0)).normalized()) or blocked.call((d - Vector3(0.0015, 0, 0.002)).normalized()): continue
+						# where it meets the hull: through a window is fine
+						var t := 0.0
+						while t < 40.0:
+							var p: Vector3 = e + d * t
+							if pow(p.x / D.a, 2.0) + pow((p.y - D.cy) / D.b, 2.0) >= 1.0: break
+							t += 0.01
+						var p: Vector3 = e + d * t; var ws: float = D.get("win", 1.0); var dz := absf(p.z - (floor(p.z / Cabin.CELL) + 0.5) * Cabin.CELL)
+						if absf(p.y - D.yw) < 0.21 * ws and dz < 0.15 * ws: continue
+						count += 1; var key := "%s around (%.1f, %.1f, %.1f) toward (%.2f, %.2f, %.2f), leaves at (%.1f, %.1f, %.1f)" % [plane, e.x, e.y, e.z, d.x, d.y, d.z, p.x, p.y, p.z]
+						var cell := "%s %.0f %.0f %.0f" % [plane, p.x * 2.0, p.y * 2.0, p.z]
+						if not holes.has(cell): holes[cell] = [0, key]
+						holes[cell][0] += 1
+		for k in holes: print("    x%d  %s" % [holes[k][0], holes[k][1]])
+		print("  %s %s cabin: %d places, %d lines of sight out of %d leave somewhere other than a window" % ["PASS" if count == 0 else "FAIL", plane, eyes, count, eyes * n])
+		if count: bad += 1
+		main._drop()
+	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Looking back at your own plane
 func back(dir: String):
 	for k in ["f16", "sr71"]:

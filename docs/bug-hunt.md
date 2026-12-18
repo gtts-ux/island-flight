@@ -140,3 +140,19 @@ How: every cockpit photographed all the way round on the runway (9 directions by
 The new test (`test_world.tscn -- pits`) now finds nothing in any of the five cockpits. Cockpit lighting baked again for the new shapes.
 
 Checked and fine: every cockpit control can still be clicked (149 checks); walking through the cabins. The white lines on the Blackbird's side windows in sunlight are scratches in the glass, there on purpose.
+
+# Outlines and physics, after 1.6.5
+
+Started 18 December 2026, from a request to check the outside of the planes and the flight physics.
+
+## Round 13
+
+How: a new test looks at every plane from the inside of its skin in 6,000 directions, and Concorde again with the nose drooped, listing any line that gets out through the skin. A second test stands in every walkable spot of the three cabins and looks 1,500 ways, listing lines that leave anywhere but a window. Then every plane flew eight stunts in both modes (full rolls, a loop, inverted, a stall, a spin, a climb to a stop, a power dive, five minutes of wild stick), each followed by a pull-out, plus a two-minute glide with the engines dead.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 25 | With Concorde's nose drooped for landing, a ring-shaped gap opened at the hinge, so you could see into the empty nose from outside | The drooping nose is closed at its back end |
+| 26 | In Concorde's cabin, thin slits of daylight showed at floor level at the front and back, where the window walls end | The plain wall below the windows now runs down to the floor there |
+| 27 | In the 747 cabin, at a few window joins, a hair-thin line of sky could show when looking along the wall | A strip behind each join, so neighbouring window pieces always overlap |
+
+Checked and fine: the 737, 747, F-16 and Blackbird skins have no gaps; no stunt in any plane, in either mode, breaks the numbers, spins without end or makes energy out of nothing; every plane flies level again after every stunt. Concorde needs much more height to pull out of a dive than the others, because like the real one it may pull only 2.5 g, and it needs reheat to climb out of a slow, nose-high mush: both are how the real aircraft behaves.

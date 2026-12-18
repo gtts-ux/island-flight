@@ -14,6 +14,7 @@ func _ready():
 	if "ship" in OS.get_cmdline_user_args(): _carrier(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "engines" in OS.get_cmdline_user_args(): _four_engines(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
+	if "stunts" in OS.get_cmdline_user_args(): _stunts(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "lanes" in OS.get_cmdline_user_args(): _lanes(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	var one := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # -- conc tests only that plane
 	for id in (one if one.size() else Specs.ALL.keys()):
@@ -280,3 +281,62 @@ func _carrier():
 		var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(Map.SHIP, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
 		for i in 120 * 30: a.update(f, 0, 0, 0, DT); f.step(DT)
 		ok(f.crashed != "", "%s cannot stop on it: %s" % [Specs.ALL[id].title, f.crashed])
+
+## Stunts and abuse, in both flying modes: nothing may break, spin forever or make energy out of nothing,
+## and every plane has to fly again when the stick is let go.
+func _sane(f: FlightModel) -> String:
+	for v in [f.pos, f.vel, f.w]:
+		if not (is_finite(v.x) and is_finite(v.y) and is_finite(v.z)): return "numbers went bad"
+	if absf(f.q.length() - 1.0) > 0.001: return "attitude came apart"
+	if f.w.length() > 8.0: return "turning %.1f rad/s" % f.w.length()
+	if f.V > 1400.0: return "speed %.0f m/s" % f.V
+	return ""
+func _stunts():
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]; print(s.title)
+		for easy in [true, false]:
+			var mode := "Easy" if easy else "Realistic"; var worst := ""; var gmax := 0.0; var gmin := 0.0
+			# each stunt: [name, start speed, start height, seconds, stick(t) -> [pitch, roll, yaw, throttle]]
+			var cruise: float = s.cruise if s.has("cruise") else 200.0
+			var stunts := [
+				["roll", cruise, 6000.0, 20.0, func(_t): return [0.0, 1.0, 0.0, 0.8]],
+				["loop", cruise * 1.2, 6000.0, 40.0, func(_t): return [1.0, 0.0, 0.0, 1.0]],
+				["inverted", cruise, 8000.0, 30.0, func(t): return [0.0, 1.0 if t < 3.0 else 0.0, 0.0, 0.9] if t < 3.0 else [-0.3, 0.0, 0.0, 0.9]],
+				["stall", cruise * 0.7, 6000.0, 60.0, func(_t): return [1.0, 0.0, 0.0, 0.0]],
+				["spin", cruise * 0.7, 8000.0, 40.0, func(_t): return [1.0, 1.0, 1.0, 0.0]],
+				["climb to a stop", cruise, 6000.0, 60.0, func(t): return [1.0 if t < 6.0 else 0.0, 0.0, 0.0, 0.3]],
+				["power dive", cruise, 14000.0, 30.0, func(_t): return [-1.0, 0.0, 0.0, 1.0]],
+				["wild stick", cruise, 9000.0, 300.0, func(t): return [sin(t * 1.7) * cos(t * 0.31), sin(t * 2.3 + 1.0), sin(t * 0.9), 0.5 + 0.5 * sin(t * 0.13)]],
+			]
+			for st in stunts:
+				var f := FlightModel.new(s, func(_x, _z): return -50.0); var a := Assist.new(); a.easy = easy
+				var room := 5000.0 if s.has("droop") else 0.0          # Concorde may pull only 2.5 g, like the real one: it needs far more height to pull out of a dive
+				f.place(Vector3(0, st[2] + room, 0), 90, st[1]); f.gear_down = false; f.gear = 0.0; f.flap_i = 0; f.flap = 0.0; f.air_time = 9.0; f.throttle = 0.8; f.n1 = 0.8
+				var t := 0.0; var bad_ := ""
+				while t < st[3] and bad_ == "" and f.crashed == "" and f.pos.y > 4500.0 + room:      # stop high enough to pull out
+					var c: Array = st[4].call(t); f.throttle = c[3]; a.update(f, c[0], c[1], c[2], DT); f.step(DT); t += DT; bad_ = _sane(f); gmax = maxf(gmax, f.nz); gmin = minf(gmin, f.nz)
+				# recover the way a pilot would: wings level first, then pull up to level flight, with power
+				var h0 := f.pos.y; var t0 := t; var back := -1.0
+				while t < t0 + 90.0 and bad_ == "" and f.crashed == "":
+					var bk := f.bank(); var roll := clampf(-bk * 1.2 - f.w.z * 0.0, -1.0, 1.0); var pitch := 0.0
+					var aim := clampf((f.V - cruise * 0.8) * 0.01, -0.17, 0.0)       # too slow: nose down a little to pick up speed first
+					if absf(bk) < deg_to_rad(45.0): pitch = clampf((aim - f.gamma()) * 2.5, -1.0, 1.0)
+					elif absf(bk) > deg_to_rad(120.0): pitch = -0.2       # upside down: don't pull towards the ground
+					f.throttle = 0.9; f.burner = f.V < cruise * 0.8 and s.get("ab", 0.0) > 0.0     # slow and deep on the drag curve: a real crew lights the reheat
+					if f.burner: f.throttle = 1.0
+					a.update(f, pitch, roll, 0.0, DT); f.step(DT); t += DT; bad_ = _sane(f)
+					if back < 0.0 and f.w.length() < 0.15 and absf(f.bank()) < deg_to_rad(20.0) and absf(f.gamma()) < deg_to_rad(8.0) and f.V > cruise * 0.75 and not f.stalled: back = t - t0; break
+				if bad_ != "" or f.crashed != "" or back < 0.0: worst += "  %s: %s" % [st[0], bad_ if bad_ != "" else f.crashed if f.crashed != "" else "never flew level again (h %.0f m, V %.0f, w %.2f, bank %.0f, path %.0f)" % [f.pos.y, f.V, f.w.length(), rad_to_deg(f.bank()), rad_to_deg(f.gamma())]]
+				elif "-v" in OS.get_cmdline_user_args(): print("    %s %s: flying again after %.1f s, %.0f m lower" % [mode, st[0], back, h0 - f.pos.y])
+			ok(worst == "", "%s: every stunt survives and recovers, g from %.1f to %.1f%s" % [mode, gmin, gmax, worst])
+			# with the engines off the plane may only lose energy: no lift from nowhere
+			var f := FlightModel.new(s, func(_x, _z): return -50.0); var a := Assist.new(); a.easy = easy
+			f.place(Vector3(0, 9000, 0), 90, cruise); f.gear_down = false; f.gear = 0.0; f.air_time = 9.0; f.throttle = 0.0; f.n1 = 0.0
+			for i in f.run.size(): f.run[i] = false
+			var e0 := f.pos.y * FlightModel.G + 0.5 * f.V * f.V; var e_min := e0; var gain := 0.0; var t := 0.0
+			while t < 120.0 and f.crashed == "" and f.pos.y > 200.0:
+				a.update(f, sin(t * 1.3), sin(t * 0.7), 0.3 * sin(t * 0.5), DT); f.step(DT); t += DT
+				var e := f.pos.y * FlightModel.G + 0.5 * f.V * f.V; e_min = minf(e_min, e); gain = maxf(gain, e - e_min)
+			ok(gain < 0.002 * e0, "%s: gliding with the engines off never gains energy (most it rose: %.0f J/kg of %.0f)" % [mode, gain, e0])
+
