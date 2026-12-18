@@ -11,6 +11,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	return [f, Assist.new()]
 func _ready():
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
+	if "ship" in OS.get_cmdline_user_args(): _carrier(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "engines" in OS.get_cmdline_user_args(): _four_engines(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "lanes" in OS.get_cmdline_user_args(): _lanes(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
@@ -275,7 +276,7 @@ func _carrier():
 		while t < 900 and f.crashed == "" and p.on: p.update(DT); if p.on: f.step(DT); t += DT
 		var L := p.loc(); var e: float = f.pos.y + s.wheels[1].y - 20.0 - (Map.aim(Map.SHIP) - L.x) * tan(Map.glide(Map.SHIP))
 		ok(p.event == "yours" and f.crashed == "" and absf(L.y) < 12 and absf(e) < 8 and f.gear > 0.98, "autopilot hands over %.0f m behind the ship, %.0f m off centre, %.0f m off the path, %.0f kt, after %.0f s %s" % [-L.x, L.y, e, f.ias() * 1.944, t, f.crashed])
-	for id in ["b737", "b747", "sr71"]:
+	for id in ["b737", "b747", "sr71", "conc"]:
 		var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(Map.SHIP, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
 		for i in 120 * 30: a.update(f, 0, 0, 0, DT); f.step(DT)
 		ok(f.crashed != "", "%s cannot stop on it: %s" % [Specs.ALL[id].title, f.crashed])

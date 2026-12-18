@@ -41,7 +41,8 @@ func _ready():
 			while qt < 400.0 and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
 			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 and (qp.phase == "done" or dest == Map.SHIP and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
 		# the same in a storm: it has to get down in one piece every time
-		for dest in ([0, 1] if s.b < 60 else [2, 3]):
+		for dest in ([0, 1, Map.BIG] if s.b < 60 else [2, 3, Map.BIG]):
+			if "storm" in OS.get_cmdline_user_args() and dest != Map.BIG: continue
 			for seed_ in 4:
 				var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); qa.easy = seed_ % 2 == 0; q.gusts = Gusts.new(seed_ * 7 + dest); q.gusts.power = 1.0
 				q.place(Map.to_world(dest, -14000, 1500 - 900 * seed_, 800), Map.ISLANDS[dest].hdg, 125.0); q.gear_down = false; q.gear = 0.0; q.throttle = 0.5; q.n1 = 0.5; q.air_time = 9.0; qa.was_ground = false

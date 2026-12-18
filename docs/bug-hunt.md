@@ -66,3 +66,5 @@ How: start-up timed against 1.5, part by part; Concorde flown with engines out o
 | # | What was wrong | Fixed |
 |---|---|---|
 | 15 | Starting the game took about 4 seconds longer than 1.5: the road lookup measured every road from every map cell (half a second), and all five cockpits were built before the menu (2.5 seconds, Concorde's new one included) | The road lookup only measures cells near a road (3 ms, the same result to the cell); only the chosen plane's cockpit is built before the menu, the others one by one while it is open |
+
+Also checked in round 6, all fine: Concorde flies on with one or two engines out on one side, like the 747; Concorde cannot stop on the carrier, like the other planes without a hook; every plane's autopilot lands at Meridian in four different storms; clicking places on the menu's route map sets the destination, swaps when you click the start, and offers the carrier only to the fighter.

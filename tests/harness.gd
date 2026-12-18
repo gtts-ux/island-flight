@@ -8,6 +8,7 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--mapclick": await mapclick()
 	elif a[0] == "--focus": await focus()
 	elif a[0] == "--soak": await soak(float(a[1]))
 	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
@@ -54,6 +55,17 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## Clicking places on the route map in the main menu
+func mapclick():
+	for plane in ["b737", "f16"]:
+		Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; main.go_menu(); await wait(0.5)
+		for i in Map.ISLANDS.size():
+			var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
+			var w := Map.to_world(i, 0, 0); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = main.menu._on_map(mp, Vector2(w.x, w.z)); var before: Array = [Settings.d.airport, Settings.d.to]
+			mp.gui_input.emit(e); await wait(0.2)
+			var want: Array = before if Map.is_ship(i) and plane != "f16" else ([before[1], before[0]] if i == before[0] else [before[0], i])
+			say([Settings.d.airport, Settings.d.to] == want, "%s: clicked %s, from %s to %s" % [plane, Map.ISLANDS[i].name, Map.ISLANDS[Settings.d.airport].name, Map.ISLANDS[Settings.d.to].name])
+
 ## The menu with the keyboard only: where focus goes with up, down, left and right from the Fly button
 func focus():
 	main.go_menu(); await wait(0.6); var vp := get_viewport(); var seen := {}
