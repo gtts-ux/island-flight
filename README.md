@@ -127,6 +127,11 @@ The WARNING button silences the current warning. Settings > Game turns the voice
 The fighter and the Blackbird bang when they pass Mach 1, with a cloud around the plane. Inside it is a thump. In the ground view the bang arrives late.
 It can happen again after slowing down below Mach 0.95.
 
+## Damage
+A wing tip that skims the sea throws up spray and drags the plane round. Dip it deeper, or hit the ground or a building, and the wing breaks where it meets the surface. The piece falls away.
+A broken wing gives less lift and pulls toward its side. With the outer third gone you can still fly: hold nearly full opposite aileron and some rudder, and keep above about 1.3 times landing speed. With half a wing gone it is barely controllable. Engine pods, the tail and the fin can be torn off too. In Easy the assist helps hold the wings level.
+Only the nose and cockpit hitting something ends the flight in a crash. A gentle landing with the gear up slides to a stop ("Belly landing"). A gentle landing on the sea floats ("Ditched in the sea"). Both end without a fire, and you can watch the replay.
+
 ## Autopilot
 Switch it on in the air with Z or the AP button. ROUTE flies to your destination, lines up and starts the descent. At 300 ft you take over and land.
 LAND (or X) lets it land and stop by itself. HOLD keeps the heading, height and speed on the three knobs. Moving the stick or throttle gives you control at once.
@@ -168,7 +173,9 @@ godot --path . -- --closeup /tmp b747 x y z 3   # ten pictures around one spot o
 godot --path . -- --soak 10          # plays by itself for 10 minutes and watches for leaks
 godot --path . -- --focus            # the menu with the keyboard only
 godot --path . -- --mapclick         # clicking places on the route map
-godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, voice, conc
+godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, voice, conc, stunts
+godot --headless --path . res://tests/test_flight.tscn -- damage     # wing tips in the sea, broken wings, belly landings, ditching, torn-off engines
+godot --path . -- --damage /tmp      # every plane with a broken wing and a lost engine, pieces falling
 godot --headless --path . res://tests/test_autopilot.tscn -- conc near storm      # storm landings at Meridian
 ```
 

@@ -71,7 +71,7 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 	# coordinate the turn, let the pedals add some slip
 	var rc: float = f.G / V * sin(bank) * cos(th) + 1.2 * (f.beta + yaw * 0.12)
 	var rdot: float = (rc + f.w.y) * 2.5
-	f.dr = clampf((s.I.y * rdot / (qS * s.b) - f.cn_free - f.cn_asym - s.Cnda * f.da) / s.Cndr, -1, 1)
+	f.dr = clampf((s.I.y * rdot / (qS * s.b) - f.cn_free - f.cn_asym - s.Cnda * f.da) / maxf(f.cndr(), 0.001), -1, 1)
 
 ## Give control back without a jump: the surfaces stay where the autopilot left them.
 func release(f: FlightModel):
@@ -79,6 +79,6 @@ func release(f: FlightModel):
 	ap = false; gamma_cmd = f.gamma(); trim = 0.0 if easy or f.s.fbw else clampf(f.de, -0.5, 0.5)
 
 func _pitch(f: FlightModel, qS: float, acc: float):
-	f.de = clampf((f.s.I.x * acc / (qS * f.s.c) - f.cm_free) / f.s.Cmde, -1, 1)
+	f.de = clampf((f.s.I.x * acc / (qS * f.s.c) - f.cm_free) / f.cmde(), -1, 1)
 func _roll(f: FlightModel, qS: float, acc: float):
-	f.da = clampf((f.s.I.z * acc / (qS * f.s.b) - f.cl_free) / f.s.Clda, -1, 1)
+	f.da = clampf((f.s.I.z * acc / (qS * f.s.b) - f.cl_free) / f.clda(), -1, 1)

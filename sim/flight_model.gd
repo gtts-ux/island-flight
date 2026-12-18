@@ -36,16 +36,38 @@ var stalled := false; var contact := 0; var rho := 1.225
 var comp := [0.0, 0.0, 0.0]; var wheel_h := [0.0, 0.0, 0.0]
 var last_sink := 0.0; var touched := false   # touched is set on landing, cleared by the reader
 var air_time := 0.0; var scraping := 0.0
+# ---- damage. cut: share of each half-span still there (left, right). lost: engines torn off. wreck: why the flight ended without a fire
+var cut := [1.0, 1.0]; var tail_ok := 1.0; var fin_ok := 1.0
+var lost := [false]; var wreck := ""; var wreck_sea := false; var wreck_t := 0.0; var slide := 0.0
+var wet := [0.0, 0.0]            # how deep each wing tip is in the water, m
+var events := []                 # what broke or splashed, for the picture and the sound: the game reads and clears it
+var pts := []                    # collision points with a kind each, worked out from s.body
+var dmg_k := 1.0                 # sets how hard a lost wing pulls, worked out once from the plane's own roll control
+var cut_l: float:
+	get: return cut[0]
+	set(x): cut[0] = x
+var cut_r: float:
+	get: return cut[1]
+	set(x): cut[1] = x
+var lost_mask: float:            # engines torn off as bits, so the replay can keep them
+	get:
+		var m := 0
+		for i in lost.size(): if lost[i]: m |= 1 << i
+		return float(m)
+	set(x):
+		for i in lost.size(): lost[i] = (int(x + 0.5) >> i) & 1 == 1
+var _cd := [0.0, 0.0]; var _dt := 1.0 / 120.0
 
 func _init(spec: Dictionary, g: Callable, p := Callable(), b := Callable()):
 	s = spec; ground = g; paved = p; blocked = b
-	for a in [thr, en1, run, spin]: a.resize(s.engines.size())
-	run.fill(true); spin.fill(1.0); thr.fill(0.0); en1.fill(0.0)
+	for a in [thr, en1, run, spin, lost]: a.resize(s.engines.size())
+	run.fill(true); spin.fill(1.0); thr.fill(0.0); en1.fill(0.0); lost.fill(false)
+	_classify()
 static func _avg(a: Array) -> float:
 	var t := 0.0
 	for x in a: t += x
 	return t / a.size()
-func lit(i: int) -> bool: return spin[i] > 0.97 and run[i]
+func lit(i: int) -> bool: return spin[i] > 0.97 and run[i] and not lost[i]
 func any_lit() -> bool:
 	for i in run.size():
 		if lit(i): return true
@@ -58,6 +80,7 @@ func place(p: Vector3, hdg_deg: float, speed := 0.0):
 	de = 0.0; da = 0.0; dr = 0.0; brake = 0.0; steer = 0.0; touched = false; air_time = 0.0; scraping = 0.0; contact = 0
 	throttle = 0.0; n1 = 0.0; flap = 0.0; run.fill(true); spin.fill(1.0); battery = true; parking = false; rev_lever = false; cn_asym = 0.0
 	chute = false; chute_k = 0.0; cat = 0; wire = 0.0; wire_no = 0
+	cut = [1.0, 1.0]; tail_ok = 1.0; fin_ok = 1.0; lost.fill(false); wreck = ""; wreck_sea = false; wreck_t = 0.0; slide = 0.0; wet = [0.0, 0.0]; events.clear(); _cd = [0.0, 0.0]
 
 func rest_height() -> float:      # CG height with the wheels settled
 	var main: float = s.mass * G * 0.46 / s.k[1]
@@ -78,7 +101,9 @@ func stall_deg() -> float: return s.stall - 2.0 * flap
 
 func step(dt: float):
 	if crashed != "": return
+	_dt = dt; _cd[0] = maxf(_cd[0] - dt, 0.0); _cd[1] = maxf(_cd[1] - dt, 0.0)
 	_systems(dt)
+	if wreck != "": _slide(dt); return
 	var B := Basis(q)
 	var air := vel; var aw := w          # movement through the air: different from over the ground when it is bumpy
 	if gusts and gusts.power > 0.0: gusts.step(dt, agl, pos.y, s.b); air -= gusts.wind; aw -= gusts.twist
@@ -99,28 +124,34 @@ func step(dt: float):
 	var sa := sin(alpha); var ca := cos(alpha)
 	var cl_lin: float = lift0() + s.CLa * alpha
 	var CL: float = (1.0 - sg) * cl_lin + sg * 2.0 * sa * absf(sa) * ca * 1.15
+	# ---- damage: a broken wing gives less lift, pulls toward its side and has weaker ailerons; no tail or fin takes the stability with it
+	var cl_dmg := 0.0; var cn_dmg := 0.0; var tk := tail_ok; var fk := fin_ok
+	if cut[0] < 1.0 or cut[1] < 1.0:
+		cl_dmg = dmg_k * (_lift_lost(cut[1], CL) - _lift_lost(cut[0], CL)); cn_dmg = 0.16 * s.CD0 * (cut[1] - cut[0])
+		CL *= 0.5 * (cut[0] * cut[0] + cut[1] * cut[1])
 	var hb := maxf(agl + 1.0, 0.5) * 16.0 / float(s.b)
 	var ge := hb * hb / (1.0 + hb * hb)
 	var CD: float = s.CD0 + s.K * ge * cl_lin * cl_lin * (1.0 - sg) + sg * 2.0 * sa * sa + s.gear_CD * gear + s.flap_CD * flap + s.brake_CD * spoil + 0.35 * beta * beta
+	CD += s.CD0 * (0.8 * (2.0 - cut[0] - cut[1]) + 0.6 * (1.0 - tk) + 0.3 * (1.0 - fk))
 	var dm := maxf(mach - s.mcrit, 0.0)
 	CD += minf(s.wave * dm * dm, s.wcap) / (1.0 + s.get("wfall", 0.0) * maxf(mach - 1.2, 0.0))
 	var F := Vector3.ZERO
 	if V > 0.5:
 		var vh := vb / V
 		F = Vector3.RIGHT.cross(vh).normalized() * (qbar * s.S * CL) - vh * (qbar * s.S * CD)
-		F.x -= qbar * s.S * s.CYb * beta
+		F.x -= qbar * s.S * s.CYb * beta * (0.5 + 0.5 * fk)
 	nz = F.y / (s.mass * G)
 	if chute_k > 0.0: F.z += qbar * s.get("chute", 0.0) * chute_k
 	# ---- moments
 	var p := -aw.z; var r := -aw.y
 	var iv := 0.5 / maxf(V, 8.0)
-	cm_free = s.Cm0 + s.Cma * clampf(alpha, -0.6, 0.6) + s.Cmq * aw.x * s.c * iv - 0.25 * sg * signf(alpha)
-	cl_free = s.Clb * beta + s.Clp * p * s.b * iv * (1.0 - 0.6 * sg)
-	cn_free = s.Cnb * beta + s.Cnr * r * s.b * iv
+	cm_free = s.Cm0 + s.Cma * (1.6 * tk - 0.6) * clampf(alpha, -0.6, 0.6) + s.Cmq * (0.2 + 0.8 * tk) * aw.x * s.c * iv - 0.25 * sg * signf(alpha)
+	cl_free = s.Clb * beta + s.Clp * p * s.b * iv * (1.0 - 0.6 * sg) + cl_dmg
+	cn_free = s.Cnb * (0.08 + 0.92 * fk) * beta + s.Cnr * (0.5 + 0.5 * fk) * r * s.b * iv + cn_dmg
 	var ctl := 1.0 - 0.45 * sg
-	var M := Vector3(qbar * s.S * s.c * (cm_free + s.Cmde * de * ctl),
-		-qbar * s.S * s.b * (cn_free + s.Cndr * dr + s.Cnda * da),
-		-qbar * s.S * s.b * (cl_free + s.Clda * da * ctl))
+	var M := Vector3(qbar * s.S * s.c * (cm_free + cmde() * de * ctl),
+		-qbar * s.S * s.b * (cn_free + cndr() * dr + s.Cnda * da),
+		-qbar * s.S * s.b * (cl_free + clda() * da * ctl))
 	# ---- engines
 	var T := 0.0; var yawT := 0.0
 	for i in thr.size():
@@ -164,6 +195,7 @@ func thrust_of(i: int) -> float:
 	var lapse := pow(rho / 1.225, 0.75) * (1.0 - 0.28 * minf(mach, 1.0)); var ram := 1.0
 	if s.has("ram"): ram = (1.0 + s.ram * maxf(mach - 0.8, 0.0) * (1.0 - smoothstep(45000.0, 75000.0, qbar))) * clampf((s.mne - mach) / 0.2, 0.0, 1.0)      # the intakes do the work at speed, up to a limit
 	var n: float = en1[i]; var top: float = s.thrust / thr.size()
+	if lost[i]: return -qbar * s.S * 0.008 / thr.size()          # a torn-off pylon drags
 	if not lit(i): return -qbar * s.S * 0.0035 / thr.size()      # windmilling drag
 	var t: float = top * (0.025 + 0.975 * n * n * (0.35 + 0.65 * n)) * lapse * ram
 	if s.reverse > 0.0 and reverse > 0.0: t = lerpf(t, -top * s.reverse * clampf(V / 35.0, 0, 1), reverse)
@@ -171,6 +203,7 @@ func thrust_of(i: int) -> float:
 
 func _systems(dt: float):
 	for i in thr.size():
+		if lost[i]: run[i] = false; thr[i] = 0.0
 		var go: bool = run[i] and (spin[i] > 0.97 or battery)        # a stopped engine needs the battery to start
 		spin[i] = move_toward(spin[i], 1.0 if go else 0.0, dt / (s.start_time if go else 7.0))
 		en1[i] = move_toward(en1[i], thr[i] if lit(i) else 0.0, s.spool * dt * (0.45 + en1[i]))
@@ -218,26 +251,144 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	at.y -= 0.0
 	add.call(f, at)
 
+# ---- damage
+## Each collision point gets a kind, once: nose, engine, fin, wing, tail or belly. Wings get a second point halfway out, so one can break nearer the body.
+func _classify():
+	pts.clear(); tips = [Vector3.ZERO, Vector3.ZERO]
+	var half: float = s.b * 0.5; var zmax := 0.0; var nose := 0
+	for i in s.body.size():
+		var v: Vector3 = s.body[i]; zmax = maxf(zmax, v.z)
+		if v.z < (s.body[nose] as Vector3).z: nose = i
+	for i in s.body.size():
+		var v: Vector3 = s.body[i]; var d := {p = v, kind = "belly", side = 0, eng = -1, mid = false}
+		var e := _engine_near(v.x)
+		if i == nose: d.kind = "nose"
+		elif v.y > 2.0 and v.z > 0.0: d.kind = "fin"
+		elif e >= 0: d.kind = "engine"; d.eng = e
+		elif absf(v.x) > 0.7 * half:
+			d.kind = "wing"; d.side = 0 if v.x < 0.0 else 1; tips[d.side] = v
+			pts.append({p = v, kind = "wing", side = d.side, eng = -1, mid = true})
+		elif absf(v.x) < 1.0 and v.z > 0.4 * zmax: d.kind = "tail"
+		if d.kind == "nose": pts.push_front(d)
+		else: pts.append(d)
+	_tune()
+func _engine_near(x: float) -> int:
+	var best := -1; var bd := 1.0
+	for i in s.engines.size():
+		var ex: float = s.engines[i]
+		if absf(ex) > 1.0 and absf(ex - x) < bd and absf(x) > 1.0: bd = absf(ex - x); best = i
+	return best
+## Tuned from the plane's own roll control, so that with the outer third of one wing gone, full roll power minus a little just holds the wings level at 1.3 times landing speed.
+func _tune():
+	var v: float = 1.3 * s.vref
+	var cl_ref: float = s.mass * G / (0.5 * 1.225 * v * v * s.S) / (0.5 * (1.0 + 4.0 / 9.0))      # the wing that is left has to make up the lift, at a higher angle
+	dmg_k = 0.85 * s.Clda * 0.5 * (1.0 + _ail(2.0 / 3.0)) / _lift_lost(2.0 / 3.0, cl_ref)
+static func _lift_lost(c: float, CL: float) -> float: return 0.5 * CL * (1.0 - c * c) * 0.25 * (1.0 + c)      # roll coefficient of the lift a broken wing no longer makes
+static func _ail(c: float) -> float: return clampf((c - 0.45) / 0.45, 0.0, 1.0)                                # the ailerons sit in the outer half of the wing
+func clda() -> float: return s.Clda * maxf(0.5 * (_ail(cut[0]) + _ail(cut[1])), 0.04)
+func cndr() -> float: return s.Cndr * fin_ok
+func cmde() -> float: return s.Cmde * (0.15 + 0.85 * tail_ok)
+func tip_at(side: int) -> Vector3: return pos + q * Vector3(tips[side].x * cut[side], tips[side].y, tips[side].z)
+## What the warning bar says, or an empty text
+func damage_text() -> String:
+	var s_ := []
+	if cut[0] < 0.99: s_.append("LEFT WING DAMAGED")
+	if cut[1] < 0.99: s_.append("RIGHT WING DAMAGED")
+	for i in lost.size(): if lost[i]: s_.append("ENGINE %d LOST" % (i + 1) if lost.size() > 1 else "ENGINE LOST")
+	if tail_ok < 0.5: s_.append("TAIL DAMAGED")
+	if fin_ok < 0.5: s_.append("FIN DAMAGED")
+	return "   ".join(s_)
+func is_broken() -> bool: return cut[0] < 0.99 or cut[1] < 0.99 or tail_ok < 0.5 or fin_ok < 0.5 or lost.has(true)
+func _ev(e: Dictionary): if events.size() < 64: events.append(e)
+func _tear(i: int, at: Vector3):
+	if lost[i]: return
+	lost[i] = true; run[i] = false; thr[i] = 0.0; en1[i] = 0.0; _ev({t = "engine", i = i, at = at, water = at.y < 1.0 and ground.call(at.x, at.z) < 0.0})
+func _break_wing(side: int, to: float, at: Vector3, water: bool):
+	to = clampf(to, 0.0, 1.0)
+	if to >= cut[side] - 0.02 or _cd[side] > 0.0: return
+	_ev({t = "wing", side = side, from = cut[side], to = to, at = at, water = water, v = vel}); cut[side] = to; _cd[side] = 0.3
+	for i in s.engines.size():          # an engine on the piece that went goes with it
+		var ex: float = s.engines[i]
+		if absf(ex) > 1.0 and (ex < 0.0) == (side == 0) and absf(ex) + 1.2 > to * s.b * 0.5: _tear(i, pos + q * Vector3(ex, -1.5, 0.0))
+func _tip_drag(p: Vector3, depth: float):       # a tip in the water drags, and turns the plane toward it
+	var vp := vel + q * w.cross(q.inverse() * (p - pos)); vp.y = 0.0
+	var f: Vector3 = -vp * vp.length() * (0.06 * s.S * depth)
+	vel += f / s.mass * _dt
+	var tq := (q.inverse() * (p - pos)).cross(q.inverse() * f)
+	w += Vector3(tq.x / s.I.x, tq.y / s.I.y, tq.z / s.I.z) * _dt
+func _wreck(why: String, sea: bool):
+	if wreck != "": return
+	wreck = why; wreck_sea = sea; wreck_t = 0.0; thr.fill(0.0); run.fill(false); _low = 0.0
+	for d in pts:
+		if d.kind in ["wing", "fin"] or d.kind == "engine" and lost[d.eng]: continue
+		_low = minf(_low, (d.p as Vector3).y)
+	_ev({t = "wreck", sea = sea, at = pos, v = V})
+func _slide(dt: float):                          # skimming or sliding to a stop, level, on its belly
+	wreck_t += dt
+	var h := Vector3(vel.x, 0.0, vel.z); var v := h.length()
+	v = maxf(v - ((3.0 + 0.006 * v * v) if wreck_sea else 5.5) * dt, 0.0)
+	vel = h.normalized() * v if h.length() > 0.01 else Vector3.ZERO
+	V = v; slide = 0.0 if wreck_sea else v; w = Vector3.ZERO; contact = 0 if wreck_sea else 3
+	var surf := maxf(float(ground.call(pos.x, pos.z)), 0.0)
+	pos.y = move_toward(pos.y, surf - _low - (0.35 if wreck_sea else 0.0), 6.0 * dt); pos += vel * dt
+	agl = pos.y - surf + s.wheels[1].y
+	var fw := q * Vector3.FORWARD; var fh := Vector3(fw.x, 0.0, fw.z)
+	if fh.length() > 0.2: q = q.slerp(Quaternion(Basis.looking_at(fh.normalized(), Vector3.UP)), minf(2.5 * dt, 1.0)).normalized()
+var tips := [Vector3.ZERO, Vector3.ZERO]; var _low := 0.0
+
 func _collide():
+	wet[0] = 0.0; wet[1] = 0.0
 	if agl > 60.0 and pos.y > 60.0 and not blocked.is_valid(): return
-	for b in s.body:
+	var dip_ok := 0.4 if s.b < 20.0 else 0.8
+	for d in pts:
+		var kind: String = d.kind; var b: Vector3 = d.p; var side: int = d.side; var fr := 1.0
+		if kind == "wing":
+			if d.mid:
+				if cut[side] < 0.56: continue
+				fr = 0.5; b = Vector3(b.x * 0.5, b.y, b.z)
+			else:
+				fr = cut[side]
+				if fr < 0.03: continue
+				b = Vector3(b.x * fr, b.y, b.z)
+		elif kind == "tail" and tail_ok < 0.5: continue
+		elif kind == "fin" and fin_ok < 0.5: continue
+		elif kind == "engine" and lost[d.eng]: continue
 		var p: Vector3 = pos + q * b
 		var g: float = ground.call(p.x, p.z)
-		if ship and p.y < g - 0.3 and ship.on_deck(p.x, p.z): _crash("Hit the ship"); return
-		if g < 0.0:
-			if p.y < 0.0: _crash("Crashed into the sea"); return
-		elif p.y < g:
-			# a gentle tail scrape is survivable in Easy
-			if forgiving and contact > 0 and p.y > g - 0.8 and vel.y > -4.0 and absf(bank()) < 0.2:
-				scraping = 1.0; w.x = minf(w.x, 0.0) if b.z > 0.0 else w.x
-				continue
-			if b.z > 5.0 and absf(b.x) < 0.1 and contact > 0: _crash("Tail strike")
-			elif absf(b.x) > 3.0 and contact > 0: _crash("Wing hit the ground")
-			elif gear < 0.98 and vel.y > -6.0 and absf(bank()) < 0.3: _crash("Landed without landing gear")
-			else: _crash("Hit the ship" if ship and ship.on_deck(p.x, p.z) else "Hit the ground")
-			return
-		if blocked.is_valid() and blocked.call(p): _crash("Hit a building" if ship == null or not ship.on_deck(p.x, p.z) else "Hit the ship"); return
-	if ground.call(pos.x, pos.z) < 0.0 and pos.y + s.wheels[1].y * gear < -0.5: _crash("Crashed into the sea")
+		var on_deck: bool = ship != null and ship.on_deck(p.x, p.z)
+		if on_deck and p.y < g - 0.3: _crash("Hit the ship"); return
+		var water := g < 0.0
+		var depth := (-p.y) if water else (g - p.y)
+		var bld := false
+		if depth <= 0.0:
+			if blocked.is_valid() and blocked.call(p): bld = true; depth = 0.3
+			else: continue
+		var what := "Hit the ship" if on_deck else "Hit a building" if bld else "Crashed into the sea" if water else "Hit the ground"
+		# a gentle tail scrape is survivable in Easy
+		if forgiving and contact > 0 and not water and not bld and depth < 0.8 and vel.y > -4.0 and absf(bank()) < 0.2:
+			scraping = 1.0; if b.z > 0.0: w.x = minf(w.x, 0.0)
+			continue
+		var sink := -vel.y
+		if kind == "tail" and depth < 0.5 and sink < 3.5 and not bld:       # a scrape: sparks and a nose-down nudge, nothing breaks
+			scraping = 1.0; w.x = minf(w.x, 0.0); continue
+		if kind == "nose": _crash(what); return
+		if kind == "belly":
+			if bld or sink >= 4.0 or absf(bank()) > 0.2 or pitch() > 0.35 or pitch() < -0.15:
+				_crash("Landed without landing gear" if not water and not bld and gear < 0.98 and sink < 6.0 and absf(bank()) < 0.3 else what); return
+			_wreck("Ditched in the sea" if water else "Belly landing", water); return
+		if kind == "wing" and water and depth < dip_ok: wet[side] = maxf(wet[side], depth); _tip_drag(p, depth); continue
+		if not bld and kind != "fin" and sink < 4.0 and absf(bank()) < 0.1 and pitch() < 0.35 and pitch() > -0.15:      # flat and slow: it lands on whatever hangs lowest
+			_wreck("Ditched in the sea" if water else "Belly landing", water); return
+		if sink > 9.0: _crash(what); return
+		if kind == "engine": _tear(d.eng, p)
+		elif kind == "tail": tail_ok = 0.0; _ev({t = "tail", at = p, water = water})
+		elif kind == "fin": fin_ok = 0.0; _ev({t = "fin", at = p, water = water})
+		elif kind == "wing":
+			var tilt := maxf(sin(bank()) * (1.0 if side == 1 else -1.0), 0.1)
+			_break_wing(side, fr - clampf(depth / (s.b * 0.5 * tilt), 0.05, 1.0), p, water)
+	if ground.call(pos.x, pos.z) < 0.0 and pos.y + s.wheels[1].y * gear < -0.5:
+		if -vel.y < 4.0 and absf(bank()) < 0.2 and pitch() < 0.35 and pitch() > -0.15: _wreck("Ditched in the sea", true)
+		else: _crash("Crashed into the sea")
 
 # ---- carrier gear. `ship` is the Map, set by the game when there is a ship to use
 var gusts: Gusts = null           # bumpy air, when there is any

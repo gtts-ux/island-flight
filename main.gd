@@ -16,6 +16,7 @@ var pits := {}; var pit: Cockpit; var bright := 0.8; var map_range := 14000.0; v
 var helped := false; var vstick := Vector2.ZERO; var mp := Vector2.ZERO; var rmb := false; var held = null; var held_v := 0.0; var held_y := 0.0; var moved := 0.0; var cz := 1.0; var back_to := Vector2.ZERO; var pan := 0.0
 var home := 0                      # the place we took off from, or are standing at
 var smoke: CPUParticles3D; var fire: CPUParticles3D; var boom: CPUParticles3D
+var spray := []; var splash_fx: CPUParticles3D; var sparks: CPUParticles3D; var debris := []; var wreck_t := 0.0
 var slow_n := 0; var fast_n := 0; var ft := 0.0; var ft_n := 0; var scale_k := 1.0; var gear_was := true; var was_air := false; var landed_said := false; var bodies := {}
 
 func _ready():
@@ -26,6 +27,9 @@ func _ready():
 	others = TrafficView.new(); add_child(others); others.setup()
 	add_child(cam); cam.far = 400000; cam.near = 2.0; cam.fov = 60; cam.current = true
 	smoke = _particles(Color(0.8, 0.8, 0.8, 0.35), 24, 1.6, 2.5, 7.0); boom = _particles(Color(0.16, 0.15, 0.145, 0.28), 60, 6.0, 26.0, 20.0); fire = _particles(Color(1.0, 0.45, 0.1, 0.9), 30, 1.1, 22.0, 18.0, true)
+	for k in 2: var sp := _particles(Color(1, 1, 1, 0.55), 60, 0.9, 12.0, 1.6); sp.one_shot = false; sp.explosiveness = 0.0; sp.spread = 28.0; sp.gravity = Vector3(0, -9.0, 0); sp.damping_min = 0.0; sp.damping_max = 0.0; spray.append(sp)
+	splash_fx = _particles(Color(1, 1, 1, 0.7), 70, 1.8, 22.0, 5.0); splash_fx.gravity = Vector3(0, -9.0, 0); splash_fx.spread = 55.0; splash_fx.damping_min = 0.0; splash_fx.damping_max = 4.0
+	sparks = _particles(Color(1.0, 0.75, 0.3, 1.0), 40, 0.5, 9.0, 0.35, true); sparks.one_shot = false; sparks.explosiveness = 0.0; sparks.spread = 60.0; sparks.gravity = Vector3(0, -9.0, 0); sparks.damping_min = 0.0; sparks.damping_max = 0.0
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
@@ -140,7 +144,7 @@ func spawn():
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
 	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
 	for k in lights: lights[k] = true
-	was_in = false; model.body_mat.set_shader_parameter("cut", -99.0)
+	was_in = false; model.body_mat.set_shader_parameter("cut", -1e9); _clear_debris()
 	_drop(); if fader: fader.kill()
 	veil.color.a = 0.0
 	if pit: pit.visible = false
@@ -445,6 +449,7 @@ func _physics_process(dt: float):
 		assist.update(f, stick.x, stick.y, stick.z, dt)
 	var held_by := f.wire > 0.0; var rest := f.cat
 	f.gusts.power = sky.bumps(); f.step(dt); if others.tr and others.tr.hit(f): f._crash("Hit another plane")
+	if not f.events.is_empty(): _hurt()
 	p1 = f.pos; q1 = f.q; film_t += dt
 	if film_t > 1.0 / Replay.RATE - 0.001 or f.crashed != "": film_t = 0.0; film.add(f, others.tr, world.time)
 	if job and job.update(f, dt, pilot != null): _mission_over()
@@ -457,6 +462,7 @@ func _physics_process(dt: float):
 	var al: Array = hud.alert(); snd.voice.update(f, al[0], hud.muted == al[1] and al[1] != "", dt)
 	_barrier(dt)
 	if f.crashed != "": _crash()
+	elif f.wreck != "" and (f.V < 0.8 or f.wreck_t > 25.0): _wreck_end()
 
 ## The sound barrier: a thump inside, a double bang outside, a late one for a camera on the ground.
 func _barrier(dt: float):
@@ -471,6 +477,42 @@ func _touchdown():
 	var r := f.last_sink
 	if f.hook and Map.on_deck(f.pos.x, f.pos.z): hud.say("On deck, %d ft/min" % int(r * 196.85), 3); return
 	hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
+## What broke this step: pieces fall off, the water flies up, and the autopilot lets go.
+func _hurt():
+	var said := ""
+	for e in f.events:
+		match e.t:
+			"wing":
+				debris_add(Debris.make(model, f, "wing", Map.height, e.side, e.from, e.to)); said = "%s WING DAMAGED" % ("LEFT" if e.side == 0 else "RIGHT")
+				snd.one("crash", -9.0, 1.6); shake = maxf(shake, 0.9)
+				if e.water: _splash(e.at, 1.0)
+				else: sparks.position = e.at; sparks.restart(); sparks.emitting = true
+			"engine":
+				var bit := model.bit_of(f, e.i)
+				if bit >= 0 and model.gone_e.size() > bit and model.bit_all_lost(f, bit): debris_add(Debris.make(model, f, "engine", Map.height, bit))
+				said = "ENGINE %d LOST" % (e.i + 1) if f.s.engines.size() > 1 else "ENGINE LOST"; snd.one("crash", -12.0, 1.9); shake = maxf(shake, 0.7)
+				if e.water: _splash(e.at, 0.8)
+			"tail": debris_add(Debris.make(model, f, "tail", Map.height)); said = "TAIL DAMAGED"; snd.one("crash", -9.0, 1.4); shake = maxf(shake, 0.9); if e.water: _splash(e.at, 0.8)
+			"fin": debris_add(Debris.make(model, f, "fin", Map.height)); said = "FIN DAMAGED"; snd.one("crash", -10.0, 1.5); shake = maxf(shake, 0.8); if e.water: _splash(e.at, 0.7)
+			"wreck":
+				snd.one("thump", -3.0, 0.8); shake = maxf(shake, 1.1)
+				if e.sea: _splash(e.at, 1.4); snd.one("rain", -4.0, 0.6)
+	f.events.clear()
+	if said != "": hud.say(said, 4); _ap_off("a part broke off")
+func debris_add(d: Debris):
+	d.splash.connect(func(at: Vector3, power: float): _splash(at, power)); add_child(d); debris.append(d)
+	debris = debris.filter(func(x): return is_instance_valid(x))
+func _clear_debris():
+	for d in debris: if is_instance_valid(d): d.queue_free()
+	debris.clear()
+func _splash(at: Vector3, power: float):
+	splash_fx.position = Vector3(at.x, 0.2, at.z); splash_fx.initial_velocity_max = 10.0 + 14.0 * power; splash_fx.initial_velocity_min = splash_fx.initial_velocity_max * 0.3; splash_fx.restart(); splash_fx.emitting = true
+	if power > 0.5: snd.one("thump", -8.0 - 4.0 * (1.0 - minf(power, 1.0)), 1.2)
+func _why() -> String: return f.crashed if f.crashed != "" else f.wreck
+## A flight that ended on the belly or in the water: no fire, the plane stays where it stopped.
+func _wreck_end():
+	_drop()
+	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); look = Vector2.ZERO; shake = 0.4
 func _crash():
 	_drop()
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); model.visible = false; look = Vector2.ZERO; shake = 1.5
@@ -498,7 +540,7 @@ func replay():
 func _show(dt: float):
 	if show_on: show_t = minf(show_t + dt * show_v, film.length())
 	world.time = film.show(show_t, f, others.tr); p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q
-	var end: bool = kept.state == CRASHED and show_t >= film.length() - 0.02
+	var end: bool = kept.state == CRASHED and kept.f.crashed != "" and show_t >= film.length() - 0.02
 	if end and not blown:
 		for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
 		snd.one("crash", 2)
@@ -510,10 +552,22 @@ func end_replay():
 	f = kept.f; others.tr = kept.tr; state = kept.state; world.time = kept.time; hud.visible = kept.hud; cam_i = kept.cam_i; look = kept.look; p0 = kept.p[0]; p1 = kept.p[1]; q0 = kept.p[2]; q1 = kept.p[3]; cam_q = kept.cam_q; zoom = kept.zoom; since_crash = kept.since; tower = kept.tower
 	if cabin: cabin.visible = true
 	for i in 3: [boom, fire, smoke][i].visible = kept.spark[i] and i != 2
-	snd.quiet(); others.quiet(); model.visible = state != CRASHED; was_in = not inside(); get_tree().paused = kept.paused
-	menu.show_page("crash" if state == CRASHED else kept.page, f.crashed); kept = {}; _pointer()
+	snd.quiet(); others.quiet(); model.visible = not (state == CRASHED and f.crashed != ""); was_in = not inside(); get_tree().paused = kept.paused
+	menu.show_page("crash" if state == CRASHED else kept.page, _why()); kept = {}; _pointer()
 func next_show_cam(): cam_i = {0: 2, 2: 3, 3: 0}[cam_i]; look = Vector2.ZERO; _tower()
 
+## Water thrown up by a wing tip, and sparks from a belly that slides or a scraping wing
+func _fx(dt: float):
+	var live := state == FLY or state == CRASHED
+	for k in 2:
+		var em: CPUParticles3D = spray[k]; var on: bool = live and f.wet[k] > 0.0
+		if on: em.global_position = f.tip_at(k); em.initial_velocity_max = clampf(f.V * 0.2, 5.0, 20.0); em.initial_velocity_min = em.initial_velocity_max * 0.4; em.direction = Vector3(0, 1, 0.3)
+		em.emitting = on
+	var slide: bool = live and f.wreck != "" and not f.wreck_sea and f.slide > 2.0
+	if slide: sparks.global_position = f.pos + f.q * Vector3(0, f._low, 0); sparks.initial_velocity_max = clampf(f.slide * 0.2, 3.0, 12.0); sparks.initial_velocity_min = 1.0
+	if state == FLY and f.scraping > 0.0 and f.wreck == "" : sparks.global_position = f.pos + f.q * Vector3(0, -1.0, 6.0); sparks.initial_velocity_max = 5.0; sparks.initial_velocity_min = 1.0; slide = true
+	sparks.emitting = slide
+	if state == CRASHED and f.wreck != "": pass
 func _process(dt: float):
 	_pointer()
 	hud.modulate.a = 0.0 if menu.page != "" else 1.0          # pause and result pages stand where the flight display is
@@ -522,9 +576,10 @@ func _process(dt: float):
 	var a := Engine.get_physics_interpolation_fraction() if state == FLY else 1.0
 	var pos := p0.lerp(p1, a); var q := q0.slerp(q1, a)
 	model.transform = Transform3D(Basis(q), pos); model.powered = f.battery; model.pose(f, dt, world.look.night > 0.5)
+	_fx(dt)
 	if state == CRASHED:
 		since_crash += dt
-		if since_crash > 1.6 and menu.page == "": menu.show_page("crash", f.crashed); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if since_crash > 1.6 and menu.page == "": menu.show_page("crash", _why()); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# high up, only the plane stops casting: switching the light's shadow off would rebuild shaders mid-flight
 	model.cast(f.agl < (420.0 if model.casting else 380.0))
 	var beam := model.landing; world.sea_mat.set_shader_parameter("beam", beam.light_energy if beam.visible else 0.0)
@@ -535,7 +590,7 @@ func _process(dt: float):
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside())
 	var c := inside(); pit.visible = c
-	if c != was_in: was_in = c; model.body_mat.set_shader_parameter("cut", f.s.eye.z if c else -99.0)
+	if c != was_in: was_in = c; model.body_mat.set_shader_parameter("cut", f.s.eye.z if c else -1e9)
 	if c:
 		pit.transform = Transform3D(Basis(q) * Basis.from_scale(Vector3.ONE * Cockpit.K), cam.position - q * lean * Cockpit.K); pit.mat.set_shader_parameter("head", lean); pit.hover = held if held else _over()
 		if cabin: cabin.transform = Transform3D(pit.basis, cam.position - q * (f.s.eye + lean) * Cockpit.K); pit.visible = cabin.refresh(dt, f.s.eye + lean, Basis(q).inverse())
@@ -543,7 +598,7 @@ func _process(dt: float):
 	if state == FLY:
 		snd.update(f, c); snd.rain(sky.falling(), 2 if cabin else 1 if c else 0, f.V); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
-		hud.clock = Day.text(world.time); hud.job = "" if job == null else "%s   %s" % [job.def.name, Missions.clock(job.left())]; hud.late = job != null and job.left() < 60.0; hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.tick(dt)
+		hud.clock = Day.text(world.time); hud.job = "" if job == null else "%s   %s" % [job.def.name, Missions.clock(job.left())]; hud.late = job != null and job.left() < 60.0; hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.damage = f.damage_text(); hud.tick(dt)
 	_pace(dt)
 
 func _camera(dt: float, pos: Vector3, q: Quaternion):

@@ -1,16 +1,46 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde
-uniform float gloss = 0.28; uniform float cut = -99.0;       // from inside, the nose ahead of the pilot is left out
+uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 #include "res://world/reflect.gdshaderinc"
 global uniform float night;
+// Broken parts. pp is the place in the plane's own frame, so hinged flaps and ailerons are cut along with the wing.
+uniform mat4 plane_inv;
+uniform float damaged = 0.0;
+uniform vec2 cuts = vec2(1.0, 1.0);                          // share of each half span still there: left, right
+uniform vec4 wing_cfg = vec4(10.0, 2.0, -8.0, 8.0);          // half span, root (the body is never cut), wing from z to z
+uniform vec4 tail_cfg = vec4(100.0, 100.0, 100.0, 0.0);      // tail from z, fin above y, fin from z; for a wing piece: where it came off, as a share of the half span
+uniform vec2 gone = vec2(0.0, 0.0);                          // tail broken, fin broken
+uniform float piece = 0.0;                                   // 0: the plane; +-1: only the wing that fell off; 2: only the tail or fin; 3: only an engine
+uniform vec4 eng_a[4];                                       // centre x, centre y, from z, half width
+uniform vec4 eng_b[4];                                       // to z, top y, torn off, half height
 varying vec3 p;
-void vertex() { p = VERTEX; }
+varying vec3 pp;
+void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
 float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
 void fragment() {
 	if (VERTEX.z > -1.5 || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
+	float torn = 0.0;
+	if (damaged > 0.5) {
+		float n = texture(noise_tex, pp.zy * 0.55 + vec2(0.31, 0.7)).r - 0.5;
+		float ax = abs(pp.x); float side = pp.x < 0.0 ? cuts.x : cuts.y;
+		bool wz = pp.z > wing_cfg.z && pp.z < wing_cfg.w && ax > wing_cfg.y;
+		float dw = ax - max(side * wing_cfg.x + n * 0.9, wing_cfg.y);      // beyond the cut: positive
+		bool past = wz && side < 0.999 && dw > 0.0 && (piece == 0.0 || tail_cfg.w <= 0.0 || ax < tail_cfg.w * wing_cfg.x);
+		bool tl = gone.x > 0.5 && pp.z > tail_cfg.x + n * 0.7;
+		bool fn = gone.y > 0.5 && pp.y > tail_cfg.y + n * 0.5 && pp.z > tail_cfg.z;
+		bool en = false; float ed = 9.0;
+		for (int i = 0; i < 4; i++) {
+			vec2 r = (pp.xy - eng_a[i].xy) / vec2(eng_a[i].w, eng_b[i].w);
+			if (eng_b[i].z > 0.5 && dot(r, r) < 1.08 && pp.z > eng_a[i].z && pp.z < eng_b[i].x && pp.y < eng_b[i].y) { en = true; ed = 0.0; }
+		}
+		if (piece == 0.0) { if (past || tl || fn || en) discard; if (wz && side < 0.999) torn = 1.0 - smoothstep(0.04, 0.22 - n * 0.2, -dw); if (gone.x > 0.5) torn = max(torn, 1.0 - smoothstep(0.04, 0.2, tail_cfg.x - pp.z)); }
+		else if (piece == 3.0) { if (!en) discard; }
+		else if (piece == 2.0) { if (!(tl || fn)) discard; torn = tl ? 1.0 - smoothstep(0.04, 0.2, pp.z - tail_cfg.x) : 0.0; }
+		else { if (!(past && pp.x * piece > 0.0)) discard; torn = 1.0 - smoothstep(0.04, 0.22 - n * 0.2, dw); }
+	}
 	vec3 c = COLOR.rgb; float rough = gloss; float met = 0.0; vec3 e = vec3(0.0);
 	float g = texture(noise_tex, p.zy * 0.11 + p.x * 0.07).r;
 	if (mode == 1) {
@@ -126,5 +156,6 @@ void fragment() {
 			c *= mix(0.94, 1.03, g);
 		} else c *= mix(0.92, 1.04, g);
 	} else c *= mix(0.92, 1.04, g);
+	c = mix(c, vec3(0.025, 0.022, 0.02), torn * 0.92); rough = mix(rough, 0.95, torn);
 	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, met, SPECULAR);
 }

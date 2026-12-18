@@ -33,6 +33,7 @@ func _ready():
 	elif a[0] == "--back": await back(a[1])
 	elif a[0] == "--night": await night(a[1])
 	elif a[0] == "--boom": await barrier(a[1])
+	elif a[0] == "--damage": await damage(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] in ["--pit", "--ring", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
 		if a[0] == "--pit": await t.pics(a[1])
@@ -529,3 +530,19 @@ func keys(dir: String):
 	await carrier(dir)
 	var c := ConfigFile.new(); Settings.put("volume", 0.35); say(c.load(Settings.path) == OK and c.get_value("settings", "volume") == 0.35, "settings saved to disk")
 	Settings.rebind("gear", KEY_L); Settings.d.start = "Air"; main.start(); await wait(0.2); await tap("gear"); say(main.f.gear_down, "rebound key works"); Settings.reset_keys()
+
+## Every plane with a broken wing, a lost engine, spray and a falling piece, seen from outside: -- --damage <dir> [plane]
+func damage(dir: String, only: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
+	for id in Specs.ALL:
+		if only != "" and id != only: continue
+		Settings.d.plane = id; main.apply(); main.start(); main.cam_i = 2; await wait(0.5); var f = main.f; var R: float = f.s.chase * 0.8
+		for side in [0, 1]:
+			f._break_wing(side, 0.55, f.tip_at(side), false); f._cd = [0.0, 0.0]
+			if f.s.engines.size() > 1: f._tear(0 if side == 0 else f.s.engines.size() - 1, f.pos)
+			main._hurt(); await wait(0.2)
+			for k in 3:
+				var e: Vector3 = [Vector3(R * 0.6, R * 0.25, R * 0.7), Vector3(-R * 0.6, R * 0.3, R * 0.6), Vector3(0.01, R * 0.9, 0.0)][k]
+				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/d_%s_%d_%d.jpg" % [dir, id, side, k])
+			main.spy = []
+		f.cut = [1.0, 1.0]; f.lost.fill(false)

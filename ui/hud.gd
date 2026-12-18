@@ -146,9 +146,10 @@ func alert() -> Array:
 	if not f.s.fbw and absf(f.bank()) > deg_to_rad(42.0 if f.agl > 60 else 25.0): return ["bank_angle", "BANK ANGLE"]
 	if f.ias() > f.s.vne or f.mach > f.s.get("mne", 9.0): return ["overspeed", "OVERSPEED"]
 	return ["", ""]
-var muted := ""
+var muted := ""; var damage := ""
 func _warn(W: float, H: float):
 	var w := warning()
+	if damage != "": plate_(262.0 if full else 226.0, damage, 21, Color(1.0, 0.72, 0.30), Color(0.40, 0.17, 0.0, 0.92))
 	if w != muted: muted = ""
 	if w != "" and muted == "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.42: plate_(154.0 if full else 118.0, w, 25, Color(1.0, 0.75, 0.70), Color(0.62, 0.05, 0.03, 0.92))
 	if msg_t > 0: txt(Vector2(W * 0.5, 226 if full else 190), msg, 23, Color(1, 1, 1, minf(msg_t, 1)), 1, true)

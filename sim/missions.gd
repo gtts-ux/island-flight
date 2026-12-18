@@ -37,7 +37,7 @@ func update(f: FlightModel, dt: float, ap: bool) -> bool:
 	if f.contact > 0 and not was_contact and f.V > 25.0 and t > 1.0 and _there(f):      # every bounce counts
 		sink = maxf(sink, f.last_sink * 196.85); off = absf(Map.to_local(def.to, f.pos.x, f.pos.z).y); own = own and hands > 5.0; landed = true
 	was_contact = f.contact > 0
-	if f.crashed != "": return _end(false, f.crashed)
+	if f.crashed != "" or f.wreck != "": return _end(false, f.crashed if f.crashed != "" else f.wreck)
 	if def.has("mach"):
 		if f.mach >= def.mach: return _end(true)
 	elif landed and f.contact > 0 and f.V < 2.0 and _there(f) and Map.on_pavement(f.pos.x, f.pos.z): return _end(true)

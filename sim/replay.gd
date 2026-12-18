@@ -2,7 +2,7 @@ class_name Replay
 extends RefCounted
 # Remembers the last minute: where our plane and the others were, and how their moving parts stood.
 const RATE := 20.0; const KEEP := 60.0
-const PARTS := ["de", "da", "dr", "flap", "gear", "spoil", "ab", "hook_k", "chute_k", "steer", "V", "mach", "agl", "nz"]
+const PARTS := ["de", "da", "dr", "flap", "gear", "spoil", "ab", "hook_k", "chute_k", "steer", "V", "mach", "agl", "nz", "cut_l", "cut_r", "tail_ok", "fin_ok", "lost_mask"]
 var frames := []; var crash := ""
 func clear(): frames.clear(); crash = ""
 func length() -> float: return maxf((frames.size() - 1) / RATE, 0.0)

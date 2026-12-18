@@ -374,7 +374,9 @@ func _fighter(spy: bool):
 		st.quad([lip[10], lip[0], Vector3(0.36, -0.47, -1.0), Vector3(-0.36, -0.47, -1.0)], d, Vector3.BACK)
 		for s in [-1.0, 1.0]: st.quad([Vector3(0.36 * s, -0.20, -1.0), Vector3(0.39 * s, -0.21, -0.74), Vector3(0.39 * s, -0.47, -0.74), Vector3(0.36 * s, -0.47, -1.0)], d, Vector3(s, 0, 0)); st.rod(Vector3(0.36 * s, -0.20, -1.0), Vector3(0.375 * s, -0.215, -0.74), 0.02, 8, d)
 		st.rod(Vector3(-0.36, -0.20, -1.0), Vector3(0.36, -0.20, -1.0), 0.014, 8, d)
-	st.quad([Vector3(-0.455, -0.172, 0.30), Vector3(0.455, -0.172, 0.30), Vector3(0.36, -0.20, 1.3), Vector3(-0.36, -0.20, 1.3)], d, Vector3.UP)      # deck behind the seat
+	st.quad([Vector3(-0.46, -0.175, 0.30), Vector3(0.46, -0.175, 0.30), Vector3(0.46, -0.19, 1.3), Vector3(-0.46, -0.19, 1.3)], d, Vector3.UP)      # deck behind the seat, out to the side walls
+	for s in [-1.0, 1.0]: st.quad([Vector3(0.46 * s, -0.19, 0.7), Vector3(0.46 * s, -0.19, 1.3), Vector3(0.46 * s, -1.12, 1.3), Vector3(0.46 * s, -1.12, 0.7)], d, Vector3(-s, 0, 0))      # and the walls go on under it
+	st.quad([Vector3(-0.46, -0.19, 1.3), Vector3(0.46, -0.19, 1.3), Vector3(0.46, -1.12, 1.3), Vector3(-0.46, -1.12, 1.3)], d, Vector3(0, 0, -1))      # closed at the back, down to the floor
 	walls = [[Vector3(-2, -2, -1), Vector3(-0.452, -0.175, 1)], [Vector3(0.452, -2, -1), Vector3(2, -0.175, 1)], [Vector3(-0.33, -0.42, -1.15), Vector3(0.33, -0.165, -0.63)], [Vector3(-1, -2, 0.79), Vector3(1, -0.15, 1.2)]]
 	if spy: walls.append([Vector3(-0.24, 0.34, -0.5), Vector3(0.24, 0.45, 0.36)])
 	cap_h = 0.010
@@ -421,7 +423,7 @@ func _fighter(spy: bool):
 		for z in [-0.48, -0.24, 0.0, 0.24]: st.pillow(Transform3D(Basis(), Vector3((0.418 if z > -0.3 else 0.392) * kk, -0.160, z)), Vector3(0.018, 0.018, 0.050), STEEL, 0.4, 7, 12)
 		var sw := panel(Vector3(0.4475 * kk, -0.335, -0.01), 0, -90.0 * kk); module(sw, 0, 0, 0.20, 0.08, cons); breakers(sw, 0, 0, 8, 2, 0.022, 0.030)
 	pipe([Vector3(-0.43, -0.36, 0.34), Vector3(-0.35, -0.39, 0.26), Vector3(-0.27, -0.49, 0.17), Vector3(-0.20, -0.55, 0.15), Vector3(-0.15, -0.53, 0.24)], 0.015, Color(0.07, 0.085, 0.06, 0.6), 10)      # oxygen hose
-	st.box(Transform3D(Basis(), Vector3(0, -1.1, -0.15)), Vector3(0.95, 0.02, 2.0), STEEL.darkened(0.6)); st.box(Transform3D(Basis(), Vector3(0, -0.75, -1.12)), Vector3(0.95, 0.8, 0.02), d)
+	st.box(Transform3D(Basis(), Vector3(0, -1.1, 0.1)), Vector3(0.95, 0.02, 2.5), STEEL.darkened(0.6)); st.box(Transform3D(Basis(), Vector3(0, -0.75, -1.12)), Vector3(0.95, 0.8, 0.02), d)
 	for s in [-1.0, 1.0]: st.box(Transform3D(Basis(), Vector3(0.40 * s, -0.75, -0.94)), Vector3(0.02, 0.8, 0.4), d); st.box(Transform3D(Basis(), Vector3(0, -0.55, 0.80)), Vector3(0.92, 0.8, 0.02), d)
 
 # ---- use

@@ -16,13 +16,21 @@ var body_mat: ShaderMaterial
 var paint: ShaderMaterial
 
 var near_eye := []                # parts around the pilot's head, never drawn in the cockpit view
+var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
+var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
+# Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.
+const CFG := {
+	b737 = {w = [17.15, 2.1, -8.0, 9.0], t = [10.0, 2.4, 7.0]}, f16 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b747 = {w = [32.2, 3.4, -14.0, 19.0], t = [20.0, 4.0, 14.0]},
+	sr71 = {w = [8.45, 1.95, -8.0, 12.0], t = [11.0, 1.6, 5.5]}, conc = {w = [12.8, 1.7, -20.0, 17.0], t = [21.0, 2.3, 4.0]},
+}
 func _mat(mode: int, gloss := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://planes/plane.gdshader")
 	m.set_shader_parameter("mode", mode); m.set_shader_parameter("gloss", gloss); m.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
-	return m
+	mats.append(m); return m
 
 ## Same paint, but a part of its own: the cabin camera leaves out everything that wears body_mat.
-func _twin(m: ShaderMaterial) -> ShaderMaterial: return m.duplicate()
+func _twin(m: ShaderMaterial) -> ShaderMaterial: var d: ShaderMaterial = m.duplicate(); mats.append(d); return d
+func _bit(cx: float, cy: float, z0: float, z1: float, rx: float, ry: float, ymax: float): eng_bits.append({cx = cx, cy = cy, z0 = z0, z1 = z1, rx = rx, ry = ry, ymax = ymax})
 
 func build(which: String) -> PlaneModel:
 	id = which
@@ -96,6 +104,7 @@ func _turbofan(st: Shape, o: Vector3, k: float, W: Color):
 		fan.quad([u0 * 0.24, u0 * 0.79, u1 * 0.79 + Vector3(0, 0, 0.2) * k, u1 * 0.24 + Vector3(0, 0, 0.14) * k], Color(0.16, 0.165, 0.175), Vector3.FORWARD)
 	fan.lathe(Vector3.ZERO, [[0.0, -0.42 * k], [0.14 * k, -0.28 * k], [0.27 * k, 0.02 * k]], 14, Color(0.10, 0.10, 0.11)); fan.lathe(Vector3.ZERO, [[0.0, 0.24 * k], [0.8 * k, 0.24 * k]], 18, Color(0.015, 0.015, 0.015), true)
 	var fn := fan.node(paint); fn.position = o + Vector3(0, 0, -1.05 * k); add_child(fn); fans.append(fn)
+	_bit(o.x, o.y, o.z - 2.0 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
 
 func _b737():
 	body_mat = _mat(1, 0.22)
@@ -251,7 +260,7 @@ func _sr71():
 		f.lathe(o, [[0.78, 0.0], [0.75, 0.06], [0.70, 0.9], [0.60, 1.6]], 28, Color(0.03, 0.03, 0.03), true)
 		f.lathe(o, [[0.0, -2.1], [0.20, -1.2], [0.40, -0.2], [0.50, 0.5], [0.46, 1.6]], 20, K)        # intake spike
 		f.lathe(o, [[0.72, 13.0], [0.62, 12.2], [0.52, 11.0], [0.0, 10.9]], 24, Color(0.05, 0.045, 0.04), true)
-		_flame(o + Vector3(0, 0, 12.7), 1.65)
+		_flame(o + Vector3(0, 0, 12.7), 1.65); _bit(o.x, 0.0, o.z - 2.2, o.z + 13.2, 0.98, 0.98, 1.0)
 		# fins stand on the engines and lean inwards; they turn as one piece
 		var fin := [[0.72, 3.2, 5.6, -0.02, 0.035], [1.1, 3.7, 5.1, -0.12, 0.04], [3.55, 6.6, 2.5, -0.78, 0.035]]
 		var sh := Shape.new(); sh.off = Vector3(0, 0.72, 6.4); sh.wing(fin, 0.80, 3.55, 0.0, 1.0, m, K, true); sh.wing([[0.4, 2.4, 7.0, 0.0, 0.04], [0.82, 2.9, 6.1, -0.03, 0.04]], 0.4, 0.82, 0.0, 1.0, m, K, true)
@@ -287,7 +296,7 @@ func _conc():
 		f.wing(wg, 0.0, 12.8, 0.0, 0.88, m, W); f.wing(wg, 0.0, 1.5, 0.88, 1.0, m, W); f.wing(wg, 3.3, 7.2, 0.88, 1.0, m, W); f.wing(wg, 12.2, 12.8, 0.88, 1.0, m, W)
 		_hinge(wg, 1.5, 3.3, 0.88, m, W, "elevon", wm); _hinge(wg, 7.2, 9.7, 0.88, m, W, "elevon", wm); _hinge(wg, 9.7, 12.2, 0.88, m, W, "elevon", wm)
 		var G := Color(0.40, 0.41, 0.42); var D := Color(0.02, 0.02, 0.022)
-		f.loft([[1.2, -1.86, 1.80, 0.64, 9.0], [2.0, -1.86, 1.84, 0.68, 9.0], [7.0, -1.80, 1.84, 0.70, 8.0], [12.4, -1.72, 1.80, 0.72, 6.0], [13.6, -1.70, 1.72, 0.70, 5.0]], 40, G, 3, 5.2 * m)
+		f.loft([[1.2, -1.86, 1.80, 0.64, 9.0], [2.0, -1.86, 1.84, 0.68, 9.0], [7.0, -1.80, 1.84, 0.70, 8.0], [12.4, -1.72, 1.80, 0.72, 6.0], [13.6, -1.70, 1.72, 0.70, 5.0]], 40, G, 3, 5.2 * m); _bit(5.2 * m, -1.86, 1.0, 15.4, 1.9, 0.8, -1.2)
 		for x in [4.3, 6.1]:
 			f.box(Transform3D(Basis(), Vector3(x * m, -1.86, 1.28)), Vector3(1.56, 1.08, 0.10), D); f.quad([Vector3((x - 0.78) * m, -1.50, 1.1), Vector3((x + 0.78) * m, -1.50, 1.1), Vector3((x + 0.78) * m, -2.05, 4.0), Vector3((x - 0.78) * m, -2.05, 4.0)], Color(0.15, 0.15, 0.16), Vector3.FORWARD)
 			var o := Vector3(x * m, -1.70, 0.0); f.lathe(o, [[0.70, 13.4], [0.69, 14.2], [0.60, 15.2]], 22, Color(0.20, 0.18, 0.16)); f.lathe(o, [[0.60, 15.2], [0.56, 14.4], [0.48, 13.6], [0.0, 13.5]], 22, Color(0.035, 0.03, 0.028), true); _flame(o + Vector3(0, 0, 14.9), 1.35)
@@ -335,7 +344,7 @@ func _beam(p: Vector3):
 func _process(dt: float):
 	blink += dt
 	for l in lamps:
-		if l[1] != "land" and not (powered and lights[l[1]]): l[0].visible = false; continue
+		if l[1] != "land" and not (powered and lights[l[1]]) or _past(l[0].position.x): l[0].visible = false; continue
 		match l[1]:
 			"nav": l[0].visible = true
 			"strobe": l[0].visible = fposmod(blink, 1.1) < 0.05 or (fposmod(blink, 1.1) > 0.13 and fposmod(blink, 1.1) < 0.18)
@@ -356,6 +365,53 @@ func parked():
 	set_process(false); _turn_fans(0.2)
 	for g in legs: g[1].position.y = 0.21
 	for x in flames + [chute, vapour]: if x: x.visible = false
+
+var lim := [1e9, 1e9]; var _on := false; var _key := ""; var gone_e := []
+func _past(x: float) -> bool: return absf(x) > lim[0 if x < 0.0 else 1]
+func _engine_at(f: FlightModel, x: float) -> int:
+	var e := 0
+	for j in f.s.engines.size():
+		if absf(f.s.engines[j] - x) < absf(f.s.engines[e] - x): e = j
+	return e
+## Broken wings, tail and engines: tells the paint what to leave out, and hides the lamps, flames and fans that went with them.
+func damage(f: FlightModel):
+	var hurt := f.is_broken()
+	if not hurt and not _on: return
+	_on = hurt
+	var key := "%s %s %s %s %s" % [f.cut[0], f.cut[1], f.tail_ok, f.fin_ok, f.lost_mask]
+	var inv := global_transform.affine_inverse()
+	for m in mats: m.set_shader_parameter("plane_inv", inv)
+	if key == _key: return
+	_key = key
+	var c: Dictionary = CFG[id]; var semi: float = c.w[0]
+	lim = [f.cut[0] * semi if f.cut[0] < 0.999 else 1e9, f.cut[1] * semi if f.cut[1] < 0.999 else 1e9]
+	var ea := PackedVector4Array(); var eb := PackedVector4Array(); gone_e = []
+	for i in 4:
+		if i < eng_bits.size():
+			var b: Dictionary = eng_bits[i]; var any := false; var all := true
+			for j in f.s.engines.size():
+				if absf(absf(f.s.engines[j]) - absf(b.cx)) < 1.3 and (f.s.engines[j] < 0.0) == (b.cx < 0.0): any = true; all = all and f.lost[j]
+			gone_e.append(any and all)
+			ea.append(Vector4(b.cx, b.cy, b.z0, b.rx)); eb.append(Vector4(b.z1, b.ymax, 1.0 if any and all else 0.0, b.ry))
+		else: ea.append(Vector4(0, 0, 0, 1)); eb.append(Vector4(0, 0, 0, 1))
+	for m in mats:
+		m.set_shader_parameter("damaged", 1.0 if hurt else 0.0); m.set_shader_parameter("cuts", Vector2(f.cut[0], f.cut[1])); m.set_shader_parameter("piece", 0.0)
+		m.set_shader_parameter("wing_cfg", Vector4(c.w[0], c.w[1], c.w[2], c.w[3])); m.set_shader_parameter("tail_cfg", Vector4(c.t[0], c.t[1], c.t[2], 0.0))
+		m.set_shader_parameter("gone", Vector2(1.0 - f.tail_ok, 1.0 - f.fin_ok)); m.set_shader_parameter("eng_a", ea); m.set_shader_parameter("eng_b", eb)
+	for fan in fans: fan.visible = not (lost_at(f, fan.position.x) or _past(fan.position.x))
+## Which bit of the paint is engine i, or -1
+func bit_of(f: FlightModel, i: int) -> int:
+	var ex: float = f.s.engines[i]
+	for k in eng_bits.size():
+		var b: Dictionary = eng_bits[k]
+		if absf(absf(ex) - absf(b.cx)) < 1.3 and (ex < 0.0) == (b.cx < 0.0): return k
+	return -1
+func bit_all_lost(f: FlightModel, k: int) -> bool:
+	var b: Dictionary = eng_bits[k]; var any := false
+	for j in f.s.engines.size():
+		if absf(absf(f.s.engines[j]) - absf(b.cx)) < 1.3 and (f.s.engines[j] < 0.0) == (b.cx < 0.0): any = true; if not f.lost[j]: return false
+	return any
+func lost_at(f: FlightModel, x: float) -> bool: return f.lost[_engine_at(f, x)]
 
 func _turn_fans(a: float):
 	for f in fans: f.rotate_z(a)
@@ -390,7 +446,8 @@ func pose(f: FlightModel, dt: float, night: bool):
 		if f.contact > 0:
 			for w in g[4]: w.rotate_x(-f.V * dt / g[5])
 	_spin_fans(f, dt)
-	for x in flames: x.visible = f.ab > 0.02
+	damage(f)
+	for x in flames: x.visible = f.ab > 0.02 and not (lost_at(f, x.position.x) or _past(x.position.x))
 	if flame_mat: flame_mat.set_shader_parameter("power", f.ab)
 	if vapour:
 		var k := smoothstep(0.95, 0.985, f.mach) * (1.0 - smoothstep(1.015, 1.05, f.mach)); vapour.visible = k > 0.02; vapour_mat.set_shader_parameter("power", k); vapour_mat.set_shader_parameter("tint", 0.22 if night else 0.95)
@@ -399,5 +456,5 @@ func pose(f: FlightModel, dt: float, night: bool):
 		chute.visible = f.chute_k > 0.05
 		if chute.visible: var o := f.chute_k * (1.0 + 0.03 * sin(blink * 13.0)); chute.scale = Vector3(o, o, 0.6 + 0.4 * f.chute_k); chute.rotation = Vector3(sin(blink * 3.1) * 0.02, sin(blink * 2.3) * 0.03, 0)
 	for l in lamps:
-		if l[1] == "land": l[0].visible = (f.gear > 0.9 or f.s.pit == "airliner" and not f.s.has("droop")) and lights.landing and powered       # the small planes and Concorde carry it on the gear
+		if l[1] == "land": l[0].visible = (f.gear > 0.9 or f.s.pit == "airliner" and not f.s.has("droop")) and lights.landing and powered and not _past(l[0].position.x)       # the small planes and Concorde carry it on the gear
 	if landing: landing.visible = night and lights.landing and powered

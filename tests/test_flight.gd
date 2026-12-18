@@ -11,6 +11,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	return [f, Assist.new()]
 func _ready():
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
+	if "damage" in OS.get_cmdline_user_args(): _damage(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "ship" in OS.get_cmdline_user_args(): _carrier(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "engines" in OS.get_cmdline_user_args(): _four_engines(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
@@ -87,7 +88,7 @@ func _ready():
 			ok(f.crashed == "" and pilot.phase == "done" and absf(L.y) < 20.0 and absf(L.x) < 1500.0,
 				"flies %s to %s and lands in %.0f s, touchdown %.1f m/s, stops at %s %s (%s; %.0f us/step)" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, t, sink, L.round(), f.crashed, pilot.phase, (Time.get_ticks_usec() - t0) / (t * 120.0)])
 	if one.size(): if "conc" in one: _mach2(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
-	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _carrier()
+	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _carrier(); _damage()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -340,3 +341,101 @@ func _stunts():
 				var e := f.pos.y * FlightModel.G + 0.5 * f.V * f.V; e_min = minf(e_min, e); gain = maxf(gain, e - e_min)
 			ok(gain < 0.002 * e0, "%s: gliding with the engines off never gains energy (most it rose: %.0f J/kg of %.0f)" % [mode, gain, e0])
 
+
+## ---- broken parts. Every plane, Easy and Realistic.
+const SEA := -50.0
+func _hurt(id: String, mode: bool, alt: float, v: float, bank := 0.0, gam := 0.0) -> Array:
+	var f := FlightModel.new(Specs.ALL[id], func(_x, _z): return SEA); var a := Assist.new(); a.easy = mode
+	f.place(Vector3(0, alt, 0), 90, v); f.q = Quaternion(Vector3.UP, -PI / 2) * Quaternion(Vector3.RIGHT, gam) * Quaternion(Vector3.FORWARD, bank); f.vel = f.q * Vector3(0, 0, -v)
+	f.gear_down = false; f.gear = 0.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 5.0; f.flap_i = 0
+	return [f, a]
+## A pilot with a plain recipe: hold the flight path, the wings level and the speed. Gives back the mean aileron over the last `last` seconds.
+func _hold(f: FlightModel, a: Assist, secs: float, v: float, gam := 0.0, last := 20.0) -> Dictionary:
+	var t := 0.0; var n := 0; var sum := 0.0; var bmax := 0.0; var why := ""; var trim := 0.0; var rtrim := 0.0
+	while t < secs and f.crashed == "" and f.wreck == "" and why == "":
+		trim = clampf(trim + (gam - f.gamma()) * DT * 2.0, -0.8, 0.8)
+		var pitch := clampf((gam - f.gamma()) * 10.0 - f.w.x * 4.0 + trim, -1, 1)
+		rtrim = clampf(rtrim - f.bank() * DT * 0.25, -1, 1)
+		var roll := clampf(-f.bank() * 1.5 + f.w.z * 2.5 + rtrim, -1, 1)
+		for i in f.thr.size(): if not f.lost[i]: f.thr[i] = clampf(0.5 + (v - f.V) * 0.05, 0, 1)
+		a.update(f, pitch, roll, 0.0, DT); f.step(DT); t += DT; why = _sane(f)
+		if "-v" in OS.get_cmdline_user_args() and int(t * 120) % 600 == 0: print("      t %.0f h %.0f V %.0f bank %.1f da %.2f dr %.2f de %.2f w %s alpha %.1f" % [t, f.pos.y, f.V, rad_to_deg(f.bank()), f.da, f.dr, f.de, f.w.snappedf(0.01), rad_to_deg(f.alpha)])
+		if t > secs - last: sum += absf(f.da); n += 1; bmax = maxf(bmax, absf(f.bank()))
+	return {da = sum / maxf(n, 1), bank = bmax, t = t, why = why}
+## The smallest bank, in radians, at which the right wing tip is the lowest part of the plane
+func _tip_bank(f: FlightModel) -> float:
+	for deg in range(3, 60):
+		var q := Quaternion(Vector3.FORWARD, deg_to_rad(deg)); var low := 1e9
+		for d in f.pts:
+			if d.kind == "wing" and d.side == 1 and not d.mid: continue
+			low = minf(low, (q * d.p).y)
+		if (q * f.tips[1]).y < low - 0.1: return deg_to_rad(deg + 1)
+	return deg_to_rad(60)
+func _damage():
+	print("Damage")
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]; var dip: float = 0.4 if s.b < 20.0 else 0.8; var vref: float = s.vref; var semi: float = s.b * 0.5
+		for easy in [true, false]:
+			var m := "%s %s" % [s.short, "Easy" if easy else "Realistic"]
+			# a light dip of the wing tip into the sea: spray, nothing breaks
+			var r := _hurt(id, easy, 30.0, vref * 1.5); var f: FlightModel = r[0]; var a: Assist = r[1]
+			var bk := _tip_bank(f); r = _hurt(id, easy, 30.0, vref * 1.5, bk); f = r[0]; a = r[1]
+			var tip: Vector3 = f.tips[1]; f.pos.y = -(f.q * tip).y - dip * 0.25
+			var wet := 0.0; var t := 0.0
+			while t < 0.2 and f.crashed == "": a.update(f, 0, 0, 0, DT); f.step(DT); t += DT; wet = maxf(wet, f.wet[1])
+			ok(f.crashed == "" and wet > 0.0 and f.cut[1] == 1.0 and f.cut[0] == 1.0, "%s: wing tip skims the sea, spray only (depth %.2f m, crashed '%s')" % [m, wet, f.crashed])
+			# a deep dip: the wing breaks where it meets the water, and the flight goes on
+			r = _hurt(id, easy, 30.0, vref * 1.7, bk + deg_to_rad(6.0), 0.08); f = r[0]; a = r[1]
+			f.pos.y = -(f.q * tip).y - dip * 1.8
+			var res := _hold(f, a, 30.0, vref * 1.7, 0.05)
+			ok(f.crashed == "" and f.cut[1] < 0.99 and f.cut[0] == 1.0 and res.why == "" and f.pos.y > 2.0, "%s: deep dip breaks the right wing to %.2f and it still flies after 30 s, %.0f m up %s%s" % [m, f.cut[1], f.pos.y, f.crashed, res.why])
+			# the outer third of a wing gone: wings level for a minute above 1.3 landing speed
+			var side := 0 if easy else 1
+			r = _hurt(id, easy, 1500.0, vref * 1.5); f = r[0]; a = r[1]; _hold(f, a, 8.0, vref * 1.5, 0.0, 0.0); f.cut[side] = 2.0 / 3.0
+			var third := _hold(f, a, 60.0, vref * 1.5)
+			ok(f.crashed == "" and third.why == "" and third.bank < deg_to_rad(20.0) and third.da > 0.2 and third.da < 0.98, "%s: outer third of a wing gone, level at %.0f kt with aileron %.2f, bank within %.0f deg %s %s" % [m, vref * 1.5 * 1.944, third.da, rad_to_deg(third.bank), third.why, f.crashed])
+			# half a wing: far harder
+			r = _hurt(id, easy, 1500.0, vref * 1.5); f = r[0]; a = r[1]; _hold(f, a, 8.0, vref * 1.5, 0.0, 0.0); f.cut[side] = 0.5
+			var half := _hold(f, a, 60.0, vref * 1.5)
+			var lost_it: bool = f.crashed != "" or half.why != "" or half.bank > deg_to_rad(25.0)
+			ok(lost_it or half.da > third.da * 1.2, "%s: half a wing needs much more aileron (%.2f against %.2f)%s" % [m, half.da, third.da, " and cannot hold level" if lost_it else ""])
+			# both wings gone: it falls
+			r = _hurt(id, easy, 1500.0, vref * 1.5); f = r[0]; a = r[1]; _hold(f, a, 8.0, vref * 1.5, 0.0, 0.0); f.cut = [0.05, 0.05]; var y0: float = f.pos.y
+			res = _hold(f, a, 25.0, vref * 1.5)
+			ok(f.crashed != "" or f.pos.y < y0 - 300.0, "%s: with both wings gone it falls (%.0f m up from %.0f)" % [m, f.pos.y, y0])
+			# nose into the water
+			r = _hurt(id, easy, 80.0, vref * 1.3); f = r[0]; a = r[1]; f.q = Quaternion(Vector3.UP, -PI / 2) * Quaternion(Vector3.RIGHT, -deg_to_rad(15.0)); f.vel = f.q * Vector3(0, 0, -vref * 1.3)
+			t = 0.0
+			while t < 8.0 and f.crashed == "": f.step(DT); t += DT
+			ok(f.crashed != "" and f.wreck == "", "%s: nose first into the sea is a full crash: %s" % [m, f.crashed])
+			# a gentle landing on the sea with the gear up: it floats, and nothing is on fire
+			r = _hurt(id, easy, 14.0, vref * 1.1); f = r[0]; a = r[1]; f.flap_i = s.flaps.size() - 1; f.flap = s.flaps[-1]
+			res = _hold(f, a, 40.0, vref * 1.1, -0.015, 10.0)
+			ok(f.crashed == "" and f.wreck == "Ditched in the sea", "%s: gentle landing on the sea: '%s' %s %s pitch %.1f sink %.1f %s" % [m, f.wreck, f.crashed, res.why, rad_to_deg(f.pitch()), -f.vel.y, f.events.map(func(e): return e.t)])
+			var stop := 0.0
+			while f.wreck != "" and f.V > 0.8 and stop < 30.0: f.step(DT); stop += DT
+			ok(f.V <= 0.8 and f.crashed == "" and f.pos.y < 6.0, "%s: floats to a stop after %.1f s" % [m, stop])
+			# a hard flat hit on the sea
+			r = _hurt(id, easy, 12.0, vref * 1.1); f = r[0]; f.vel.y = -9.0
+			t = 0.0
+			while t < 5.0 and f.crashed == "": f.step(DT); t += DT
+			ok(f.crashed != "", "%s: a hard flat hit on the sea is a crash: %s" % [m, f.crashed])
+			# gear up on the runway
+			f = FlightModel.new(s, Map.height, Map.on_pavement); a = Assist.new(); a.easy = easy
+			f.place(Map.to_world(0, -1500, 0, 18.0), 90, vref * 1.1); f.gear_down = false; f.gear = 0.0; f.air_time = 5.0; f.flap_i = s.flaps.size() - 1; f.flap = s.flaps[-1]; f.throttle = 0.4; f.n1 = 0.4
+			res = _hold(f, a, 40.0, vref * 1.1, -0.015, 10.0)
+			ok(f.crashed == "" and f.wreck == "Belly landing", "%s: gear-up landing on the runway: '%s' %s %s pitch %.1f sink %.1f %s" % [m, f.wreck, f.crashed, res.why, rad_to_deg(f.pitch()), -f.vel.y, f.events.map(func(e): return e.t)])
+			stop = 0.0
+			while f.wreck != "" and f.V > 0.8 and stop < 60.0: f.step(DT); stop += DT
+			ok(f.V <= 0.8 and f.crashed == "", "%s: slides to a stop after %.1f s" % [m, stop])
+			# an engine pod scrapes the sea
+			if s.engines.size() > 1:
+				r = _hurt(id, easy, 30.0, vref * 1.5, maxf(deg_to_rad(8.0), 0.0)); f = r[0]; a = r[1]
+				var pod := -1
+				for d in f.pts: if d.kind == "engine" and d.p.x > 0.0: pod = d.eng; f.pos.y = -(f.q * d.p).y - 0.2; break
+				t = 0.0
+				while t < 0.25 and f.crashed == "": a.update(f, 0, 0, 0, DT); f.step(DT); t += DT
+				if "-v" in OS.get_cmdline_user_args(): print("      lost %s run %s spin %s en1 %s thr %s cut %s" % [f.lost, f.run, f.spin, f.en1, f.thr, f.cut])
+				var n_lost: int = f.lost.count(true); var n_run := 0
+				for i in f.lost.size(): if not f.lost[i] and f.lit(i): n_run += 1
+				ok(f.crashed == "" and f.lost[pod] and n_run >= 1 and n_lost < f.lost.size() and (n_lost == 1 or s.engines.size() > 2), "%s: pod %d torn off, %d engine(s) lost, %d still run %s" % [m, pod, n_lost, n_run, f.crashed])

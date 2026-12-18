@@ -156,3 +156,12 @@ How: a new test looks at every plane from the inside of its skin in 6,000 direct
 | 27 | In the 747 cabin, at a few window joins, a hair-thin line of sky could show when looking along the wall | A strip behind each join, so neighbouring window pieces always overlap |
 
 Checked and fine: the 737, 747, F-16 and Blackbird skins have no gaps; no stunt in any plane, in either mode, breaks the numbers, spins without end or makes energy out of nothing; every plane flies level again after every stunt. Concorde needs much more height to pull out of a dive than the others, because like the real one it may pull only 2.5 g, and it needs reheat to climb out of a slow, nose-high mush: both are how the real aircraft behaves.
+
+## Round 14
+
+How: two pictures from a player, then the carrier photographed from nine sides and the fighter cockpit looked at all the way round, leaning back.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 28 | The carrier's bow was see-through: the hull wears the plane paint, and that paint left out everything more than 99 m ahead of the middle (a rule meant to hide the nose in front of the pilot), so the front third of the hull was never drawn | The paint leaves nothing out unless the cockpit view asks it to |
+| 29 | In the fighter and the Blackbird, looking back past the seat, the deck behind it floated with a hole under it: it was narrower than the cockpit and the walls and floor stopped short of it | The deck reaches the side walls and the canopy sill, and the walls and floor run on under it to a closed back |
