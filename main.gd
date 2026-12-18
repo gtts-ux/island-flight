@@ -58,6 +58,7 @@ func _cockpit(id: String) -> Cockpit:
 func _cockpits():
 	for k in Specs.ALL:
 		await get_tree().process_frame; await get_tree().process_frame
+		while is_inside_tree() and (state != MENU or get_tree().paused): await get_tree().create_timer(1.0, true).timeout          # never while flying: building one takes most of a second
 		if is_inside_tree(): _cockpit(k)
 var stock := {}                  # one built copy of each parked plane, the rest share its meshes
 func _park(id: String, t: Transform3D):

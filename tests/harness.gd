@@ -8,6 +8,7 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
 	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
 	elif a[0] == "--focus": await focus()
@@ -56,6 +57,17 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## Approach to Meridian with the autopilot, printing frame times: for the hang found in the soak test
+func hang(id: String, cam: int, speed: float):
+	Settings.d.plane = id; Settings.d.airport = 0; Settings.d.to = Map.BIG; Settings.d.start = "Air" if speed > 1.0 or OS.has_environment("AIR") else "Approach"; Settings.d.tod = "Midday"; Settings.d.weather = OS.get_environment("WX") if OS.has_environment("WX") else "Storm"; main.apply(); main.start(); main.cam_i = cam
+	if OS.has_environment("NOLIGHT"): main.lights.landing = false
+	Engine.time_scale = speed; Engine.physics_ticks_per_second = int(120 * speed); Engine.max_physics_steps_per_frame = int(16 * speed); var f = main.f; await wait(1.0); main.ap_land = true; main.toggle_ap(); var t0 := Time.get_ticks_msec()
+	for i in (int(OS.get_environment("FRAMES")) if OS.has_environment("FRAMES") else 900 if speed <= 1.0 else 6000):
+		var a := Time.get_ticks_usec(); await get_tree().process_frame; var d := (Time.get_ticks_usec() - a) / 1000.0
+		if d > 300.0 or i % 240 == 0 or OS.has_environment("EVERY") and i % 30 == 0: print("  %5.1f s  frame %.0f ms  h %.0f  V %.0f  %s  nodes %d  trees %d  draws %d" % [(Time.get_ticks_msec() - t0) / 1000.0, d, f.pos.y, f.V, main.pilot.phase if main.pilot else "-", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), main.world.forests.reduce(func(c, q): return c + q.get_child_count(), 0), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		if main.state != main.FLY: print("  state ", main.state, " ", f.crashed); break
+	Engine.time_scale = 1.0
+
 ## The main menu with each plane chosen, at an old airport and at Meridian
 func menupics(dir: String):
 	for at in [0, Map.BIG]:
@@ -93,12 +105,13 @@ func focus():
 
 ## Plays by itself for a while: random plane, random route, the autopilot flies and lands, then the next. Watches for leaks and trouble.
 func soak(mins: float):
-	var rng := RandomNumberGenerator.new(); rng.seed = 18; var t0 := Time.get_ticks_msec(); var n := 0; var landed := 0; var nodes := []; var mem := []
-	Settings.d.hints = true; Settings.d.traffic = true; Engine.time_scale = 6.0; Engine.physics_ticks_per_second = 720; Engine.max_physics_steps_per_frame = 96
+	var rng := RandomNumberGenerator.new(); rng.seed = 2612; var t0 := Time.get_ticks_msec(); var n := 0; var landed := 0; var nodes := []; var mem := []
+	Settings.d.hints = true; Settings.d.traffic = true; Engine.time_scale = 4.0; Engine.physics_ticks_per_second = 480; Engine.max_physics_steps_per_frame = 64          # faster than this, a slow graphics chip falls behind in storms and the run only looks stuck
 	while Time.get_ticks_msec() - t0 < mins * 60000.0:
 		var id: String = Specs.ALL.keys()[rng.randi() % Specs.ALL.size()]; var last := Map.SHIP if Specs.ALL[id].has("hook") else Map.LAND - 1; var a := rng.randi_range(0, last); var b := (a + rng.randi_range(1, last)) % (last + 1)
 		if a != Map.BIG and b != Map.BIG and rng.randf() < 0.6: b = Map.BIG          # long sea crossings take long: favour the middle
 		Settings.d.plane = id; Settings.d.airport = a; Settings.d.to = b; Settings.d.start = ["Runway", "Air"][rng.randi() % 2]; Settings.d.tod = ["Morning", "Midday", "Sunset", "Night"][rng.randi() % 4]; Settings.d.weather = ["Clear", "Rain", "Storm"][rng.randi() % 3]
+		print("  start %d: %s %s -> %s %s %s %s" % [n + 1, id, Map.ISLANDS[a].name, Map.ISLANDS[b].name, Settings.d.start, Settings.d.tod, Settings.d.weather])
 		main.apply(); main.start(); main.cam_i = rng.randi() % 4; n += 1; await wait(0.5); var f = main.f
 		if f.contact > 0: f.throttle = 1.0; f.parking = false
 		if Map.is_ship(a) and f.cat == 1: f.throttle = 1.0; await wait(1.0); main.launch()
@@ -108,7 +121,9 @@ func soak(mins: float):
 			if f.V > f.s.vr: Input.action_press("pitch_up")          # rotate, as a player would
 		Input.action_release("pitch_up")
 		main.ap_land = not Map.is_ship(b); main.toggle_ap(); var w := 0.0
-		while w < 900.0 and main.state == main.FLY and main.pilot != null: await wait(1.0); w += 1.0
+		while w < 900.0 and main.state == main.FLY and main.pilot != null:
+			await wait(1.0); w += 1.0
+			if int(w) % 60 == 0: print("    %.0f s  %s  h %.0f  V %.0f  phase %s" % [w, Map.ISLANDS[Map.place_at(f.pos.x, f.pos.z)].name, f.pos.y, f.V, main.pilot.phase if main.pilot else "-"])
 		var out: String = "landed" if main.pilot == null and f.contact > 0 and f.V < 2.0 else f.crashed if f.crashed != "" else "handed over" if main.pilot == null else "still flying"
 		if out == "landed": landed += 1
 		nodes.append(main.world.forests.reduce(func(c, q): return c + q.get_child_count(), 0)); mem.append(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)

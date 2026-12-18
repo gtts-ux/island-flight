@@ -98,3 +98,15 @@ How: the Concorde cabin at night; the main menu photographed with every plane at
 | 18 | In the main menu long planes (Concorde, the Blackbird, the fighter) were partly hidden behind the route panel as the camera turned | The route panel sits low in the right corner and the plane is shown above it |
 
 Checked and fine: the Concorde cabin at night (ceiling lights, dark windows, readable speed sign, lit galley).
+
+## Round 10
+
+How: a long self-playing run seemed to freeze on the approach to Meridian in a storm. The process was sampled while "frozen", the flight was rebuilt at 1x, 3x and 6x speed, in a storm and in clear weather, with and without the landing light, and a whole storm flight from 21 km down to Meridian was timed frame by frame at normal speed.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 19 | Pressing Fly right after starting the game gave 2.5 to 3.7 second pauses in the first seconds of the flight: the background cockpit builds from round 6 ran during the flight | Cockpits are only built in the background while the menu is open |
+
+Not a game bug: the "freeze" happens only when the test runs the game at 3 to 6 times normal speed. Each frame then has to compute dozens of physics steps; inside a storm cloud a frame already costs more to draw on a small graphics chip, so the game falls behind and creeps along. At normal speed the same storm flight averages 21 ms a frame all the way down. The self-playing test now runs at 4x, where this does not happen.
+
+Known and not new: the first time something is seen in a session (the storm cloud from inside, an island's trees, the city) the graphics driver compiles its drawing programs, which can pause the game for 0.4 to 1.4 seconds once. Version 1.5 behaves the same way.
