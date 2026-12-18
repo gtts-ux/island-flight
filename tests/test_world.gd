@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "pits", "skins", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "traffic", "replay", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -149,6 +149,16 @@ func _trees():
 	ok(most < 260 and at_start > 0 and sc.get_child_count() > 0, "trees across the big island: never more than %d tree groups at once, %d at the start, %d at the end" % [most, at_start, sc.get_child_count()])
 	sc.queue_free()
 
+## Lightning over land: each bolt is a few hundred corners. In 1.7.0 a bolt down to a ground height that a Vector3
+## rounds up never ended, and the game froze while it ate every byte of memory (storms around Meridian).
+func _lightning():
+	var w := Weather.new(); var most := 0; var on_land := 0
+	for i in 400:
+		var at := Map.to_world(Map.BIG, w.rng.randf_range(-3000, 3000), w.rng.randf_range(-3000, 3000))
+		if Map.height(at.x, at.z) > 0.5: on_land += 1
+		w._draw_bolt(at, Vector3(1, 0, 0).rotated(Vector3.UP, w.rng.randf() * TAU)); most = maxi(most, w.bolt.mesh.surface_get_array_len(0))
+	ok(on_land > 100, "%d of 400 strikes came down on land" % on_land); ok(most < 1200, "biggest bolt %d corners (under 1200)" % most)
+	w.bolt.free(); w.drops.free(); w.free()
 func _clock():
 	var day := 0; var jump := 0.0; var worst := ""; var l := Day.look(0.0); var dark := 0; var sun_up := 0
 	for i in 14400:

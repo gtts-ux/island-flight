@@ -52,9 +52,13 @@ func _lightning(dt: float, cam: Vector3, forward: Vector3):
 func _draw_bolt(at: Vector3, d: Vector3):
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var side := d.cross(Vector3.UP); var ground := maxf(Map.height(at.x, at.z), 0.0)
 	var line := func(p: Vector3, down: float, w: float, lean: float):
-		while p.y > down:
-			var q: Vector3 = p + side * (rng.randf_range(-55, 55) + lean) + Vector3(0, -rng.randf_range(50, 120), 0); q.y = maxf(q.y, down)
+		# ends on the step that reaches `down`. Never test p.y > down: a Vector3 keeps fewer digits than a float,
+		# so a ground height can round up and the bolt would grow forever, eating all memory (1.7.0 storms over land)
+		for k in 64:
+			if p.y <= down: return
+			var q: Vector3 = p + side * (rng.randf_range(-55, 55) + lean) + Vector3(0, -rng.randf_range(50, 120), 0); var last: bool = q.y <= down; q.y = maxf(q.y, down)
 			for v in [p - side * w, p + side * w, q + side * w, p - side * w, q + side * w, q - side * w]: st.add_vertex(v)
+			if last: return
 			p = q
 	line.call(Vector3(at.x, 1750, at.z), ground, 2.6, 0.0)
 	for i in 3: line.call(Vector3(at.x, rng.randf_range(800, 1600), at.z) + side * rng.randf_range(-60, 60), rng.randf_range(350, 750), 1.2, rng.randf_range(-70, 70))
