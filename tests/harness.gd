@@ -140,7 +140,7 @@ func sweep(only: String):
 			if Map.is_ship(at) and not Specs.ALL[id].has("hook"): continue
 			for st in ["Runway", "Approach", "Air"]:
 				var other := 0 if at != 0 else 1
-				Settings.d.plane = id; Settings.d.start = st; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.airport = at if st != "Approach" else other; Settings.d.to = at if st == "Approach" else other; Settings.d.easy = true
+				Settings.d.plane = id; Settings.d.start = st; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.airport = at if st != "Approach" else other; Settings.d.to = at if st == "Approach" else other; Settings.d.easy = not OS.has_environment("REAL")
 				main.apply(); main.start(); var f = main.f; var p0: Vector3 = f.pos; var notes := []
 				if st == "Runway" and not Map.is_ship(at) and not Map.on_pavement(f.pos.x, f.pos.z): notes.append("starts off the pavement")
 				if st == "Approach" and main.hud.guide().is_empty(): notes.append("no pink diamonds at the start")

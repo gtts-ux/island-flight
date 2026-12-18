@@ -110,3 +110,13 @@ How: a long self-playing run seemed to freeze on the approach to Meridian in a s
 Not a game bug: the "freeze" happens only when the test runs the game at 3 to 6 times normal speed. Each frame then has to compute dozens of physics steps; inside a storm cloud a frame already costs more to draw on a small graphics chip, so the game falls behind and creeps along. At normal speed the same storm flight averages 21 ms a frame all the way down. The self-playing test now runs at 4x, where this does not happen.
 
 Known and not new: the first time something is seen in a session (the storm cloud from inside, an island's trees, the city) the graphics driver compiles its drawing programs, which can pause the game for 0.4 to 1.4 seconds once. Measured on the same storm descent from 21 km at normal speed: 1.5 paused 7 times (0.4 to 1.2 s) and averaged 22.9 ms a frame; 1.6 pauses 4 times and averages 19.5 ms.
+
+## Round 11
+
+How: all 78 starts (every plane, every place, takeoff, landing and in the air) again in Realistic mode; the last regression runs for keys, cockpit controls and missions.
+
+Nothing new found: all 78 Realistic starts behave, keys (86 checks), cockpit controls (149) and missions all pass.
+
+## Where it ended
+
+19 problems found and fixed over 11 rounds, released as 1.6.1 to 1.6.4. Still known: the short pauses the first time something new comes into view, which come from the graphics driver and are fewer than in 1.5.
