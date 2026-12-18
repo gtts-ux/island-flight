@@ -120,3 +120,23 @@ Nothing new found: all 78 Realistic starts behave, keys (86 checks), cockpit con
 ## Where it ended
 
 19 problems found and fixed over 11 rounds, released as 1.6.1 to 1.6.4. Still known: the short pauses the first time something new comes into view, which come from the graphics driver and are fewer than in 1.5.
+
+# Cockpit holes, after 1.6.4
+
+Started 18 December 2026, 08:00, from two pictures sent in: a strip of sky above a side wall in an airliner cockpit, with a lamp hanging outside the window, and the Blackbird's open frame.
+
+## Round 12
+
+How: every cockpit photographed all the way round on the runway (9 directions by 4 heights, `--ring`); then a new test sends 20,000 lines of sight from the pilot's head (and, in the fighters, from where the head leans when you look back) and lists every one that ends on neither the cockpit, its glass nor, in the fighters, the plane itself.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 20 | In the 737, 747 and Concorde the reading lamp on its bent arm stood outside the rear side window, so it seemed to float in the air beside the plane | The lamp hangs from the window post, inside |
+| 21 | In the same three cockpits a strip of sky showed between the roof and each side wall behind the side windows, and small slits at the window sill and the back corners | Walls meet the roof, sill and back wall, with a trim strip along the roof |
+| 22 | The F-16's canopy had no glass at its front end, so rain and scratches stopped short ahead of the pilot, and beside the instrument panel you could look into the empty nose | Front of the canopy glazed; the sides and bulkhead under it closed |
+| 23 | In both fighters, looking back past the seat showed the runway straight through the plane | A deck behind the seat, as on the real planes |
+| 24 | The Blackbird's canopy was an open cage with no roof, and its windscreen corners had gaps at the bottom | A metal canopy roof, as on the real Blackbird, and the windscreen corners closed |
+
+The new test (`test_world.tscn -- pits`) now finds nothing in any of the five cockpits. Cockpit lighting baked again for the new shapes.
+
+Checked and fine: every cockpit control can still be clicked (149 checks); walking through the cabins. The white lines on the Blackbird's side windows in sunlight are scratches in the glass, there on purpose.

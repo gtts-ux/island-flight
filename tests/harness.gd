@@ -31,14 +31,15 @@ func _ready():
 	elif a[0] == "--back": await back(a[1])
 	elif a[0] == "--night": await night(a[1])
 	elif a[0] == "--boom": await barrier(a[1])
-	elif a[0] in ["--pit", "--clicks", "--mouse", "--trip", "--fov"]:
+	elif a[0] in ["--pit", "--ring", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
 		if a[0] == "--pit": await t.pics(a[1])
+		elif a[0] == "--ring": await t.ring(a[1], a[2] if a.size() > 2 else "")
 		elif a[0] == "--clicks": await t.clicks()
 		elif a[0] == "--fov": await t.fovs(a[1])
 		elif a[0] == "--trip": await t.trip()
 		else: await t.mouse()
-		if a[0] != "--pit": print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
+		if not a[0] in ["--pit", "--ring"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
 	get_tree().quit()
 func snap(p: String):

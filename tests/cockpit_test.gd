@@ -15,6 +15,19 @@ func pics(dir: String):
 			if s[1] != "Midday": continue
 			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if Specs.ALL[id].pit == "airliner" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
 				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
+## Every cockpit all the way round (9 headings x 4 heights) on the runway, one contact sheet per plane, to find holes
+func ring(dir: String, only: String):
+	var yaws := [-2.95, -2.3, -1.6, -0.85, 0.0, 0.85, 1.6, 2.3, 2.95]; var pitches := [1.25, 0.6, 0.0, -0.75]
+	for id in Specs.ALL:
+		if only != "" and id != only: continue
+		await go(id, "Runway"); main.hud.visible = false; Settings.d.hints = false; await wait(1.0); var sheet: Image = null; var w := 0; var hh := 0
+		for j in pitches.size():
+			for i in yaws.size():
+				main.look = Vector2(yaws[i], pitches[j]); main.look_idle = 0.0; await wait(0.25); main.look_idle = 0.0
+				await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.resize(im.get_width() / 3, im.get_height() / 3)
+				if sheet == null: w = im.get_width(); hh = im.get_height(); sheet = Image.create(w * yaws.size(), hh * pitches.size(), false, im.get_format())
+				sheet.blit_rect(im, Rect2i(0, 0, w, hh), Vector2i(i * w, j * hh))
+		sheet.save_jpg("%s/ring_%s.jpg" % [dir, id], 0.85)
 func fovs(dir: String):
 	main.menu.tab = "Game"; main.menu.show_page("settings"); await wait(0.3)
 	var sl = main.menu.find_children("*", "HSlider", true, false).filter(func(x): return x.max_value == 100.0); ok(sl.size() == 2, "two field of view sliders"); sl[0].get_parent().get_parent().get_parent().get_parent().ensure_control_visible(sl[1]); await wait(0.2); await h.snap(dir + "/p_settings.jpg")

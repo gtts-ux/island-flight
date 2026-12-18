@@ -283,11 +283,11 @@ func _airliner(big: bool, slim := false):
 		var wl := panel(Vector3(X.call(-0.687), -0.50, -0.12), 0, (90.0 - 1.74) if X.call(-1.0) < CX else (-90.0 + 1.74))
 		module(wl, 0, 0.12, 0.50, 0.26, ivory.darkened(0.35)); module(wl, 0, -0.24, 0.50, 0.40, trimc); module(wl.translated_local(Vector3(0, 0, 0.003)), 0.12, 0.12, 0.17, 0.12, GREY)
 		pipe([wl * Vector3(0.12, 0.10, 0.01), wl * Vector3(0.10, 0.02, 0.05), wl * Vector3(0.02, -0.04, 0.055), wl * Vector3(-0.08, 0.0, 0.05), wl * Vector3(-0.14, 0.12, 0.01)], 0.011, Color(0.06, 0.065, 0.06, 0.6))
-		pipe([Vector3(X.call(-0.63), 0.33, 0.06), Vector3(X.call(-0.60), 0.28, 0.02), Vector3(X.call(-0.585), 0.26, -0.04)], 0.006, STEEL); st.rod(Vector3(X.call(-0.585), 0.265, -0.035), Vector3(X.call(-0.57), 0.235, -0.085), 0.013, 12, DARK, 0.020)
+		pipe([Vector3(X.call(-0.545), 0.33, 0.10), Vector3(X.call(-0.535), 0.28, 0.05), Vector3(X.call(-0.53), 0.26, -0.01)], 0.006, STEEL); st.rod(Vector3(X.call(-0.53), 0.265, -0.005), Vector3(X.call(-0.515), 0.235, -0.055), 0.013, 12, DARK, 0.020)      # map light, on the post
 		pipe([Vector3(X.call(-0.625), 0.08, -0.36), Vector3(X.call(-0.575), 0.10, -0.335), Vector3(X.call(-0.555), 0.24, -0.325), Vector3(X.call(-0.585), 0.27, -0.345)], 0.010, Color(0.16, 0.16, 0.165, 0.4))
-		st.quad([Vector3(X.call(-0.40), -0.19, -1.04), Vector3(X.call(-0.68), -0.19, -0.42), Vector3(X.call(-0.68), -1.2, -0.42), Vector3(X.call(-0.40), -1.2, -1.04)], fr, Vector3(-s, 0, 0)); st.quad([Vector3(X.call(-0.68), -0.19, -0.42), Vector3(X.call(-0.72), -0.19, 0.9), Vector3(X.call(-0.72), -1.2, 0.9), Vector3(X.call(-0.68), -1.2, -0.42)], fr, Vector3(-s, 0, 0))
+		st.quad([Vector3(X.call(-0.40), -0.19, -1.04), Vector3(X.call(-0.68), -0.19, -0.42), Vector3(X.call(-0.68), -1.2, -0.42), Vector3(X.call(-0.40), -1.2, -1.04)], fr, Vector3(-s, 0, 0)); st.quad([Vector3(X.call(-0.68), -0.19, -0.42), Vector3(X.call(-0.72), -0.19, 0.97), Vector3(X.call(-0.72), -1.2, 0.97), Vector3(X.call(-0.68), -1.2, -0.42)], fr, Vector3(-s, 0, 0))
 		st.box(Transform3D(Basis(), Vector3(X.call(-0.66), -0.20, 0.0)), Vector3(0.10, 0.025, 0.95), DARK.lightened(0.05)); st.pillow(Transform3D(Basis(), Vector3(X.call(-0.655), -0.172, 0.0)), Vector3(0.085, 0.030, 0.42), Color(0.045, 0.045, 0.048, 0.7), 0.3)
-		st.quad([Vector3(X.call(-0.60), 0.37, 0.14), Vector3(X.call(-0.72), -0.19, 0.16), Vector3(X.call(-0.72), -0.19, 0.95), Vector3(X.call(-0.60), 0.37, 0.95)], fr, Vector3(-s, 0, 0))
+		st.quad([Vector3(X.call(-0.575), 0.385, 0.14), Vector3(X.call(-0.72), -0.23, 0.16), Vector3(X.call(-0.72), -0.23, 0.97), Vector3(X.call(-0.60), 0.385, 0.97)], fr, Vector3(-s, 0, 0)); st.rod(Vector3(X.call(-0.585), 0.375, 0.14), Vector3(X.call(-0.60), 0.38, 0.96), 0.022, 8, fr)
 		st.rod(Vector3(X.call(-0.34), 0.36, -0.72), Vector3(X.call(-0.56), 0.37, -0.36), 0.028, 8, fr); st.rod(Vector3(X.call(-0.56), 0.37, -0.36), Vector3(X.call(-0.59), 0.38, 0.16), 0.028, 8, fr)
 	post(Vector3(CX, -0.17, -1.12), Vector3(CX, 0.37, -0.80), 0.026, fr)
 	st.rod(Vector3(CX, 0.30, -0.80), Vector3(CX, 0.245, -0.775), 0.006, 8, STEEL); st.pillow(Transform3D(Basis(), Vector3(CX, 0.225, -0.765)), Vector3(0.062, 0.050, 0.052), BLACK, 0.5); st.box(Transform3D(Basis(), Vector3(CX, 0.226, -0.738)), Vector3(0.040, 0.016, 0.002), Color(0.45, 0.46, 0.42, 0.6))
@@ -361,7 +361,22 @@ func _fighter(spy: bool):
 			var q := []
 			for e in [[i, 0.34, 0.43, 0.47, -0.17], [i, -1.0, 0.36, 0.26, -0.20], [i + 1, -1.0, 0.36, 0.26, -0.20], [i + 1, 0.34, 0.43, 0.47, -0.17]]: q.append(Vector3(cos(PI * e[0] / 10.0) * e[2], e[4] + sin(PI * e[0] / 10.0) * e[3], e[1]))
 			glass.append(q)
+	if spy:           # the canopy roof is metal, as on the real one; and the sides under the windscreen are closed
+		for s in [-1.0, 1.0]:
+			st.quad([Vector3(0.22 * s, 0.34, -0.38), Vector3(0, 0.42, -0.50), Vector3(0, 0.445, 0.36), Vector3(0.24 * s, 0.36, 0.36)], d, Vector3.UP)
+			st.quad([Vector3(0.36 * s, -0.19, -0.80), Vector3(0, -0.16, -1.12), Vector3(0, -0.47, -1.12), Vector3(0.36 * s, -0.47, -0.80)], d, Vector3(s, 0, -1))
+			st.rod(Vector3(0.36 * s, -0.19, -0.80), Vector3(0, -0.16, -1.12), 0.02, 8, d); st.rod(Vector3(0.36 * s, -0.19, -0.80), Vector3(0.375 * s, -0.215, -0.74), 0.02, 8, d); st.quad([Vector3(0.36 * s, -0.19, -0.80), Vector3(0.39 * s, -0.21, -0.76), Vector3(0.39 * s, -0.6, -0.76), Vector3(0.36 * s, -0.6, -0.80)], d, Vector3(s, 0, 0))
+		post(Vector3(0, 0.42, -0.50), Vector3(0, 0.445, 0.36), 0.018, d)
+	else:             # the front of the bubble, and the sides and bulkhead under it
+		var lip := []
+		for i in 11: lip.append(Vector3(cos(PI * i / 10.0) * 0.36, -0.20 + sin(PI * i / 10.0) * 0.26, -1.0))
+		for i in 10: glass.append([Vector3(0, -0.20, -1.0), lip[i], lip[i + 1], lip[i + 1]])
+		st.quad([lip[10], lip[0], Vector3(0.36, -0.47, -1.0), Vector3(-0.36, -0.47, -1.0)], d, Vector3.BACK)
+		for s in [-1.0, 1.0]: st.quad([Vector3(0.36 * s, -0.20, -1.0), Vector3(0.39 * s, -0.21, -0.74), Vector3(0.39 * s, -0.47, -0.74), Vector3(0.36 * s, -0.47, -1.0)], d, Vector3(s, 0, 0)); st.rod(Vector3(0.36 * s, -0.20, -1.0), Vector3(0.375 * s, -0.215, -0.74), 0.02, 8, d)
+		st.rod(Vector3(-0.36, -0.20, -1.0), Vector3(0.36, -0.20, -1.0), 0.014, 8, d)
+	st.quad([Vector3(-0.455, -0.172, 0.30), Vector3(0.455, -0.172, 0.30), Vector3(0.36, -0.20, 1.3), Vector3(-0.36, -0.20, 1.3)], d, Vector3.UP)      # deck behind the seat
 	walls = [[Vector3(-2, -2, -1), Vector3(-0.452, -0.175, 1)], [Vector3(0.452, -2, -1), Vector3(2, -0.175, 1)], [Vector3(-0.33, -0.42, -1.15), Vector3(0.33, -0.165, -0.63)], [Vector3(-1, -2, 0.79), Vector3(1, -0.15, 1.2)]]
+	if spy: walls.append([Vector3(-0.24, 0.34, -0.5), Vector3(0.24, 0.45, 0.36)])
 	cap_h = 0.010
 	if spy: push(p, 0.028, -0.178, "Drag parachute", "CHUTE", func(): return "OUT" if m.f.chute else "packed", func(): m.set_chute(not m.f.chute), func(): return m.f.chute, 0.044, 0.026, YEL)
 	else: push(p, 0.028, -0.178, "Catapult launch", "LAUNCH", func(): return "ready" if m.f.cat == 1 else "not on the catapult", func(): m.launch(), func(): return m.f.cat == 1, 0.044, 0.026, YEL)

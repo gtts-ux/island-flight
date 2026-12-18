@@ -5,9 +5,54 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "trees", "pits", "traffic", "replay", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
+
+## No holes in any cockpit: from the pilot's head (and leaning, as the fighters do when looking back), every line
+## of sight has to end on the cockpit, its glass or, in the fighters, the plane itself, which they see out of the canopy.
+func _pits():
+	var n := 20000 if not "quick" in OS.get_cmdline_user_args() else 4000; var dirs := []
+	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]; var fighter: bool = s.pit != "airliner"; var c := Cockpit.new().build(Node.new(), id); var parts := []; var holes := []
+		for mi in c.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null: continue
+			var xf := Transform3D(); var nd: Node = mi
+			while nd != c: xf = nd.transform * xf; nd = nd.get_parent()
+			parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse(), true])
+		var body: PlaneModel = PlaneModel.new().build(id) if fighter else null
+		if body:
+			for mi in body.find_children("*", "MeshInstance3D", true, false):
+				if mi.mesh == null or body.near_eye.has(mi) or not mi.is_visible_in_tree(): continue
+				var xf := Transform3D(); var nd: Node = mi
+				while nd != body: xf = nd.transform * xf; nd = nd.get_parent()
+				parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse(), false])
+		for e in ([Vector3.ZERO, Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)] if fighter else [Vector3.ZERO, Vector3(2.0 * (0.52 if id == "b747" else 0.42), 0, 0)]):
+			var o: Vector3 = s.eye + e      # the eye in the plane's own space; the cockpit sits round it at K times its size
+			for d in dirs:
+				var shut := false
+				for q in parts:
+					var a: Vector3 = q[1] * (o if not q[2] else (o - s.eye - e * (1.0 - Cockpit.K)) / Cockpit.K)
+					if not q[0].intersect_ray(a, q[1].basis * d).is_empty(): shut = true; break
+				# looking back over the bow, past the deck behind the seat, you see out of the plane as through a real bubble canopy
+				if not shut and fighter and d.z > 0.0 and (e + d * ((0.34 - e.z) / d.z)).y > -0.17: shut = true
+				if not shut: holes.append([e, d, _leave(e, d, c.get_meta("lo"), c.get_meta("hi"))])
+		var seen := {}
+		for h in holes:
+			var d: Vector3 = h[1]; var k := "eye %s: %+4d deg round, %+3d deg up" % [h[0], roundi(rad_to_deg(atan2(-d.x, -d.z)) / 10.0) * 10, roundi(rad_to_deg(asin(d.y)) / 10.0) * 10]
+			if not seen.has(k): seen[k] = [0, h[2]]
+			seen[k][0] += 1
+		var ks := seen.keys(); ks.sort()
+		for k in ks: print("    %s  x%d  leaves the cockpit at %s" % [k, seen[k][0], seen[k][1].snapped(Vector3.ONE * 0.01)])
+		ok(holes.is_empty(), "%s cockpit has no holes (%d of %d lines of sight escape)" % [s.title, holes.size(), n * (3 if fighter else 2)]); c.free(); if body: body.free()
+
+## Where a line of sight from the eye leaves the cockpit's box: tells where a hole is
+func _leave(e: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> Vector3:
+	var t := INF
+	for i in 3:
+		if absf(d[i]) > 1e-6: t = minf(t, ((hi[i] if d[i] > 0.0 else lo[i]) - e[i]) / d[i])
+	return e + d * t
 
 ## The big airport has to be flat and paved, and nothing may stand in the way.
 func _island():
