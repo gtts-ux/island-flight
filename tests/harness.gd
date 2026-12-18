@@ -59,7 +59,7 @@ func around(dir: String, only: String):
 		main.spy = []; main.set_physics_process(true)
 ## Approach to Meridian with the autopilot, printing frame times: for the hang found in the soak test
 func hang(id: String, cam: int, speed: float):
-	Settings.d.plane = id; Settings.d.airport = 0; Settings.d.to = Map.BIG; Settings.d.start = "Air" if speed > 1.0 or OS.has_environment("AIR") else "Approach"; Settings.d.tod = "Midday"; Settings.d.weather = OS.get_environment("WX") if OS.has_environment("WX") else "Storm"; main.apply(); main.start(); main.cam_i = cam
+	Settings.d.plane = id; Settings.d.airport = 0; Settings.d.to = int(OS.get_environment("TO")) if OS.has_environment("TO") else Map.BIG; Settings.d.start = "Air" if speed > 1.0 or OS.has_environment("AIR") else "Approach"; Settings.d.tod = "Midday"; Settings.d.weather = OS.get_environment("WX") if OS.has_environment("WX") else "Storm"; main.apply(); main.start(); main.cam_i = cam
 	if OS.has_environment("NOLIGHT"): main.lights.landing = false
 	Engine.time_scale = speed; Engine.physics_ticks_per_second = int(120 * speed); Engine.max_physics_steps_per_frame = int(16 * speed); var f = main.f; await wait(1.0); main.ap_land = true; main.toggle_ap(); var t0 := Time.get_ticks_msec()
 	for i in (int(OS.get_environment("FRAMES")) if OS.has_environment("FRAMES") else 900 if speed <= 1.0 else 6000):

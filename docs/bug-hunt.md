@@ -109,4 +109,4 @@ How: a long self-playing run seemed to freeze on the approach to Meridian in a s
 
 Not a game bug: the "freeze" happens only when the test runs the game at 3 to 6 times normal speed. Each frame then has to compute dozens of physics steps; inside a storm cloud a frame already costs more to draw on a small graphics chip, so the game falls behind and creeps along. At normal speed the same storm flight averages 21 ms a frame all the way down. The self-playing test now runs at 4x, where this does not happen.
 
-Known and not new: the first time something is seen in a session (the storm cloud from inside, an island's trees, the city) the graphics driver compiles its drawing programs, which can pause the game for 0.4 to 1.4 seconds once. Version 1.5 behaves the same way.
+Known and not new: the first time something is seen in a session (the storm cloud from inside, an island's trees, the city) the graphics driver compiles its drawing programs, which can pause the game for 0.4 to 1.4 seconds once. Measured on the same storm descent from 21 km at normal speed: 1.5 paused 7 times (0.4 to 1.2 s) and averaged 22.9 ms a frame; 1.6 pauses 4 times and averages 19.5 ms.
