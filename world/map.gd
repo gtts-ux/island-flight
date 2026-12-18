@@ -109,14 +109,10 @@ func frame(i: int) -> Transform3D:
 
 func on_pavement(x: float, z: float) -> bool:
 	if on_deck(x, z): return true
-	var i := quarter(x, z); var p := to_local(i, x, z); var hub := i == BIG
-	if hub and p.y >= 190.0:
-		for c in [-1480.0, -750.0, 0.0, 750.0, 1480.0]:          # links between the runways
-			if absf(p.x - c) < 16.0 and p.y < 2.0 * LANE: return true
-		p.y -= lane(i, p.y)
-	if absf(p.x) < RWY_HALF + 60.0 and absf(p.y) < RWY_W + 7.0: return true
+	var i := quarter(x, z); var p := to_local(i, x, z); var hub := i == BIG; var top := (lanes(i) - 1) * LANE          # the last runway is this far from the first
+	if absf(p.x) < RWY_HALF + 60.0 and absf(p.y - lane(i, p.y)) < RWY_W + 7.0: return true
 	if absf(p.x) < 1495.0 and absf(p.y + 180.0) < 14.0: return true
-	if p.y < (190.0 if hub else 0.0) and p.y > -190.0:
+	if p.y < top and p.y > -190.0:          # taxiways to the runways, and between them
 		for c in [-1480.0, -750.0, 0.0, 750.0, 1480.0]:
 			if absf(p.x - c) < 16.0: return true
 	if hub: return absf(p.x) < 1250.0 and p.y < -180.0 and p.y > -730.0

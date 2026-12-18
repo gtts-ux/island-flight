@@ -205,7 +205,8 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	var n := maxf(k * c - 1.25 * sqrt(k * share) * vp.y, 0.0)
 	n = minf(n, s.mass * G * 5.0)
 	var fwd := -B.z; fwd.y = 0.0; fwd = fwd.normalized()
-	if i == 0: fwd = fwd.rotated(Vector3.UP, -steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012))
+	if i == 0:          # the nose wheel turns less the faster we roll: never more than a quarter g sideways, or narrow planes tip over
+		var cap := atan(0.25 * G * (s.wheels[1].z - s.wheels[0].z) / maxf(V * V, 0.01)); fwd = fwd.rotated(Vector3.UP, clampf(-steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012), -cap, cap))
 	var side := Vector3(-fwd.z, 0, fwd.x)
 	var pav: bool = not paved.is_valid() or paved.call(p.x, p.z)
 	var mu_r := 0.014 if pav else 0.06

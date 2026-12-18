@@ -7,6 +7,8 @@ func _ready():
 	await get_tree().create_timer(1.0).timeout
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
+	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
 	elif a[0] == "--cost": await cost()
 	elif a[0] == "--gui": await gui(a[1])
 	elif a[0] == "--shots": await shots(a[1], a[2] if a.size() > 2 else "")
@@ -38,6 +40,46 @@ func snap(p: String):
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(p, 0.85)
 func wait(t: float): await get_tree().create_timer(t, true).timeout
+## Every plane from twelve sides, gear down on the ground and gear up in the air, close enough to see gaps
+func around(dir: String, only: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
+	for id in Specs.ALL:
+		if only != "" and id != only: continue
+		Settings.d.plane = id; main.apply(); main.start(); main.cam_i = 2; main.hud.visible = false; main.set_physics_process(false); var f = main.f; var R: float = f.s.chase * 0.75
+		for up in [false, true]:
+			f.pos = Vector3(0, 1500, 60000); f.q = Quaternion.IDENTITY; f.gear = 0.0 if up else 1.0; f.gear_down = not up; f.flap = 0.0 if up else f.s.flaps[-1]; f.contact = 0; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; f.n1 = 0.3
+			for k in 12:
+				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
+				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
+		main.spy = []; main.set_physics_process(true)
+## Starts every plane everywhere in every way and lets it fly itself a while. Anything odd is printed.
+func sweep(only: String):
+	Settings.d.hints = true; Settings.d.traffic = true; var bad_ := 0; Engine.time_scale = 3.0; Engine.physics_ticks_per_second = 360; Engine.max_physics_steps_per_frame = 48
+	for id in Specs.ALL:
+		if only != "" and not id in only.split(","): continue
+		for at in Map.ISLANDS.size():
+			if Map.is_ship(at) and not Specs.ALL[id].has("hook"): continue
+			for st in ["Runway", "Approach", "Air"]:
+				var other := 0 if at != 0 else 1
+				Settings.d.plane = id; Settings.d.start = st; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.airport = at if st != "Approach" else other; Settings.d.to = at if st == "Approach" else other; Settings.d.easy = true
+				main.apply(); main.start(); var f = main.f; var p0: Vector3 = f.pos; var notes := []
+				if st == "Runway" and not Map.is_ship(at) and not Map.on_pavement(f.pos.x, f.pos.z): notes.append("starts off the pavement")
+				if st == "Approach" and main.hud.guide().is_empty(): notes.append("no pink diamonds at the start")
+				var warned := {}; var t := 0.0
+				while t < 15.0 and f.crashed == "":
+					await get_tree().physics_frame; t += get_physics_process_delta_time() * Engine.time_scale
+					if main.warning() != "": warned[main.warning()] = true
+				if f.crashed != "": notes.append("crashed: " + f.crashed)
+				if st == "Runway" and f.pos.distance_to(p0) > 2.0: notes.append("rolls away by itself %.1f m" % f.pos.distance_to(p0))
+				if st == "Runway" and f.contact < 3 and f.cat == 0: notes.append("only %d wheels on the ground" % f.contact)
+				if st == "Runway" and absf(rad_to_deg(f.pitch())) > 3.5: notes.append("sits at %.1f deg" % rad_to_deg(f.pitch()))
+				if warned.size() and st != "Approach": notes.append("warnings: " + ", ".join(warned.keys()))
+				if st == "Approach" and warned.size(): notes.append("warnings on approach: " + ", ".join(warned.keys()))
+				var where := "%s %s %s" % [id, st, Map.ISLANDS[at].name]
+				if notes.is_empty(): print("  ok   ", where)
+				else: bad_ += 1; print("  BUG  ", where, ": ", "; ".join(notes))
+	Engine.time_scale = 1.0; Engine.physics_ticks_per_second = 120; print("odd: %d" % bad_)
+
 ## What each part of the city view costs: the same frozen picture with one thing left out at a time
 func cost():
 	Settings.d.merge(Settings.PRESETS.Medium, true); Settings.d.auto_res = false; Settings.d.fps = 0; Settings.d.fullscreen = true; Settings.d.plane = "b737"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 0
@@ -78,7 +120,7 @@ func shots(dir: String, only: String):
 func look(dir: String):
 	var all := [["b747", "b747", 2, 0, "Runway", "Midday", [-60, 14, -70], null], ["b747b", "b747", 2, 0, "Runway", "Morning", [42, 6, 62], null], ["sr71", "sr71", 1, 3, "Runway", "Midday", [-26, 9, -26], null], ["sr71b", "sr71", 1, 3, "Air", "Midday", [22, 10, 34], null],
 		["ship", "f16", 5, 3, "Runway", "Midday", [-150, 60, 190], null], ["shipn", "f16", 5, 3, "Runway", "Night", [-130, 45, 200], null], ["cat", "f16", 5, 3, "Runway", "Morning", [-14, 5, 16], null], ["sstern", "f16", 3, 5, "Landing", "Midday", null, null],
-		["stern", "f16", 5, 3, "Runway", "Midday", [-80, 12, 235], [-35, -8, 180]], ["tower", "f16", 5, 3, "Runway", "Morning", [-60, 22, 20], [25, 8, 30]], ["d747", "b747", 2, 0, "Runway", "Morning", [-46, 9, -62], null], ["dship", "f16", 5, 3, "Runway", "Morning", [-120, 40, 170], [-5, 0, 40]], ["dsr", "sr71", 1, 0, "Air", "Midday", [-17, 5, -24], null], ["coral", "f16", 2, 0, "Runway", "Midday", [-2600, 900, 2800], [0, 0, 0]], ["corallow", "f16", 2, 0, "Runway", "Midday", [420, 30, -900], [0, 5, -2200]], ["frost", "f16", 3, 0, "Runway", "Midday", [-2500, 900, 4200], [0, 300, 0]], ["frostlow", "f16", 3, 0, "Runway", "Morning", [60, 8, 120], [0, 120, -900]], ["hub", "b747", 4, 0, "Runway", "Midday", [-900, 420, 900], [-300, 0, -1400]], ["hublow", "b747", 4, 0, "Runway", "Midday", [60, 12, 60], [-400, 10, -1200]], ["three", "b747", 4, 0, "Runway", "Midday", [380, 140, 620], [380, 0, -200]], ["city", "b747", 4, 0, "Runway", "Midday", [-3200, 700, 1200], [-6800, 60, -1500]], ["citylow", "b747", 4, 0, "Runway", "Morning", [-5900, 160, -700], [-6800, 70, -1500]], ["street", "b747", 4, 0, "Runway", "Midday", [-5400, 14, -2390], [-7000, 24, -2376]], ["cityn", "b747", 4, 0, "Runway", "Night", [-3200, 700, 1200], [-6800, 60, -1500]], ["isle", "b747", 4, 0, "Runway", "Midday", [7000, 6000, 7000], [-5000, 0, -1500]], ["conc", "conc", 4, 0, "Runway", "Midday", [-34, 7, -52], null], ["concb", "conc", 4, 0, "Runway", "Morning", [30, 9, 44], null], ["conct", "conc", 4, 0, "Runway", "Midday", [-2, 70, 30], null], ["conca", "conc", 4, 0, "Air", "Midday", [-38, 12, -50], null], ["concu", "conc", 4, 0, "Air", "Midday", [-30, -22, 20], null], ["stand", "conc", 4, 0, "Runway", "Midday", [-420, 60, -1180], [-620, 5, -1290]], ["dconc", "conc", 4, 0, "Runway", "Midday", [-40, 9, -60], [0, 2, -6]], ["dcity", "conc", 4, 0, "Runway", "Sunset", [-3600, 520, 2400], [-6600, 80, -1300]], ["dhub", "b747", 4, 0, "Runway", "Morning", [-700, 260, 500], [-250, 0, -900]], ["old", "b737", 0, 1, "Runway", "Midday", [-2500, 900, 3200], [0, 0, 0]]]
+		["stern", "f16", 5, 3, "Runway", "Midday", [-80, 12, 235], [-35, -8, 180]], ["tower", "f16", 5, 3, "Runway", "Morning", [-60, 22, 20], [25, 8, 30]], ["d747", "b747", 2, 0, "Runway", "Morning", [-46, 9, -62], null], ["dship", "f16", 5, 3, "Runway", "Morning", [-120, 40, 170], [-5, 0, 40]], ["dsr", "sr71", 1, 0, "Air", "Midday", [-17, 5, -24], null], ["coral", "f16", 2, 0, "Runway", "Midday", [-2600, 900, 2800], [0, 0, 0]], ["corallow", "f16", 2, 0, "Runway", "Midday", [420, 30, -900], [0, 5, -2200]], ["frost", "f16", 3, 0, "Runway", "Midday", [-2500, 900, 4200], [0, 300, 0]], ["frostlow", "f16", 3, 0, "Runway", "Morning", [60, 8, 120], [0, 120, -900]], ["hub", "b747", 4, 0, "Runway", "Midday", [-900, 420, 900], [-300, 0, -1400]], ["hublow", "b747", 4, 0, "Runway", "Midday", [60, 12, 60], [-400, 10, -1200]], ["three", "b747", 4, 0, "Runway", "Midday", [380, 140, 620], [380, 0, -200]], ["city", "b747", 4, 0, "Runway", "Midday", [-3200, 700, 1200], [-6800, 60, -1500]], ["citylow", "b747", 4, 0, "Runway", "Morning", [-5900, 160, -700], [-6800, 70, -1500]], ["street", "b747", 4, 0, "Runway", "Midday", [-5400, 14, -2390], [-7000, 24, -2376]], ["cityn", "b747", 4, 0, "Runway", "Night", [-3200, 700, 1200], [-6800, 60, -1500]], ["isle", "b747", 4, 0, "Runway", "Midday", [7000, 6000, 7000], [-5000, 0, -1500]], ["conc", "conc", 4, 0, "Runway", "Midday", [-34, 7, -52], null], ["concb", "conc", 4, 0, "Runway", "Morning", [30, 9, 44], null], ["conct", "conc", 4, 0, "Runway", "Midday", [-2, 70, 30], null], ["conca", "conc", 4, 0, "Air", "Midday", [-38, 12, -50], null], ["concu", "conc", 4, 0, "Air", "Midday", [-30, -22, 20], null], ["stand", "conc", 4, 0, "Runway", "Midday", [-420, 60, -1180], [-620, 5, -1290]], ["dconc", "conc", 4, 0, "Runway", "Midday", [-40, 9, -60], [0, 2, -6]], ["dcity", "conc", 4, 0, "Runway", "Sunset", [-3600, 520, 2400], [-6600, 80, -1300]], ["dhub", "b747", 4, 0, "Runway", "Morning", [-700, 260, 500], [-250, 0, -900]], ["cnose", "conc", 4, 0, "Runway", "Midday", [-5, 2.2, -24], [0, 0, -30]], ["cnose2", "conc", 4, 0, "Runway", "Midday", [4, -0.5, -33], [0, 0, -28]], ["cnoseup", "conc", 4, 0, "Air", "Midday", [-5, 2.2, -24], [0, 0, -30]], ["croot", "conc", 4, 0, "Runway", "Midday", [-9, -3.5, -4], [-3, -1.5, 2]], ["ctail", "conc", 4, 0, "Runway", "Midday", [-8, 3, 30], [0, 2, 18]], ["cpods", "conc", 4, 0, "Runway", "Midday", [-12, -3.6, 24], [-5, -2, 10]], ["old", "b737", 0, 1, "Runway", "Midday", [-2500, 900, 3200], [0, 0, 0]]]
 	var only: String = OS.get_cmdline_user_args()[2] if OS.get_cmdline_user_args().size() > 2 else ""
 	for c in all:
 		if only != "" and not c[0] in only.split(","): continue
@@ -144,7 +186,7 @@ func cabin(dir: String, plane: String, tod: String):
 	print("standing after ", Time.get_ticks_msec() - t0, " ms"); await wait(0.5)
 	var v := [["pit", 0, -0.05, -15.6, 0.0, -0.1], ["door", 0, -0.05, -15.5, 3.1, 0.0], ["front", 0, -0.4, -14.2, 3.0, 0.0], ["lead", 0.8, -0.4, -14.1, 2.4, -0.1], ["aisle", 0, -0.4, -12.6, 3.14, 0.0], ["mid", 0, -0.4, -3.0, 3.3, -0.1], ["window", -0.13, -0.4, -1.5, 1.9, -0.35], ["back", 0, -0.4, 11.0, 3.14, 0.0], ["rear", 0, -0.4, 12.8, 0.0, 0.0], ["exit", 0.6, -0.4, 12.8, 1.57, 0.0], ["wing", -0.14, -0.4, -6.5, 2.0, -0.28], ["wingr", 0.14, -0.4, 5.0, -1.0, -0.28]]
 	if plane == "b747": v = [["pit", 0, 3.55, -26.0, 0.0, -0.1], ["door", 0, 3.55, -25.8, 3.14, -0.1], ["upper", 0, 2.9, -24.2, 3.14, 0.0], ["upback", 0, 2.9, -13.0, 0.0, 0.0], ["stairs", 0, 2.9, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["foyer", 0, -0.45, -7.0, 2.2, 0.0], ["doors", -0.8, -0.45, -13.4, 0.9, 0.0], ["first", -1.28, -0.45, -22.0, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["ecof", -1.28, -0.45, 9.0, -0.2, 0.0], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
-	if plane == "conc": v = [["pit", 0, -0.58, -26.7, 0.0, -0.1], ["door", 0, -0.58, -26.6, 3.1, 0.0], ["front", 0, -0.72, -24.6, 3.14, 0.0], ["aisle", 0, -0.72, -20.6, 3.14, 0.0], ["mid", 0, -0.72, -12.0, 0.0, 0.0], ["window", -0.13, -0.72, -15.0, 1.7, -0.45], ["doors", 0, -0.72, -8.4, 3.14, 0.0], ["second", 0, -0.72, -6.3, 3.14, 0.0], ["wing", -0.14, -0.72, 3.0, 1.9, -0.45], ["sign", 0, -0.72, -1.0, 0.0, 0.05], ["back", 0, -0.72, 10.4, 0.0, 0.0], ["kitchen", 0, -0.72, 9.6, 3.14, 0.0]]
+	if plane == "conc": v = [["pit", 0, -0.58, -26.7, 0.0, -0.1], ["door", 0, -0.58, -26.6, 3.1, 0.0], ["front", 0, -0.72, -24.6, 3.14, 0.0], ["aisle", 0, -0.72, -20.6, 3.14, 0.0], ["mid", 0, -0.72, -12.0, 0.0, 0.0], ["window", -0.13, -0.72, -15.0, 1.7, -0.45], ["doors", 0, -0.72, -8.4, 3.14, 0.0], ["second", 0, -0.72, -6.3, 3.14, 0.0], ["wing", -0.12, -0.72, 2.0, 2.3, -0.42], ["wingr", 0.12, -0.72, 4.0, -2.2, -0.45], ["low", -0.12, -0.72, 6.0, 1.75, -0.30], ["sign", 0, -0.72, -1.0, 0.0, 0.05], ["back", 0, -0.72, 10.4, 0.0, 0.0], ["kitchen", 0, -0.72, 9.6, 3.14, 0.0]]
 	var n := []
 	for p in v:
 		main.cabin.at = Vector3(p[1], p[2], p[3]); main.cabin.zone = 0; main.cabin.eye_y = INF; var g = main.cabin._find(main.cabin.at)
@@ -260,7 +302,7 @@ func barrier(dir: String):
 		say(told.has("mach1") and told.has("thump" if c[2] == 1 else "sonic") and not told.has("sonic" if c[2] == 1 else "thump"), "%s: %s, top Mach %.2f" % [c[3], told, top])
 ## Off the ship with the keys, then the autopilot back to it, hook down and stop.
 func carrier(dir: String):
-	Settings.d.plane = "f16"; Settings.d.start = "Runway"; Settings.d.airport = 4; Settings.d.to = 3; Settings.d.cockpit = true; main.apply(); main.start(); await wait(1.0); var f = main.f
+	Settings.d.plane = "f16"; Settings.d.start = "Runway"; Settings.d.airport = Map.SHIP; Settings.d.to = 3; Settings.d.cockpit = true; main.apply(); main.start(); await wait(1.0); var f = main.f
 	say(f.cat == 1, "starts on the catapult"); await tap("brake"); say(f.cat == 1, "no launch without power"); key("throttle_up", true); await wait(2.4); key("throttle_up", false); await wait(3.0); await snap(dir + "/k_cat.jpg")
 	await tap("brake"); var t := 0.0
 	while f.cat != 0 and t < 6: await wait(0.05); t += 0.05
@@ -268,7 +310,7 @@ func carrier(dir: String):
 	await tap("gear"); await wait(6.0)
 	while main.hud.dest != 4: await tap("dest")
 	say(true, "destination set to the ship")
-	Settings.d.start = "Approach"; Settings.d.airport = 3; Settings.d.to = 4; main.start(); await wait(0.5); f = main.f; main.set_hook(false); await tap("hook"); say(f.hook, "hook key"); await tap("autopilot"); say(main.pilot != null, "autopilot flies the approach"); t = 0.0
+	Settings.d.start = "Approach"; Settings.d.airport = 3; Settings.d.to = Map.SHIP; main.start(); await wait(0.5); f = main.f; main.set_hook(false); await tap("hook"); say(f.hook, "hook key"); await tap("autopilot"); say(main.pilot != null, "autopilot flies the approach"); t = 0.0
 	while main.pilot and t < 120 and f.crashed == "": await wait(0.1); t += 0.1
 	print("  waited %.1f s, at %s, %.0f m" % [t, main.pilot.phase if main.pilot else "-", f.agl]); say(f.crashed == "" and main.pilot == null, "hands over: " + main.hud.msg); await snap(dir + "/k_deck.jpg"); t = 0.0
 	var seen := false

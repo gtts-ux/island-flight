@@ -23,7 +23,7 @@ func setup(i: int, bmat: Material):
 	for s in [-1.0, 1.0]: solid(s * 160, -526, 70, 30, 9, WHITE, MeshBuilder.OFFICE)
 	for k in range(-2, 2):
 		var u := 35.0 + 70.0 * k - 14.0
-		mb.box(p(u, -486, 5.4), Vector3(34, 2.9, 3.2), Color(0.55, 0.57, 0.6), MeshBuilder.METAL)
+		mb.box(p(u, -486, 5.4), Vector3(34, 2.9, 3.2), Color(0.55, 0.57, 0.6), MeshBuilder.METAL); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -486, 5.4)), Vector3(17, 1.45, 1.6))          # a jet bridge stops a plane too
 		mb.cyl(p(u, -472), 0.5, 0.5, 4.2, 6, Color(0.3, 0.3, 0.32))
 	# control tower
 	mb.cyl(p(330, -530, -0.5), 5.2, 4.0, 34.5, 14, WHITE)
@@ -77,7 +77,7 @@ func _hub(bmat: Material):
 		solid(u, -598, 25, 272, 10, G, MeshBuilder.GLASS); mb.xf = Transform3D(Basis.IDENTITY, p(u, -598)); mb.arch(Vector3.ZERO, 276, 31, 10.0, 5.0, 10, R); mb.xf = Transform3D.IDENTITY
 		mb.cyl(p(u, -458, -0.5), 17, 17, 12.0, 18, G, MeshBuilder.GLASS); mb.cyl(p(u, -458, 11.5), 19, 6, 4.5, 18, R); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -458, 7)), Vector3(13, 8, 13))
 		for v in STANDS:
-			for s in [-1.0, 1.0]: mb.box(p(u + s * 21, v + 9.0, 5.2), Vector3(3.0, 2.9, 18), Color(0.55, 0.57, 0.6), MeshBuilder.METAL); mb.cyl(p(u + s * 28, v + 9.0), 0.5, 0.5, 4.0, 6, Color(0.3, 0.3, 0.32))
+			for s in [-1.0, 1.0]: mb.box(p(u + s * 21, v + 9.0, 5.2), Vector3(3.0, 2.9, 18), Color(0.55, 0.57, 0.6), MeshBuilder.METAL); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u + s * 21, v + 9.0, 5.2)), Vector3(1.5, 1.45, 9)); mb.cyl(p(u + s * 28, v + 9.0), 0.5, 0.5, 4.0, 6, Color(0.3, 0.3, 0.32))
 	# control tower, 85 m
 	mb.cyl(p(600, -800, -0.5), 9.0, 5.5, 69.5, 16, WHITE); mb.cyl(p(600, -800, 69), 5.5, 11.0, 5.0, 16, Color(0.42, 0.43, 0.45)); mb.cyl(p(600, -800, 74), 9.6, 11.2, 5.6, 16, Color(0.3, 0.34, 0.36), MeshBuilder.GLASS); mb.cyl(p(600, -800, 79.6), 12.0, 11.0, 1.6, 16, Color(0.5, 0.5, 0.5)); mb.cyl(p(600, -800, 81), 0.35, 0.1, 13, 5, Color(0.6, 0.1, 0.08))
 	Map.add_box(F * Transform3D(Basis.IDENTITY, p(600, -800, 42)), Vector3(10, 42, 10)); solid(634, -800, 34, 30, 9, WHITE, MeshBuilder.OFFICE)

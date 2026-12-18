@@ -11,6 +11,8 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	return [f, Assist.new()]
 func _ready():
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
+	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
+	if "lanes" in OS.get_cmdline_user_args(): _lanes(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	var one := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # -- conc tests only that plane
 	for id in (one if one.size() else Specs.ALL.keys()):
 		var s: Dictionary = Specs.ALL[id]
@@ -82,7 +84,7 @@ func _ready():
 			ok(f.crashed == "" and pilot.phase == "done" and absf(L.y) < 20.0 and absf(L.x) < 1500.0,
 				"flies %s to %s and lands in %.0f s, touchdown %.1f m/s, stops at %s %s (%s; %.0f us/step)" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, t, sink, L.round(), f.crashed, pilot.phase, (Time.get_ticks_usec() - t0) / (t * 120.0)])
 	if one.size(): if "conc" in one: _mach2(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
-	_four_engines(); _fast(); _mach2(); _boom(); _voice(); _carrier()
+	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _carrier()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -129,6 +131,49 @@ func _mach2():
 	while t < 1800 and f.crashed == "" and p.on and p.phase != "done": p.update(DT); f.step(DT); t += DT
 	ok(f.crashed == "" and p.phase == "done" and absf(p.loc().y) < 20, "from Mach 2 the autopilot lands at the big airport after %.0f s, %s %s" % [t, p.loc().round(), f.crashed])
 
+## Off the runway, along the taxiway and onto the big apron between the piers, steering like a player: on tarmac the whole way, wingtips clear of everything
+func _taxi():
+	print("Taxi at Meridian"); var B := Map.BIG
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new()
+		f.place(Map.to_world(B, 1300, 0, f.rest_height()), Map.ISLANDS[B].hdg); var path := [Vector2(1480, 0), Vector2(1480, -180), Vector2(240, -180), Vector2(240, -330), Vector2(-240, -330)]
+		var k := 0; var t := 0.0; var grass := 0.0
+		while t < 900.0 and f.crashed == "" and k < path.size():
+			var L := Map.to_local(B, f.pos.x, f.pos.z); var to: Vector2 = path[k]; var d := to - L
+			if d.length() < 25.0: k += 1; continue
+			var want: float = Map.ISLANDS[B].hdg + rad_to_deg(atan2(d.y, d.x)); var turn := angle_difference(deg_to_rad(f.heading()), deg_to_rad(want))
+			var speed := 4.0 if absf(turn) > 0.3 else 9.0; f.throttle = clampf((speed - f.V) * 0.25 + 0.15, 0.0, 0.6); f.brake = 1.0 if f.V > speed + 1.0 else 0.0
+			a.update(f, 0, 0, clampf(turn * 2.5, -1, 1), DT); f.step(DT); t += DT
+			if not Map.on_pavement(f.pos.x, f.pos.z): grass += DT
+		ok(f.crashed == "" and k == path.size() and grass < 1.0, "%s taxis to the apron in %.0f s, %.1f s on the grass %s" % [s.short, t, grass, f.crashed])
+		# a player in a hurry: 30 kt and the rudder pedal held down
+		f.place(Map.to_world(B, -400, -460, f.rest_height()), Map.ISLANDS[B].hdg); f.vel = f.q * Vector3(0, 0, -15.5); var bank := 0.0
+		for i in 120 * 12: f.throttle = 0.3 if f.V < 15.0 else 0.0; a.update(f, 0, 0, 1.0, DT); f.step(DT); bank = maxf(bank, absf(f.bank()))
+		ok(f.crashed == "" and f.contact == 3 and rad_to_deg(bank) < 10.0, "%s full rudder at 30 kt: stays on its wheels, leans %.1f deg %s" % [s.short, rad_to_deg(bank), f.crashed])
+
+## Every plane flown by hand onto each of the three runways at Meridian, from both ends, following the pink diamonds the way a player does
+func _lanes():
+	print("Three runways"); var B := Map.BIG; var hud = load("res://ui/hud.gd").new()
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]
+		for k in 3:
+			for e in [1.0, -1.0]:
+				var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = k != 1
+				var v := k * Map.LANE; f.place(Map.to_world(B, (Map.aim(B) - 6450.0) * e, v, 6450.0 * tan(Map.glide(B)) - s.wheels[1].y), Map.ISLANDS[B].hdg + (180.0 if e < 0 else 0.0), s.vref * 1.12)
+				f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; f.air_time = 9.0; a.was_ground = false; hud.f = f; hud.dest = B
+				var t := 0.0; var down := false; var seen := true; var worst := 0.0
+				while t < 200.0 and f.crashed == "" and not (down and f.V < 1.0):
+					var g: Array = hud.guide(); if f.contact == 0 and f.agl > 40.0: seen = seen and g.size() == 2
+					a.ap = true
+					if g.size() and f.contact == 0: a.ap_gamma = clampf(-Map.glide(B) - g[1] * 0.04, -0.12, 0.02); a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), deg_to_rad(Map.ISLANDS[B].hdg + (180.0 if e < 0 else 0.0))) * 1.5 - g[0] * 0.25, -0.35, 0.35)
+					if f.contact == 0: f.throttle = clampf(0.4 + (s.vref * (1.02 if f.agl > 15 else 0.95) - f.ias()) * 0.08, 0, 1)          # a careful flare: hardly any slower
+					else: down = true; f.throttle = 0.0; f.burner = false; f.brake = 1.0; a.ap_bank = 0.0; a.ap_gamma = 0.0; if s.has("chute"): f.chute = true
+					if f.contact > 0: worst = maxf(worst, absf(Map.to_local(B, f.pos.x, f.pos.z).y - v))
+					a.update(f, 0, 0, 0, DT); f.step(DT); t += DT
+				var L := Map.to_local(B, f.pos.x, f.pos.z)
+				ok(f.crashed == "" and down and seen and worst < 15.0 and absf(L.x) < 1500.0 and Map.on_pavement(f.pos.x, f.pos.z), "%s on %s: diamonds the whole way %s, touchdown %.1f m/s, %.0f m off the middle at worst, stops %.0f m along %s" % [s.short, Map.runway_name(B, e, v), seen, f.last_sink, worst, L.x * e, f.crashed])
+	hud.free()
+
 ## Steers down the glide path to the deck the way a player follows the pink diamonds. power: what to do on touchdown
 func _to_deck(hook: bool, full: bool, low := 0.0, easy := true) -> FlightModel:
 	var s: Dictionary = Specs.ALL.f16; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = easy; f.ship = Map
@@ -155,9 +200,9 @@ func _boom():
 	for i in 1200: var e := b.update(f, Vector3(2400, 1000, 0), 0.01); t += 0.01; if e == "late" and at < 0: at = t
 	ok(absf(at - 2400.0 / 340.0) < 0.05, "2400 m away it is heard after %.1f s" % at)
 	f.V = 900.0; b.reset(f); go.call([2.8, 2.9], null); ok(n.now == 0, "starting above Mach 1 is quiet"); f.V = 0.0
-	f.s = Specs.ALL.b747; b.reset(f); go.call([0.9, 1.02], null); ok(n.now == 0, "airliners never bang")
+	f.s = Specs.ALL.b747; b.reset(f); go.call([0.9, 1.02], null); ok(n.now == 0, "airliners never bang"); f.s = Specs.ALL.conc; b.reset(f); go.call([0.9, 1.02], null); ok(n.now == 1, "Concorde does")
 	# flown for real: full burner, level at 9000 m
-	for id in ["f16", "sr71"]:
+	for id in ["f16", "sr71", "conc"]:
 		var g := FlightModel.new(Specs.ALL[id], func(_x, _z): return 0.0); g.place(Vector3(0, 9000, 0), 0.0, 270.0); g.gear_down = false; g.gear = 0.0; g.throttle = 1.0; g.burner = true
 		var a := Assist.new(); a.was_ground = false; b.reset(g); var c := 0; var m := 0.0
 		for i in 120 * 120: a.update(g, 0, 0, 0, DT); g.step(DT); c += int(b.update(g, null, DT) == "now"); m = maxf(m, g.mach)

@@ -280,12 +280,12 @@ func _conc():
 	f.loft([[-28.75, 0.12, 0.0, 0.0, 2.0], [-28.6, 0.10, 0.75, 0.70, 2.0], [-28.3, 0.06, 1.06, 1.05, 2.0], [-27.4, 0.03, 1.22, 1.36, 2.0], [-26.0, 0.0, 1.36, 1.56, 2.0], [-23.5, 0.0, 1.44, 1.65, 2.0], [8.0, 0.0, 1.44, 1.65, 2.0], [13.0, 0.16, 1.30, 1.44, 2.0], [18.0, 0.44, 0.90, 0.98, 2.0], [22.5, 0.74, 0.40, 0.44, 2.0], [25.0, 0.90, 0.10, 0.12, 2.0], [25.4, 0.92, 0.0, 0.0, 2.0]], 36, W, 4)
 	var ns := Shape.new(); ns.loft([[-36.2, -0.78, 0.0, 0.0, 2.0], [-35.6, -0.76, 0.12, 0.11, 2.0], [-34.0, -0.68, 0.36, 0.34, 2.0], [-32.0, -0.52, 0.66, 0.62, 2.0], [-30.2, -0.30, 0.92, 0.90, 2.0], [-28.8, -0.08, 1.09, 1.16, 2.0], [-28.0, 0.0, 1.17, 1.30, 2.0]], 32, W, 4)
 	ns.rod(Vector3(0, -0.78, -36.1), Vector3(0, -0.80, -37.6), 0.035, 6, Color(0.3, 0.3, 0.3)); var nn := ns.node(body_mat); add_child(nn); hinges.append([nn, Vector3.RIGHT, nn.transform, "nose", 1.0])
-	add_child(f.node(body_mat)); f = Shape.new()
+	add_child(f.node(body_mat)); f = Shape.new(); var wm := _twin(body_mat)          # wings: seen from the cabin
 	# slender curved delta. The belly pods hold two engines each
 	var wg := [[0.0, -18.5, 31.5, -1.10, 0.026], [1.3, -16.5, 29.5, -1.10, 0.028], [2.4, -11.6, 24.6, -1.08, 0.028], [4.2, -7.0, 19.9, -1.05, 0.028], [6.8, -2.8, 15.4, -1.02, 0.027], [9.4, 1.8, 10.2, -0.98, 0.026], [11.5, 6.4, 5.0, -0.93, 0.026], [12.8, 10.0, 1.1, -0.90, 0.03]]
 	for m in [1.0, -1.0]:
 		f.wing(wg, 0.0, 12.8, 0.0, 0.88, m, W); f.wing(wg, 0.0, 1.5, 0.88, 1.0, m, W); f.wing(wg, 3.3, 7.2, 0.88, 1.0, m, W); f.wing(wg, 12.2, 12.8, 0.88, 1.0, m, W)
-		_hinge(wg, 1.5, 3.3, 0.88, m, W, "elevon", body_mat); _hinge(wg, 7.2, 9.7, 0.88, m, W, "elevon", body_mat); _hinge(wg, 9.7, 12.2, 0.88, m, W, "elevon", body_mat)
+		_hinge(wg, 1.5, 3.3, 0.88, m, W, "elevon", wm); _hinge(wg, 7.2, 9.7, 0.88, m, W, "elevon", wm); _hinge(wg, 9.7, 12.2, 0.88, m, W, "elevon", wm)
 		var G := Color(0.40, 0.41, 0.42); var D := Color(0.02, 0.02, 0.022)
 		f.loft([[1.2, -1.86, 1.80, 0.64, 9.0], [2.0, -1.86, 1.84, 0.68, 9.0], [7.0, -1.80, 1.84, 0.70, 8.0], [12.4, -1.72, 1.80, 0.72, 6.0], [13.6, -1.70, 1.72, 0.70, 5.0]], 40, G, 3, 5.2 * m)
 		for x in [4.3, 6.1]:
@@ -296,7 +296,7 @@ func _conc():
 	f.wing(fin, 1.0, 6.9, 0.0, 0.76, 1.0, B, true); f.wing(fin, 1.0, 1.9, 0.76, 1.0, 1.0, B, true); f.wing(fin, 6.7, 6.9, 0.76, 1.0, 1.0, B, true)
 	_hinge(fin, 1.9, 4.2, 0.76, 1.0, B, "rudder", paint, true); _hinge(fin, 4.2, 6.7, 0.76, 1.0, B, "rudder", paint, true)
 	# the cockpit hides the body, so the wings have to be a part of their own to be seen through the cabin windows
-	add_child(f.node(_twin(body_mat)))
+	add_child(f.node(wm))
 	_leg(Vector3(0, -1.4, -15.8), -4.90, 0.40, 0.26, 0.26, Vector3.RIGHT, -1.6, Vector3(0, -0.1, 1.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(3.86 * m, -1.2, 2.4), -4.70, 0.60, 0.40, 0.36, Vector3.BACK, -1.5 * m, Vector3(-1.3 * m, -0.1, 0), 0.82)
 	_lamp(Vector3(-12.8, -0.9, 10.4), Color(1, 0.05, 0.03), 0.8, "nav"); _lamp(Vector3(12.8, -0.9, 10.4), Color(0.05, 1, 0.25), 0.8, "nav"); _lamp(Vector3(-12.8, -0.9, 11.3), Color.WHITE, 2.2, "strobe"); _lamp(Vector3(12.8, -0.9, 11.3), Color.WHITE, 2.2, "strobe")
@@ -399,5 +399,5 @@ func pose(f: FlightModel, dt: float, night: bool):
 		chute.visible = f.chute_k > 0.05
 		if chute.visible: var o := f.chute_k * (1.0 + 0.03 * sin(blink * 13.0)); chute.scale = Vector3(o, o, 0.6 + 0.4 * f.chute_k); chute.rotation = Vector3(sin(blink * 3.1) * 0.02, sin(blink * 2.3) * 0.03, 0)
 	for l in lamps:
-		if l[1] == "land": l[0].visible = (f.gear > 0.9 or f.s.pit == "airliner") and lights.landing and powered       # the small planes carry it on the front wheel
+		if l[1] == "land": l[0].visible = (f.gear > 0.9 or f.s.pit == "airliner" and not f.s.has("droop")) and lights.landing and powered       # the small planes and Concorde carry it on the gear
 	if landing: landing.visible = night and lights.landing and powered

@@ -18,7 +18,11 @@ func _island():
 	ok(Map.lanes(B) == 3 and worst < 0.05 and gaps == 0 and hits == 0, "three runways, flat to %.2f m, %d gaps in the pavement, %d buildings on them" % [worst, gaps, hits])
 	ok([0.0, 190.1, 380.0, 700.0, 2000.0, -900.0].map(func(v): return Map.lane(B, v)) == [0.0, 380.0, 380.0, 760.0, 760.0, 0.0] and Map.runway_name(B, 1.0, 760.0) == "Runway 09R" and Map.runway_name(B, -1.0, 760.0) == "Runway 27L" and Map.runway_name(0, 1.0, 900.0) == "Runway 09", "each runway has its name")
 	var linked := true; for u in [-1480.0, 0.0, 1480.0]: for v in range(0, 761, 10): var p := Map.to_world(B, u, v); linked = linked and Map.on_pavement(p.x, p.z)
-	ok(linked, "taxiways join them"); var road := 0; var wet := 0; var steep := 0.0
+	ok(linked, "taxiways join them"); var grass := 0
+	for u in range(-1700, 1701, 25): for v in range(-60, 800, 10):
+		var lane := Map.lane(B, v); var on_rwy := absf(u) < 1560.0 and absf(v - lane) < 26.0; var on_link := absf(v) < 760.0 and v > 0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].any(func(c): return absf(u - c) < 11.0)
+		if not on_rwy and not on_link and v > 40 and absf(v - lane) > 45.0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].all(func(c): return absf(u - c) > 22.0): var p := Map.to_world(B, u, v); grass += int(Map.on_pavement(p.x, p.z))
+	ok(grass == 0, "grass between the runways is grass: %d places roll like tarmac" % grass); var road := 0; var wet := 0; var steep := 0.0
 	for r in Map.ROADS:
 		var a: Vector2 = Map.ISLANDS[B].center + Vector2(r[0], r[1]); var z: Vector2 = Map.ISLANDS[B].center + Vector2(r[2], r[3]); var last := INF
 		for k in int(a.distance_to(z) / 10.0): var q := a.move_toward(z, k * 10.0); var h := Map.height(q.x, q.y); road += int(Map.hits_building(Vector3(q.x, h + 2, q.y))); wet += int(h < 1.0); steep = maxf(steep, absf(h - last) / 10.0 if last != INF else 0.0); last = h
@@ -26,6 +30,17 @@ func _island():
 	var low := 1e9
 	for x in range(400, 12000, 50): for v in [-200.0, 0.0, 200.0]: var p := Map.to_world(Map.SHIP, -x, v); low = minf(low, Map.ISLANDS[Map.SHIP].elev + x * tan(Map.glide(Map.SHIP)) - maxf(Map.height(p.x, p.z), 0.0))
 	ok(low > 20.0 and Map.on_deck(Map.ISLANDS[Map.SHIP].center.x, Map.ISLANDS[Map.SHIP].center.y), "the way to the ship is clear, at least %.0f m" % low)
+	# flying out of or into the big airport, nobody may skim the towers
+	var over := func(p: Vector3) -> float:
+		var m := 1e9
+		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
+		return m
+	for id in ["b737", "b747", "conc", "f16"]:
+		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
+			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
+			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
+			while t < 900.0 and f.crashed == "" and p.phase != "done": p.update(1.0 / 60.0); f.step(1.0 / 60.0); t += 1.0 / 60.0; close = minf(close, over.call(f.pos))
+			ok(f.crashed == "" and close > 150.0, "%s from %s to %s: %s above the towers %s" % [id, Map.ISLANDS[pr[0]].code, Map.ISLANDS[pr[1]].code, "never near" if close > 1e8 else "%.0f m" % close, f.crashed])
 
 func _clock():
 	var day := 0; var jump := 0.0; var worst := ""; var l := Day.look(0.0); var dark := 0; var sun_up := 0
@@ -80,7 +95,7 @@ func _missions():
 
 func _traffic():
 	for seed_ in 2:
-		var tr := Traffic.new(seed_); tr.reset(seed_, 1 - seed_); var away := Vector3(0, 9000, 90000); var near := 1e9; var low := 1e9; var lows := ""; var lands := 0; var offs := 0; var rounds := 0; var was := {}; var jump := 0.0; var turn := 0.0; var where := {}; var both := 0; var old := {}; var us := 0; var still := {}; var longest := 0.0; var bank := 0.0; var off_road := 0
+		var tr := Traffic.new(seed_); tr.reset(seed_, 1 - seed_); var away := Vector3(0, 9000, 90000); var near := 1e9; var sky := 1e9; var low := 1e9; var lows := ""; var lands := 0; var offs := 0; var rounds := 0; var was := {}; var jump := 0.0; var turn := 0.0; var where := {}; var both := 0; var old := {}; var us := 0; var still := {}; var longest := 0.0; var bank := 0.0; var off_road := 0
 		for i in int(3600 / DT):
 			var t0 := Time.get_ticks_usec(); tr.update(DT, away, Vector3.ZERO); us += Time.get_ticks_usec() - t0; var rw := {}
 			for p in tr.all:
@@ -91,12 +106,14 @@ func _traffic():
 				old[p] = [p.pos, p.q]; was[p] = p.phase; rounds = maxi(rounds, p.rounds); bank = maxf(bank, absf(p.bank)); still[p] = still.get(p, 0.0) + DT if p.v < 0.1 else 0.0; longest = maxf(longest, still[p])
 				if '-v' in OS.get_cmdline_user_args() and old.get(str(p), '') != p.phase + str(p.to): old[str(p)] = p.phase + str(p.to); print('    %5.0f s  %s %s %d to %d' % [i * DT, p.id, p.phase, p.at, p.to])
 				var g := maxf(Map.height(p.pos.x, p.pos.z), 0.0); var c: float = p.pos.y - g
+				for t in City.tops: if p.phase == "fly" and Vector2(p.pos.x - t[0].x, p.pos.z - t[0].z).length() < 140.0: sky = minf(sky, p.pos.y - t[0].y)
 				if p.phase == "fly" and p.along > 5000.0 and p.aim - p.along > 2500.0 and c < low: low = c; lows = "%s to %s, %.0f m before landing" % [Map.ISLANDS[p.at].name, Map.ISLANDS[p.to].name, p.aim - p.along]
 				if c < 8.0 and not Map.on_pavement(p.pos.x, p.pos.z): off_road += 1
 				for o in tr.all: if o != p: near = minf(near, o.pos.distance_to(p.pos))
 				for k in Map.LAND: if Traffic._on_runway(k, p.pos): rw[k] = rw.get(k, 0) + 1
 			for k in rw: both += int(rw[k] > 1)
 		ok(lands >= 6 and offs >= 6, "an hour of traffic %d: %d landings on %d islands, %d take-offs, %d go-arounds in a row" % [seed_, lands, where.size(), offs, rounds])
+		ok(sky > 150.0, "other planes pass the towers %s" % ("never" if sky > 1e8 else "%.0f m above" % sky))
 		ok(near > 70.0 and both == 0, "never closer than %.0f m, two on one runway: %d" % [near, both]); ok(low > 110.0, "lowest over the land %.0f m, %s" % [low, lows]); ok(off_road == 0, "always on the pavement: %d" % off_road)
 		ok(jump < 1.5 and turn < 0.06 and bank < 0.6, "moves smoothly: jump %.2f m, turn %.3f in one step, bank %.0f deg" % [jump, turn, rad_to_deg(bank)]); ok(longest < 420.0, "longest wait %.0f s, %.0f us a step" % [longest, us / (3600 / DT)])
 	# someone parked on the runway: nobody may land there or drive through

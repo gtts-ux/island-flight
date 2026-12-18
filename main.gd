@@ -55,7 +55,7 @@ var stock := {}                  # one built copy of each parked plane, the rest
 func _park(id: String, t: Transform3D):
 	if not stock.has(id):
 		stock[id] = PlaneModel.new().build(id); stock[id].parked(); stock[id].visible = false; add_child(stock[id])
-		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id == "b747" else 2500
+		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id in ["b747", "conc"] else 2500
 	var n := Node3D.new(); add_child(n)
 	for c in stock[id].get_children():
 		if not c is Light3D: n.add_child(c.duplicate(0))
@@ -505,6 +505,7 @@ func next_show_cam(): cam_i = {0: 2, 2: 3, 3: 0}[cam_i]; look = Vector2.ZERO; _t
 
 func _process(dt: float):
 	_pointer()
+	hud.modulate.a = 0.0 if menu.page != "" else 1.0          # pause and result pages stand where the flight display is
 	if get_tree().paused: return
 	if state == REPLAY: _show(dt)
 	var a := Engine.get_physics_interpolation_fraction() if state == FLY else 1.0

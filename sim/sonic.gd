@@ -10,7 +10,7 @@ func update(f: FlightModel, ear, dt: float) -> String:
 		late[i] -= dt
 		if late[i] <= 0.0: late.remove_at(i); out = "late"
 	if over: over = f.mach >= 0.95
-	elif f.mach >= 1.0 and f.s.pit == "fighter":
+	elif f.mach >= 1.0 and (f.s.pit == "fighter" or f.s.has("mne")):          # the fast ones: fighter, Blackbird, Concorde
 		over = true
 		if ear == null: return "now"
 		late.append(f.pos.distance_to(ear) / 340.0)
