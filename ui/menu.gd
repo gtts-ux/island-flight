@@ -37,8 +37,8 @@ func _first_focus(n: Node) -> bool:
 func _col(panel_w: float, right := false) -> VBoxContainer:
 	var pc := Kit.panel(panel_w)
 	holder.add_child(pc)
-	pc.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT if right else PRESET_CENTER_LEFT); pc.grow_vertical = GROW_DIRECTION_BOTH
-	if right: pc.offset_left = -36 - panel_w; pc.offset_right = -36
+	pc.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT if right else PRESET_CENTER_LEFT); pc.grow_vertical = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_BOTH
+	if right: pc.offset_left = -36 - panel_w; pc.offset_right = -36; pc.offset_top = -36; pc.offset_bottom = -36          # low in the corner: the plane is shown above it
 	else: pc.offset_left = 36; pc.offset_right = 36 + panel_w
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); pc.add_child(v)
 	return v

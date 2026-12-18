@@ -8,6 +8,7 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
 	elif a[0] == "--focus": await focus()
 	elif a[0] == "--soak": await soak(float(a[1]))
@@ -55,6 +56,12 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## The main menu with each plane chosen, at an old airport and at Meridian
+func menupics(dir: String):
+	for at in [0, Map.BIG]:
+		for id in Specs.ALL:
+			Settings.d.plane = id; Settings.d.airport = at; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5); await snap("%s/m_%s_%d.jpg" % [dir, id, at])
+
 ## Clicking places on the route map in the main menu
 func mapclick():
 	for plane in ["b737", "f16"]:

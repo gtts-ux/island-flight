@@ -88,3 +88,13 @@ How: every piece of information the 1.5 instruments showed looked for on the new
 | 17 | The flap keys did nothing in Concorde and the Blackbird, and the afterburner key nothing in the 737 and 747, without a word, so it looked broken | A short message says the plane has no flaps or no afterburner, as the hook key already did |
 
 Checked and fine: everything the old instruments showed is on the new screens (the old "Not lined up" text is replaced by the diamonds being away); each release has its Mac app (115.6 MB).
+
+## Round 9
+
+How: the Concorde cabin at night; the main menu photographed with every plane at an old airport and at Meridian.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 18 | In the main menu long planes (Concorde, the Blackbird, the fighter) were partly hidden behind the route panel as the camera turned | The route panel sits low in the right corner and the plane is shown above it |
+
+Checked and fine: the Concorde cabin at night (ceiling lights, dark windows, readable speed sign, lit galley).

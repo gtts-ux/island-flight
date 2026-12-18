@@ -555,7 +555,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	match c:
 		"menu":
 			menu_a += dt * 0.05; target = pos + Vector3(0, 0.3, 0); R = f.s.chase * 1.40
-			eye = pos + Vector3(sin(menu_a) * R, R * 0.17, cos(menu_a) * R); cam.h_offset = -R * 0.03; cam.v_offset = -R * 0.07
+			eye = pos + Vector3(sin(menu_a) * R, R * 0.17, cos(menu_a) * R); cam.h_offset = -R * 0.05; cam.v_offset = -R * 0.12
 		"chase":
 			if look_idle > 1.5: look = look.lerp(Vector2.ZERO, 1.0 - exp(-dt * 3.0))
 			cam_q = cam_q.slerp(q, 1.0 - exp(-dt * (2.6 if f.s.b > 20 else 5.0)))
