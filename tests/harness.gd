@@ -28,6 +28,7 @@ func _ready():
 	elif a[0] == "--jobs": await jobs(a[1])
 	elif a[0] == "--replay": await replay(a[1])
 	elif a[0] == "--planes": await planes_pics(a[1])
+	elif a[0] == "--icon": await icon_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--sky": await sky_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
 	elif a[0] == "--back": await back(a[1])
@@ -546,3 +547,18 @@ func damage(dir: String, only: String):
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/d_%s_%d_%d.jpg" % [dir, id, side, k])
 			main.spy = []
 		f.cut = [1.0, 1.0]; f.lost.fill(false)
+## Shots for the app icon at full render scale: -- --icon <dir> [plane]. icon.png is i_b737_Morning_0, a 760 px square around the plane, with rounded corners
+func icon_pics(dir: String, only: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.time_moves = false; Settings.d.weather = "Clear"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.height = 4000
+	for id in ["b747", "b737"]:
+		if only != "" and id != only: continue
+		for tod in ["Sunset", "Morning"]:
+			Settings.d.plane = id; Settings.d.tod = tod; main.apply(); main.start(); main.cam_i = 2; main.hud.visible = false; main.set_physics_process(false); var f = main.f; var R: float = f.s.chase * 0.8
+			var hdg: float = Map.ISLANDS[0].hdg + 35.0
+			f.place(Map.to_world(0, 900, -1400, 760.0), hdg, f.s.cruise * 0.6); f.gear = 0.0; f.gear_down = false; f.flap = 0.0; f.contact = 0; f.n1 = 0.8
+			f.q = Quaternion(Vector3.UP, -deg_to_rad(hdg)) * Quaternion(Vector3.RIGHT, deg_to_rad(7.0)) * Quaternion(Vector3.FORWARD, deg_to_rad(-24.0))
+			main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q
+			var views := [[Vector3(-0.6, -0.15, -0.95) * 0.95, Vector3(0, 0.07, 0.0)], [Vector3(-0.6, -0.15, -0.95) * 1.05, Vector3(0, 0.08, 0.0)], [Vector3(-0.55, -0.2, -1.0) * 1.0, Vector3(0, 0.1, 0.0)]]
+			for k in views.size():
+				main.spy = [f.q * (views[k][0] * R), views[k][1] * R + f.q * Vector3(0, 0, R * 0.12)]; await wait(0.6); await snap("%s/i_%s_%s_%d.jpg" % [dir, id, tod, k])
+			main.spy = []; main.set_physics_process(true)

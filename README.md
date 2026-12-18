@@ -1,4 +1,4 @@
-<img src="icon.svg" width="140" alt="Island Flight icon">
+<img src="icon.png" width="140" alt="Island Flight icon">
 
 # Island Flight
 
