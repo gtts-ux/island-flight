@@ -58,3 +58,11 @@ How: every cockpit's screens by day, at sunset and at night; the menus with keyb
 | 14 | The metal frames and screws round the three outside screens were drawn again every frame, about 4 fps on a small graphics chip | They are painted into the screens' pictures. The outside view is now as fast as in 1.5 (43 against 44 fps here, with fewer slow frames), the city 46 fps |
 
 Checked and fine: every cockpit by day and night; up, down, left and right reach every plane, option and both route lists from the Fly button, so the menu works without a mouse.
+
+## Round 6
+
+How: start-up timed against 1.5, part by part; Concorde flown with engines out on one side.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 15 | Starting the game took about 4 seconds longer than 1.5: the road lookup measured every road from every map cell (half a second), and all five cockpits were built before the menu (2.5 seconds, Concorde's new one included) | The road lookup only measures cells near a road (3 ms, the same result to the cell); only the chosen plane's cockpit is built before the menu, the others one by one while it is open |

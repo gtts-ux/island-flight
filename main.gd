@@ -40,7 +40,7 @@ func _ready():
 		if i == Map.BIG: _park_hub(); continue
 		for k in lot: _park(k[1], Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], k[2])))
 	for k in [[-128.0, 27.0, 70.0], [-112.0, 27.0, 70.0], [-96.0, 27.0, 70.0], [-80.0, 27.0, 70.0]]: _park("f16", Map.ship_frame() * Transform3D(Basis(Vector3.UP, deg_to_rad(k[2])), Vector3(k[1], 0, -k[0])))
-	for k in Specs.ALL: pits[k] = Cockpit.new().build(self, k); pits[k].visible = false; add_child(pits[k])
+	_cockpit(Settings.d.plane); _cockpits.call_deferred()          # the chosen plane's now, the others while the menu is up
 	Settings.changed.connect(apply); apply(); go_menu()
 	var args := OS.get_cmdline_user_args()
 	if args.size() and args[0].begins_with("--") and ResourceLoader.exists("res://tests/harness.gd"):
@@ -51,6 +51,14 @@ func _park_hub():
 	var F := Map.frame(Map.BIG)
 	for k in [[0, 0, -1, "b747"], [0, 2, -1, "b737"], [0, 1, 1, "b737"], [1, 0, -1, "b737"], [1, 2, 1, "b737"], [1, 1, -1, "b737"], [2, 0, 1, "b747"], [2, 1, -1, "b737"], [3, 0, 1, "b747"], [3, 2, 1, "b737"], [3, 2, -1, "b737"], [0, 0, 1, "conc"], [2, 2, 1, "conc"]]:
 		var long: float = {"b747": 58.0, "conc": 58.0}.get(k[3], 42.0); _park(k[3], F * Transform3D(Basis(Vector3.UP, 0.0 if k[2] < 0 else PI), Vector3([-500.0, -575.0, -650.0][k[1]], 0, -([-360.0, -120.0, 120.0, 360.0][k[0]] + k[2] * long))))
+## A cockpit takes a moment to build, so each is built once, when first needed or in a quiet moment.
+func _cockpit(id: String) -> Cockpit:
+	if not pits.has(id): pits[id] = Cockpit.new().build(self, id); pits[id].visible = false; add_child(pits[id])
+	return pits[id]
+func _cockpits():
+	for k in Specs.ALL:
+		await get_tree().process_frame; await get_tree().process_frame
+		if is_inside_tree(): _cockpit(k)
 var stock := {}                  # one built copy of each parked plane, the rest share its meshes
 func _park(id: String, t: Transform3D):
 	if not stock.has(id):
@@ -135,7 +143,7 @@ func spawn():
 	_drop(); if fader: fader.kill()
 	veil.color.a = 0.0
 	if pit: pit.visible = false
-	pit = pits[d.plane]; _lit(); sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
+	pit = _cockpit(d.plane); _lit(); sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
 	for p in [boom, fire, smoke]: p.emitting = false; p.visible = false
 
 var job: Missions                # the mission being flown, or null

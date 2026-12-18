@@ -11,6 +11,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	return [f, Assist.new()]
 func _ready():
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
+	if "engines" in OS.get_cmdline_user_args(): _four_engines(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "lanes" in OS.get_cmdline_user_args(): _lanes(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	var one := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # -- conc tests only that plane
@@ -89,9 +90,12 @@ func _ready():
 	get_tree().quit(1 if bad else 0)
 
 func _four_engines():
-	print("747 engines"); var s: Dictionary = Specs.ALL.b747
+	for id in ["b747", "conc"]:
+		_engines_out(id)
+func _engines_out(id: String):
+	print(Specs.ALL[id].short + " engines"); var s: Dictionary = Specs.ALL[id]
 	for off in [[0], [0, 1]]:
-		var r := air("b747", s.cruise, 1500.0); var f: FlightModel = r[0]; var a: Assist = r[1]; f.throttle = 0.95; f.n1 = 0.9
+		var r := air(id, s.cruise, 1500.0); var f: FlightModel = r[0]; var a: Assist = r[1]; f.throttle = 0.95; f.n1 = 0.9
 		for i in off: f.run[i] = false
 		for i in 120 * 60: a.update(f, 0, 0, 0, DT); f.step(DT)
 		ok(f.crashed == "" and absf(f.bank()) < 0.06 and f.pos.y > 1350 and f.ias() > s.vref * 1.2, "flies with %d engines off on one side: %.0f kt, %.0f m, slip %.1f deg" % [off.size(), f.ias() * 1.944, f.pos.y, rad_to_deg(f.beta)])

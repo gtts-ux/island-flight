@@ -32,14 +32,14 @@ func setup(i: int):
 
 ## 256 x 256 cells: the numbers of the two nearest roads within reach of each one, 0 for none.
 func _road_map() -> ImageTexture:
-	var im := Image.create(256, 256, false, Image.FORMAT_RG8); var c := Map.size(idx) / 256.0; var reach := c * 0.75 + 45.0
-	for y in 256:
-		for x in 256:
-			var p := Vector2((x + 0.5) * c, (y + 0.5) * c) - Vector2.ONE * Map.size(idx) * 0.5; var l := []
-			for i in Map.ROADS.size():
-				var r: Array = Map.ROADS[i]; var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r[0], r[1]), Vector2(r[2], r[3])))
-				if d < reach: l.append([d, i + 1])
-			l.sort(); im.set_pixel(x, y, Color8(l[0][1] if l.size() else 0, l[1][1] if l.size() > 1 else 0, 0))
+	var im := Image.create(256, 256, false, Image.FORMAT_RG8); var c := Map.size(idx) / 256.0; var reach := c * 0.75 + 45.0; var half := Map.size(idx) * 0.5; var near := {}
+	for i in Map.ROADS.size():          # only the cells around each road are measured
+		var r: Array = Map.ROADS[i]; var a := Vector2(r[0], r[1]); var b := Vector2(r[2], r[3])
+		for y in range(maxi(floori((minf(a.y, b.y) - reach + half) / c), 0), mini(ceili((maxf(a.y, b.y) + reach + half) / c), 255) + 1):
+			for x in range(maxi(floori((minf(a.x, b.x) - reach + half) / c), 0), mini(ceili((maxf(a.x, b.x) + reach + half) / c), 255) + 1):
+				var p := Vector2((x + 0.5) * c, (y + 0.5) * c) - Vector2.ONE * half; var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+				if d < reach: near.get_or_add(Vector2i(x, y), []).append([d, i + 1])
+	for k in near: var l: Array = near[k]; l.sort(); im.set_pixel(k.x, k.y, Color8(l[0][1], l[1][1] if l.size() > 1 else 0, 0))
 	return ImageTexture.create_from_image(im)
 
 func _make_mesh():
