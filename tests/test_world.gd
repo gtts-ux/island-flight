@@ -27,6 +27,10 @@ func _island():
 		var a: Vector2 = Map.ISLANDS[B].center + Vector2(r[0], r[1]); var z: Vector2 = Map.ISLANDS[B].center + Vector2(r[2], r[3]); var last := INF
 		for k in int(a.distance_to(z) / 10.0): var q := a.move_toward(z, k * 10.0); var h := Map.height(q.x, q.y); road += int(Map.hits_building(Vector3(q.x, h + 2, q.y))); wet += int(h < 1.0); steep = maxf(steep, absf(h - last) / 10.0 if last != INF else 0.0); last = h
 	ok(road == 0 and wet == 0 and steep < 0.2, "main roads: %d buildings on them, %d places under water, steepest %.0f%%" % [road, wet, steep * 100]); ok(City.tops.size() >= 50 and City.tops.all(func(t): return t[1] < 260.0), "%d tall towers, the highest %.0f m" % [City.tops.size(), City.tops.map(func(t): return t[1]).max()])
+	var solid := City.tops.filter(func(t): return Map.hits_building(t[0] - Vector3(0, t[1] * 0.3 + 8.0, 0)))
+	var into := FlightModel.new(Specs.ALL.b737, Map.height, Map.on_pavement, Map.hits_building); var top: Array = City.tops[0]; into.place(top[0] + Vector3(-600, -top[1] * 0.5, 0), 90, 120); into.gear_down = false; into.gear = 0.0; into.air_time = 9
+	for i in 600: into.step(1.0 / 120.0)
+	ok(solid.size() == City.tops.size() and into.crashed == "Hit a building", "every tower is solid (%d of %d), flying into one: %s" % [solid.size(), City.tops.size(), into.crashed])
 	var low := 1e9
 	for x in range(400, 12000, 50): for v in [-200.0, 0.0, 200.0]: var p := Map.to_world(Map.SHIP, -x, v); low = minf(low, Map.ISLANDS[Map.SHIP].elev + x * tan(Map.glide(Map.SHIP)) - maxf(Map.height(p.x, p.z), 0.0))
 	ok(low > 20.0 and Map.on_deck(Map.ISLANDS[Map.SHIP].center.x, Map.ISLANDS[Map.SHIP].center.y), "the way to the ship is clear, at least %.0f m" % low)

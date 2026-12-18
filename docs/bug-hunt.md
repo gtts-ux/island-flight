@@ -27,3 +27,13 @@ How: every plane flown by hand (following the pink diamonds, no autopilot) onto 
 | 8 | The fighter tipped over and scraped a wing when turning hard while taxiing at about 17 kt: nose-wheel steering stayed far too strong at speed, over half a g sideways for a plane with its wheels close together | The nose wheel now turns less the faster the plane rolls, never more than a quarter g sideways, for every plane. Two new tests: taxiing to the apron, and full rudder at 30 kt |
 
 Checked and fine: all 30 hand-flown landings on the three runways; the pink diamonds follow whichever runway you line up with; all five planes reach the apron without touching grass or a building; no route passes near the towers; keys (the carrier included), missions, replay, mouse flying and the trip all pass. The fighter's tail strike in a Realistic landing comes from flaring too slowly, as in a real F-16, not from the game.
+
+## Round 3
+
+How: menu pages (pause, settings, controls, missions) in three window sizes; close-up pictures of the airport landside, the city edge, the park and the ring road by day and night.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 9 | The pause and result pages covered the flight display | The instruments step aside while a menu page is open |
+| 10 | The car parks in front of the terminal were laid over its road | Car parks and hotels moved beyond the road |
+| 11 | The airport's mown lawn was painted over that road, so it could not be seen at all | The lawn ends behind the terminal |

@@ -137,7 +137,7 @@ void fragment() {
 #ifdef HUB
 	float more = LANE * float(lanes - 1);
 	if (abs(p.x) < 1800.0 && p.y > -1000.0 && p.y < 150.0 + more) {
-		float lawn = bx(p, vec2(0.0, -20.0), vec2(1760.0, 900.0), vec2(40.0));
+		float lawn = bx(p, vec2(0.0, 18.0), vec2(1760.0, 845.0), vec2(40.0));          // ends behind the terminal: the road runs past it there
 #else
 	if (abs(p.x) < 1800.0 && abs(p.y + 250.0) < 400.0) {
 		float lawn = bx(p, vec2(0.0, -270.0), vec2(1700.0, 350.0), vec2(40.0));

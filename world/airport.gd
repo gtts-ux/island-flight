@@ -89,14 +89,14 @@ func _hub(bmat: Material):
 	for k in 3: solid(-760 - 130 * k, -785, 112, 60, 14, [Color(0.45, 0.47, 0.48), Color(0.40, 0.44, 0.50), Color(0.50, 0.48, 0.43)][k], MeshBuilder.METAL)          # cargo
 	for k in 8: mb.cyl(p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), -0.5), 13, 13, 13, 18, Color(0.66, 0.66, 0.64)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), 6)), Vector3(12, 7, 12))
 	# hotels and car parks on the city side of the road
-	for s in [-1.0, 1.0]: solid(s * 330, -925, 90, 24, 44, Color(0.55, 0.53, 0.48), MeshBuilder.OFFICE); solid(s * 190, -930, 110, 60, 12, Color(0.40, 0.40, 0.40), MeshBuilder.OFFICE)
+	for s in [-1.0, 1.0]: solid(s * 330, -940, 90, 24, 44, Color(0.55, 0.53, 0.48), MeshBuilder.OFFICE); solid(s * 190, -960, 110, 60, 12, Color(0.40, 0.40, 0.40), MeshBuilder.OFFICE)
 	var rng := RandomNumberGenerator.new(); rng.seed = 15; var paint := [Color(0.5, 0.5, 0.5), Color(0.05, 0.05, 0.06), Color(0.35, 0.04, 0.03), Color(0.06, 0.12, 0.3), Color(0.6, 0.6, 0.58), Color(0.2, 0.22, 0.24)]
 	for c in [-620.0, 0.0, 620.0]:
-		mb.box(p(c, -955, -0.42), Vector3(120, 1, 230), Color(0.09, 0.09, 0.095), 0, Color(0.10, 0.10, 0.105))
+		mb.box(p(c, -1010, -0.42), Vector3(126, 1, 230), Color(0.09, 0.09, 0.095), 0, Color(0.10, 0.10, 0.105))          # beyond the road in front of the terminal
 		for r in 7:
 			for k in 40:
 				if rng.randf() < 0.35: continue
-				var q := p(c - 105 + k * 5.3, -906 - r * 16, 0); var cc: Color = paint[rng.randi() % 6]; mb.box(q + Vector3(0, 0.6, 0), Vector3(4.3, 0.75, 1.8), cc, 0, cc); mb.box(q + Vector3(0.2, 1.2, 0), Vector3(2.2, 0.55, 1.6), Color(0.04, 0.05, 0.06), 0, cc)
+				var q := p(c - 105 + k * 5.3, -958 - r * 16, 0); var cc: Color = paint[rng.randi() % 6]; mb.box(q + Vector3(0, 0.6, 0), Vector3(4.3, 0.75, 1.8), cc, 0, cc); mb.box(q + Vector3(0.2, 1.2, 0), Vector3(2.2, 0.55, 1.6), Color(0.04, 0.05, 0.06), 0, cc)
 	for k in 40: var q := p(rng.randf_range(-1100, 1100), rng.randf_range(-452, -425)); mb.box(q + Vector3(0, 1.1, 0), Vector3(2.2, 1.8, 5.0), Color(0.75, 0.5, 0.05) if k % 2 else Color(0.6, 0.6, 0.6), 0, Color(0.6, 0.6, 0.6))
 	for k in 12: mb.cyl(p(-1210 + k * 220.0, -736), 0.4, 0.25, 28, 5, Color(0.4, 0.4, 0.42))
 	var m := mb.build(bmat); m.visibility_range_end = 20000; add_child(m)
