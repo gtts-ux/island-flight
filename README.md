@@ -160,7 +160,16 @@ godot --path . -- --trip
 godot --path . -- --bench 1 Medium      # CHASE=1 flies it in 3rd person, HUB=1 over the city
 godot --path . -- --gui /tmp       # every menu page and the instruments in three window sizes
 godot --path . -- --cost city      # what each part of the picture costs
+godot --path . -- --sweep            # every plane started everywhere in every way
+godot --path . -- --around /tmp      # every plane from twelve sides, gear up and down
+godot --path . -- --soak 10          # plays by itself for 10 minutes and watches for leaks
+godot --path . -- --focus            # the menu with the keyboard only
+godot --path . -- --mapclick         # clicking places on the route map
+godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, voice, conc
+godot --headless --path . res://tests/test_autopilot.tscn -- conc near storm      # storm landings at Meridian
 ```
+
+What the bug hunt after 1.6 found and fixed is in `docs/bug-hunt.md`.
 
 Ground and cockpit textures come from ambientCG (CC0).
 The voice comes from [FlightGear](https://www.flightgear.org), copyright its contributors, under the GNU GPL version 2 or later. See `audio/flightgear/` for the source and licence text.
