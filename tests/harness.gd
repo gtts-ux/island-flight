@@ -33,6 +33,7 @@ func _ready():
 	elif a[0] == "--icon": await icon_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--sky": await sky_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--pit": await pit_pics(a[1], a[2])
+	elif a[0] == "--menu1": await menu1(a[1], a[2])
 	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
 	elif a[0] == "--back": await back(a[1])
 	elif a[0] == "--night": await night(a[1])
@@ -331,42 +332,50 @@ func cabin_holes():
 				var xf := Transform3D(); var nd: Node = mi
 				while nd != root: xf = nd.transform * xf; nd = nd.get_parent()
 				if root == main.pit: xf = Transform3D(Basis(), main.f.s.eye) * xf
+				var tag := -1
+				if root == c: for zi in c.zones.size(): if c.zones[zi] != null and c.zones[zi].is_ancestor_of(mi): tag = zi
 				if mi is MeshInstance3D and mi.mesh and mi.mesh.get_faces().size():
-					parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse()])
+					parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse(), tag])
 				elif mi is MultiMeshInstance3D:
 					var tm: TriangleMesh = mi.multimesh.mesh.generate_triangle_mesh()
-					for k in mi.multimesh.instance_count: parts.append([tm, (xf * mi.multimesh.get_instance_transform(k)).affine_inverse()])
-		var holes := {}; var count := 0; var eyes := 0
-		for ar in c.areas:
-			if ar[0] == 0: continue        # the cockpit has its own test
-			for zz in range(int(ceil(ar[3] / 0.6)), int(floor(ar[4] / 0.6)) + 1):
-				for xi in 3:
-					var e := Vector3(lerpf(ar[1], ar[2], (xi + 0.5) / 3.0), 0, zz * 0.6); e.y = lerpf(ar[5], ar[6], (e.z - ar[3]) / maxf(ar[4] - ar[3], 0.01)) + ar[7]; eyes += 1
-					var D: Dictionary = c.decks.main
-					for k in c.decks: if e.y > c.decks[k].floor and e.y < c.decks[k].ceil and k != "stairs": D = c.decks[k]
-					var blocked := func(d: Vector3) -> bool:
-						for q in parts:
-							if not q[0].intersect_ray(q[1] * e, q[1].basis * d).is_empty(): return true
-						return false
-					for d in dirs:
-						# a line that lands exactly on the edge between two triangles can slip through where the screen shows no gap:
-						# it counts only if lines turned a hair to either side get out too
-						if blocked.call(d) or blocked.call((d + Vector3(0.002, 0.0015, 0)).normalized()) or blocked.call((d - Vector3(0.0015, 0, 0.002)).normalized()): continue
-						# where it meets the hull: through a window is fine
-						var t := 0.0
-						while t < 40.0:
-							var p: Vector3 = e + d * t
-							if pow(p.x / D.a, 2.0) + pow((p.y - D.cy) / D.b, 2.0) >= 1.0: break
-							t += 0.01
-						var p: Vector3 = e + d * t; var ws: float = D.get("win", 1.0); var dz := absf(p.z - (floor(p.z / Cabin.CELL) + 0.5) * Cabin.CELL)
-						if absf(p.y - D.yw) < 0.21 * ws and dz < 0.15 * ws: continue
-						count += 1; var key := "%s around (%.1f, %.1f, %.1f) toward (%.2f, %.2f, %.2f), leaves at (%.1f, %.1f, %.1f)" % [plane, e.x, e.y, e.z, d.x, d.y, d.z, p.x, p.y, p.z]
-						var cell := "%s %.0f %.0f %.0f" % [plane, p.x * 2.0, p.y * 2.0, p.z]
-						if not holes.has(cell): holes[cell] = [0, key]
-						holes[cell][0] += 1
-		for k in holes: print("    x%d  %s" % [holes[k][0], holes[k][1]])
-		print("  %s %s cabin: %d places, %d lines of sight out of %d leave somewhere other than a window" % ["PASS" if count == 0 else "FAIL", plane, eyes, count, eyes * n])
-		if count: bad += 1
+					for k in mi.multimesh.instance_count: parts.append([tm, (xf * mi.multimesh.get_instance_transform(k)).affine_inverse(), tag])
+		# twice: with every part of the cabin there, then as the game draws it when the doors are shut, only the part you stand in
+		for alone in [false, true]:
+			var holes := {}; var count := 0; var eyes := 0
+			for ar in c.areas:
+				if ar[0] == 0: continue        # the cockpit has its own test
+				for zz in range(int(ceil(ar[3] / 0.6)), int(floor(ar[4] / 0.6)) + 1):
+					for xi in 3:
+						var e := Vector3(lerpf(ar[1], ar[2], (xi + 0.5) / 3.0), 0, zz * 0.6); e.y = lerpf(ar[5], ar[6], (e.z - ar[3]) / maxf(ar[4] - ar[3], 0.01)) + ar[7]; eyes += 1
+						var D: Dictionary = c.decks.main
+						for k in c.decks: if e.y > c.decks[k].floor and e.y < c.decks[k].ceil and k != "stairs": D = c.decks[k]
+						# the game also draws the part behind a door or curtain you stand close to (Cabin.refresh), so those count too
+						var drawn := {ar[0]: true}; var feet := e - Vector3(0, ar[7], 0)
+						for q in c.doors: if absf(feet.y - q.at.y) < 1.2 and Vector2(feet.x - q.at.x, feet.z - q.at.z).length() < (1.15 if q.kind != "curtain" else 1.5): drawn[q.a] = true; drawn[q.b] = true
+						var use: Array = parts if not alone else parts.filter(func(q): return q[2] == -1 or drawn.has(q[2]))
+						var blocked := func(d: Vector3) -> bool:
+							for q in use:
+								if not q[0].intersect_ray(q[1] * e, q[1].basis * d).is_empty(): return true
+							return false
+						for d in dirs:
+							# a line that lands exactly on the edge between two triangles can slip through where the screen shows no gap:
+							# it counts only if lines turned a hair to either side get out too
+							if blocked.call(d) or blocked.call((d + Vector3(0.002, 0.0015, 0)).normalized()) or blocked.call((d - Vector3(0.0015, 0, 0.002)).normalized()): continue
+							# where it meets the hull: through a window is fine
+							var t := 0.0
+							while t < 40.0:
+								var p: Vector3 = e + d * t
+								if pow(p.x / D.a, 2.0) + pow((p.y - D.cy) / D.b, 2.0) >= 1.0: break
+								t += 0.01
+							var p: Vector3 = e + d * t; var ws: float = D.get("win", 1.0); var dz := absf(p.z - (floor(p.z / Cabin.CELL) + 0.5) * Cabin.CELL)
+							if absf(p.y - D.yw) < 0.21 * ws and dz < 0.15 * ws: continue
+							count += 1; var key := "%s around (%.1f, %.1f, %.1f) toward (%.2f, %.2f, %.2f), leaves at (%.1f, %.1f, %.1f)" % [plane, e.x, e.y, e.z, d.x, d.y, d.z, p.x, p.y, p.z]
+							var cell := "%s %.0f %.0f %.0f" % [plane, p.x * 2.0, p.y * 2.0, p.z]
+							if not holes.has(cell): holes[cell] = [0, key]
+							holes[cell][0] += 1
+			for k in holes: print("    x%d  %s" % [holes[k][0], holes[k][1]])
+			print("  %s %s cabin%s: %d places, %d lines of sight out of %d leave somewhere other than a window" % ["PASS" if count == 0 else "FAIL", plane, ", each part alone" if alone else "", eyes, count, eyes * n])
+			if count: bad += 1
 		main._drop()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Looking back at your own plane
@@ -596,3 +605,10 @@ func pit_pics(dir: String, plane: String):
 	main.apply(); main.start(); main.cam_i = 1; main.hud.visible = true; await wait(2.0)
 	for v in [["fwd", Vector2(0, 0)], ["back", Vector2(2.7, -0.1)], ["left", Vector2(1.2, 0.0)], ["down", Vector2(0, -0.8)]]:
 		main.look = v[1]; await wait(0.6); await snap("%s/k_%s_%s.jpg" % [dir, plane, v[0]])
+
+## The main menu with one plane chosen, and how tall its left column is: -- --menu1 <dir> <plane>
+func menu1(dir: String, plane: String):
+	Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5)
+	var vp := get_viewport().get_visible_rect().size
+	for p in main.menu.find_children("*", "PanelContainer", true, false): if p.is_visible_in_tree(): print("panel %s at %s, screen %s" % [p.size, p.global_position, vp])
+	await snap("%s/m_%s.jpg" % [dir, plane])

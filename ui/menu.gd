@@ -48,12 +48,13 @@ func _pick(v: VBoxContainer, name: String, key: String, opts: Array, names := []
 	v.add_child(Kit.choice(opts, Settings.d[key], func(x): Settings.put(key, x); preview.emit(); if rebuild: show_page("main"), names))
 
 func _main():
-	var v := _col(424); v.add_child(Kit.label("Island Flight", 40, Kit.INK, true)); var s: Dictionary = Specs.ALL[Settings.d.plane]; Settings.route()
-	# the planes, one line each, like the pages of a flight computer
-	var rc := Kit.recess(Vector2(4, 4)); v.add_child(rc); var l := VBoxContainer.new(); l.add_theme_constant_override("separation", 1); rc.add_child(l); var g := ButtonGroup.new()
+	var v := _col(424); v.add_theme_constant_override("separation", 5); v.add_child(Kit.label("Island Flight", 40, Kit.INK, true)); var s: Dictionary = Specs.ALL[Settings.d.plane]; Settings.route()
+	# the planes in two columns, like the pages of a flight computer: ten in one column did not fit on the screen.
+	# What kind of plane it is and its weight are in the line under the list.
+	var rc := Kit.recess(Vector2(4, 4)); v.add_child(rc); var l := GridContainer.new(); l.columns = 2; l.add_theme_constant_override("h_separation", 2); l.add_theme_constant_override("v_separation", 1); rc.add_child(l); var g := ButtonGroup.new()
 	for k in Specs.ALL: _plane_row(l, k, g)
 	if s.get("liv", false): v.add_child(Kit.label("Paint", 14, Kit.DIM)); v.add_child(Kit.choice(Livery.ORDER, Settings.d.livery, func(x): Settings.put("livery", x); preview.emit(), Livery.ORDER.map(func(k): return {"plain": "Plain", "american": "American", "ryanair": "Ryanair", "emirates": "Emirates", "lot": "LOT"}[k])))
-	var bl := Kit.label(s.blurb, 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(372, 40); v.add_child(bl)
+	var bl := Kit.label(_about(s), 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(372, 40); v.add_child(bl)
 	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["Takeoff", "Landing", "In the air"])
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])
 	_pick(v, "Weather", "weather", ["Clear", "Rain", "Storm"])
@@ -64,11 +65,16 @@ func _main():
 	for e in [["Missions", func(): show_page("missions")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
 		var b := Kit.button(e[0], e[1]); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 	_route(s); f.grab_focus.call_deferred()
-func _plane_row(l: VBoxContainer, k: String, g: ButtonGroup):
-	var s: Dictionary = Specs.ALL[k]; var on: bool = Settings.d.plane == k; var b := Button.new(); b.toggle_mode = true; b.button_group = g; b.button_pressed = on; b.custom_minimum_size.y = 33; l.add_child(b)
+## The line under the plane list: kind and weight first, then what the plane is like ("65 tonnes, ..." at the start of a blurb is dropped).
+func _about(s: Dictionary) -> String:
+	var r := RegEx.create_from_string("^\\d+ tonnes, ")
+	var b: String = r.sub(s.blurb, ""); b = b.left(1).to_upper() + b.substr(1)
+	return "%s, %d t. %s" % [s.kind, roundi(s.mass / 1000.0), b]
+func _plane_row(l: Container, k: String, g: ButtonGroup):
+	var s: Dictionary = Specs.ALL[k]; var on: bool = Settings.d.plane == k; var b := Button.new(); b.toggle_mode = true; b.button_group = g; b.button_pressed = on; b.custom_minimum_size.y = 33; b.size_flags_horizontal = SIZE_EXPAND_FILL; l.add_child(b)
 	for e in ["normal", "hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(e, Kit.box(Color(0.035, 0.135, 0.170) if "pressed" in e else Color(1, 1, 1, 0.07) if e == "hover" else Color(0, 0, 0, 0), 2))
 	var h := HBoxContainer.new(); h.set_anchors_and_offsets_preset(PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -10; h.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(h)
-	var n := Kit.label(s.short, 18, Kit.CYAN if on else Kit.INK, true); n.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(n); var kd := Kit.label(s.kind, 14, Kit.CYAN if on else Kit.DIM); h.add_child(kd)
+	var n := Kit.label(s.short, 18, Kit.CYAN if on else Kit.INK, true); n.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(n)
 	var t := Kit.label("%d t" % roundi(s.mass / 1000.0), 14, Kit.CYAN if on else Kit.DIM); t.custom_minimum_size.x = 48; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(t)
 	for c in h.get_children(): c.mouse_filter = MOUSE_FILTER_IGNORE; c.size_flags_vertical = SIZE_EXPAND_FILL; c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b.pressed.connect(func(): Settings.put("plane", k); preview.emit(); show_page.call_deferred("main"))

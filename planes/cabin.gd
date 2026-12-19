@@ -19,7 +19,7 @@ func _init(main):
 		decks["upper"] = {a = 2.29, b = 3.02, cy = 2.62, floor = 2.90, ceil = 5.12, yw = 3.75, yb = 4.36, xb = 1.22, yt = 4.80}; decks["stairs"] = {a = 0.55, b = 9.0, cy = 2.0, floor = -0.45, ceil = 5.1, yw = 0.0, yb = 0.0, xb = 0.0, yt = 0.0}
 		if a380:       # the A380's body is taller and wider: two decks, each with its own full-height lining
 			decks.main = {a = 3.40, b = 4.30, cy = 1.2, floor = -0.45, ceil = 2.35, yw = 0.55, yb = 1.30, xb = 2.15, yt = 1.85}
-			decks.upper = {a = 3.05, b = 3.05, cy = 2.55, floor = 3.00, ceil = 5.10, yw = 3.75, yb = 4.36, xb = 1.35, yt = 4.80}
+			decks.upper = {a = 3.05, b = 3.05, cy = 2.55, floor = 3.00, ceil = 5.40, yw = 3.75, yb = 4.36, xb = 1.35, yt = 4.80}
 		cloth = Color(0.13, 0.022, 0.028, 0.6); cloth2 = Color(0.16, 0.12, 0.08, 0.7); rug = Color(0.075, 0.050, 0.042, 0.5)
 	if slim:
 		decks.main = {a = 1.35, b = 1.56, cy = 0.0, floor = -0.72, ceil = 1.20, yw = 0.20, yb = 0.60, xb = 0.80, yt = 0.97, win = 0.60}
@@ -115,7 +115,7 @@ func door(a: int, b: int, hole: Array, z: float, kind: String, col: Color, way :
 	var s := Shape.new(); var w: float = hole[1] - hole[0]; var hh: float = hole[3] - hole[2]; var n: MeshInstance3D
 	if kind == "curtain":
 		var rows := [[], []]
-		for i in 41: var x := w * i / 40.0; var o := sin(i * 1.25) * 0.028; rows[0].append(Vector3(x, 0.03, o)); rows[1].append(Vector3(x, hh - 0.04, o * 0.7))
+		for i in 41: var x := w * i / 40.0; var o := sin(i * 1.25) * 0.028; rows[0].append(Vector3(x, 0.0, o)); rows[1].append(Vector3(x, hh - 0.04, o * 0.7))
 		s.grid(rows, false, col, Vector3.BACK); s.rod(Vector3(0, hh - 0.03, 0), Vector3(w, hh - 0.03, 0), 0.010, 8, STEEL)
 	else:
 		bx(s, w * 0.5, hh * 0.5, 0, w - 0.02, hh - 0.02, 0.035, col)
@@ -303,7 +303,14 @@ func _jumbo() -> Array:
 		for k in [-1.0, 1.0]:
 			s.quad([Vector3(0.5 * k, y + 2.2, -12.0), Vector3(0.5 * k, y + 2.2, -7.9), Vector3(0.5 * k, fl, -7.9), Vector3(0.5 * k, fl, -12.0)], WALL, Vector3(-k, 0, 0)); s.rod(Vector3(0.44 * k, y + 0.95, -11.8), Vector3(0.44 * k, fl + 0.95, -7.95), 0.02, 8, STEEL)
 			for i in 5: var q := lerpf(-11.5, -8.2, i / 4.0); bx(s, 0.49 * k, lerpf(y, fl, (q + 11.7) / 3.8) + 0.30, q, 0.02, 0.05, 0.14, GLOW)
-		s.quad([Vector3(-0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.1, -11.3), Vector3(-0.5, y + 2.1, -11.3)], CEIL, Vector3.DOWN); s.quad([Vector3(-0.5, y + 2.1, -11.3), Vector3(0.5, y + 2.1, -11.3), Vector3(0.5, fl + 2.1, -7.9), Vector3(-0.5, fl + 2.1, -7.9)], CEIL, Vector3.DOWN); put(st, s); Shape.detail = false,
+		s.quad([Vector3(-0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.1, -11.3), Vector3(-0.5, y + 2.1, -11.3)], CEIL, Vector3.DOWN); s.quad([Vector3(-0.5, y + 2.1, -11.3), Vector3(0.5, y + 2.1, -11.3), Vector3(0.5, fl + 2.1, -7.9), Vector3(-0.5, fl + 2.1, -7.9)], CEIL, Vector3.DOWN)
+		# its own end walls round each door, the opening a little smaller than the door so no gap shows at its edges,
+		# and a solid block under the top landing: the decks beyond are only drawn when a door is close
+		for e in [[-11.968, y, y + 2.2, Vector3.BACK], [-7.932, fl, fl + 2.1, Vector3.FORWARD]]:
+			var z: float = e[0]; var a: float = e[1]; var b: float = e[2]
+			for q in [[-0.5, -0.32, a, b], [0.32, 0.5, a, b], [-0.32, 0.32, a + 1.98, b], [-0.32, 0.32, a, a + 0.02]]: s.quad([Vector3(q[0], q[2], z), Vector3(q[1], q[2], z), Vector3(q[1], q[3], z), Vector3(q[0], q[3], z)], WALL, e[3])
+		bx(s, 0, y - 0.455, -11.8, 1.0, 0.9, 0.40, rug)
+		put(st, s); Shape.detail = false,
 	func():
 		# front cabin in the nose
 		Shape.detail = true; D = M; var a := (-51 - sh) * CELL; var s: Shape = section.call(f, a, z1); bulk(s, a, [], WALL); sides(f, (-49 - sh) * CELL, z1); lining(s, a, (-49 - sh) * CELL); _caps(s, (-49 - sh) * CELL); galley(s, Vector3(0, fl, a + 0.65), 0.0, 3.6, 2.1); galley(s, Vector3(0, fl, z1 - 0.10), PI, 1.5, 2.1, 0.12)
