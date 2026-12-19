@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing
+uniform vec3 top_col = vec3(0.58); uniform vec3 belly_col = vec3(0.34, 0.35, 0.36); uniform vec3 tail_col = vec3(0.44, 0.45, 0.46); uniform vec3 stripe_col = vec3(0.30, 0.31, 0.33);   // the livery
+uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0);   // regional jets: where the windows, doors and tail paint go
 uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 #include "res://world/reflect.gdshaderinc"
@@ -47,11 +49,11 @@ void fragment() {
 		float fz = max(fwidth(p.z), fwidth(p.y));
 		// two-tone livery: white top, sweeping blue tail, grey belly
 		float belly = smoothstep(-0.95, -0.95 + max(fz, 0.01), p.y);
-		c = mix(vec3(0.30, 0.315, 0.33), vec3(0.56), belly);
+		c = mix(belly_col, top_col, belly);
 		float sweep = p.z - 10.5 - p.y * 1.5 + 0.6 * sin(p.y * 0.9);
-		c = mix(c, vec3(0.012, 0.11, 0.26), smoothstep(0.0, max(fz, 0.02), sweep));
+		c = mix(c, tail_col, smoothstep(0.0, max(fz, 0.02), sweep));
 		float stripe = abs(sweep + 0.75) - 0.28;
-		c = mix(c, vec3(0.75, 0.22, 0.02), 1.0 - smoothstep(0.0, max(fz, 0.02), stripe));
+		c = mix(c, stripe_col, 1.0 - smoothstep(0.0, max(fz, 0.02), stripe));
 		// cabin windows
 		float far = smoothstep(0.12, 0.35, fz);
 		if (p.z > -13.2 && p.z < 12.2 && abs(p.x) > 1.0) {
@@ -80,6 +82,40 @@ void fragment() {
 		float seam = abs(fract(p.z / 2.6) - 0.5) * 2.6;
 		c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.012 + fz, seam)) * (1.0 - far);
 		c *= mix(0.93, 1.03, g);
+	} else if (mode == 8) {      // regional jets: rg = (flight deck shift z, shift y, first window z, last window z), rg2 = (window height y, tail sweep z, front door z, rear door z)
+		float fz = max(fwidth(p.z), fwidth(p.y));
+		float belly = smoothstep(-0.70, -0.70 + max(fz, 0.01), p.y);
+		c = mix(belly_col, top_col, belly);
+		float sweep = p.z - rg2.y - p.y * 1.4 + 0.5 * sin(p.y * 1.0);
+		c = mix(c, tail_col, smoothstep(0.0, max(fz, 0.02), sweep));
+		float stripe = abs(sweep + 0.65) - 0.24;
+		c = mix(c, stripe_col, 1.0 - smoothstep(0.0, max(fz, 0.02), stripe));
+		float far = smoothstep(0.12, 0.35, fz);
+		if (p.z > rg.z - 0.2 && p.z < rg.w + 0.2 && abs(p.x) > 0.8) {
+			float cell = fract(p.z / 0.51);
+			float d = rbox(vec2((cell - 0.5) * 0.51, p.y - rg2.x), vec2(0.115, 0.165), 0.1);
+			float m = mix(fillm(d), step(abs(p.y - rg2.x), 0.165) * 0.42, far);
+			c = mix(c, vec3(0.02, 0.025, 0.03), m); rough = mix(rough, 0.08, m);
+			float on = step(0.25, fract(sin(floor(p.z / 0.51) * 12.7) * 431.0));
+			e = vec3(1.0, 0.75, 0.45) * m * night * on * 0.9;
+		}
+		for (int i = 0; i < 2; i++) {
+			float z = i == 0 ? rg2.z : rg2.w;
+			float d = abs(rbox(vec2(p.z - z, p.y - 0.05), vec2(0.43, 0.85), 0.12)) - 0.012;
+			if (abs(p.x) > 0.8) c = mix(c, vec3(0.25), fillm(d) * 0.7);
+		}
+		float zz = p.z - rg.x; float yy = p.y - rg.y;
+		if (zz < -15.3 && yy > 0.2) {
+			float base = 0.62 + (zz + 17.0) * 0.10;
+			float d = max(max(base - yy, yy - base - 0.62), max(zz + 15.65 + (yy - base) * -0.4, -17.65 - zz));
+			float a = abs(p.x);
+			float posts = min(min(abs(a - 0.02), abs(a - 0.86)), min(abs(zz + 16.35), 1.0)) - 0.045;
+			float m = fillm(max(d, -posts));
+			c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
+		}
+		float seam = abs(fract(p.z / 2.6) - 0.5) * 2.6;
+		c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.012 + fz, seam)) * (1.0 - far);
+		c *= mix(0.93, 1.03, g);
 	} else if (mode == 2) {
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
 		float cam = texture(noise_tex, p.zx * vec2(0.05, 0.06) + 0.37).r;
@@ -96,11 +132,11 @@ void fragment() {
 		}
 	} else if (mode == 3) {
 		float fz = max(fwidth(p.z), fwidth(p.y)); float w = max(fz, 0.015); float far = smoothstep(0.15, 0.45, fz);
-		c = mix(vec3(0.30, 0.315, 0.33), vec3(0.56), smoothstep(-1.6, -1.6 + w, p.y));
+		c = mix(belly_col, top_col, smoothstep(-1.6, -1.6 + w, p.y));
 		// wine red tail with a gold edge, and a thin line along the body
 		float sweep = p.z - 19.0 - p.y * 1.7;
-		c = mix(c, vec3(0.27, 0.018, 0.022), smoothstep(0.0, w, sweep)); c = mix(c, vec3(0.62, 0.40, 0.08), 1.0 - smoothstep(0.0, w, abs(sweep + 0.9) - 0.4));
-		c = mix(c, vec3(0.27, 0.018, 0.022), (1.0 - smoothstep(0.0, w, abs(p.y + 0.75) - 0.16)) * step(sweep, -1.3));
+		c = mix(c, tail_col, smoothstep(0.0, w, sweep)); c = mix(c, stripe_col, 1.0 - smoothstep(0.0, w, abs(sweep + 0.9) - 0.4));
+		c = mix(c, tail_col, (1.0 - smoothstep(0.0, w, abs(p.y + 0.75) - 0.16)) * step(sweep, -1.3));
 		for (int i = 0; i < 2; i++) { // main deck and upper deck windows
 			float y = i == 0 ? 0.55 : 3.75; float z0 = i == 0 ? -26.5 : -23.8, z1 = i == 0 ? 25.0 : -7.0;
 			if (p.z > z0 && p.z < z1 && abs(p.x) > 1.2) {
@@ -117,6 +153,29 @@ void fragment() {
 			float m = fillm(max(d, -posts)); c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
 		}
 		c *= mix(0.93, 1.03, g);
+	} else if (mode == 7) {
+		float fz = max(fwidth(p.z), fwidth(p.y)); float w = max(fz, 0.015); float far = smoothstep(0.15, 0.45, fz);
+		c = mix(belly_col, top_col, smoothstep(-1.9, -1.9 + w, p.y));
+		// wine red tail with a gold edge, and a thin line along the body
+		float sweep = p.z - 22.0 - p.y * 1.5;
+		c = mix(c, tail_col, smoothstep(0.0, w, sweep)); c = mix(c, stripe_col, 1.0 - smoothstep(0.0, w, abs(sweep + 0.9) - 0.4));
+		c = mix(c, tail_col, (1.0 - smoothstep(0.0, w, abs(p.y + 0.75) - 0.16)) * step(sweep, -1.3));
+		for (int i = 0; i < 2; i++) { // main deck and upper deck windows
+			float y = i == 0 ? 0.55 : 3.75; float z0 = i == 0 ? -27.0 : -26.0, z1 = i == 0 ? 24.2 : -12.8;
+			if (p.z > z0 && p.z < z1 && abs(p.x) > 1.2) {
+				float d = rbox(vec2((fract(p.z / 0.51) - 0.5) * 0.51, p.y - y), vec2(0.13, 0.19), 0.1);
+				float m = mix(fillm(d), step(abs(p.y - y), 0.19) * 0.42, far);
+				c = mix(c, vec3(0.02, 0.025, 0.03), m); rough = mix(rough, 0.08, m);
+				e += vec3(1.0, 0.75, 0.45) * m * night * 0.9 * step(0.25, fract(sin(floor(p.z / 0.51) * 12.7 + y) * 431.0));
+			}
+		}
+		for (int i = 0; i < 5; i++) { float d = abs(rbox(vec2(p.z - float[5](-25.0, -13.2, -1.0, 11.2, 23.1)[i], p.y - 0.15), vec2(0.55, 1.0), 0.14)) - 0.015; if (abs(p.x) > 1.0) c = mix(c, vec3(0.25), fillm(d) * 0.7); }
+		if (p.z < -30.8 && p.z > -34.3 && p.y > 4.15 && abs(p.x) < 2.2) { // flight deck, high in the nose
+			float d = max(max(4.15 - p.y, p.y - 5.05), max(-34.0 - p.z, p.z + 31.0));
+			float posts = min(min(abs(abs(p.x) - 0.03), abs(abs(p.x) - 1.1)), abs(p.z + 32.4)) - 0.05;
+			float m = fillm(max(d, -posts)); c = mix(c, vec3(0.012, 0.016, 0.02), m); rough = mix(rough, 0.05, m);
+		}
+		c *= mix(0.93, 1.03, g);
 	} else if (mode == 4) {
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
 		if (COLOR.r > 0.9) {
@@ -129,6 +188,18 @@ void fragment() {
 				float m = max(fillm(max(d, 0.03 - abs(p.x))), fillm(b) * step(0.25, abs(p.x))); c = mix(c, vec3(0.05, 0.06, 0.075), m); rough = mix(0.42, 0.04, m);
 			} else rough = 0.55;
 			c = mix(c, vec3(0.35, 0.02, 0.015), 0.8 * (1.0 - smoothstep(0.0, 0.02 + fz, abs(abs(p.x) - 3.4) - 0.02)) * step(-1.0, p.z) * step(p.z, 7.0) * step(0.0, p.y)); // walkway lines
+		}
+	} else if (mode == 9) {      // flying wing: black, panel lines, four small cockpit windows
+		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
+		if (COLOR.r > 0.9) {
+			c = vec3(0.032, 0.034, 0.040) * mix(0.8, 1.3, g);
+			vec2 pl = abs(fract(vec2(p.z / 1.7, p.x / 1.4)) - 0.5) * vec2(1.7, 1.4);
+			c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.008 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - smoothstep(0.04, 0.2, fz));
+			rough = 0.55;
+			if (p.z < -6.9 && p.z > -8.8 && p.y > 0.9) {
+				float ax = abs(p.x); float d = min(rbox(vec2(ax - 0.62, p.z + 8.25), vec2(0.30, 0.38), 0.1), rbox(vec2(ax - 0.62, p.z + 7.45), vec2(0.34, 0.34), 0.1));
+				float m = fillm(d); c = mix(c, vec3(0.05, 0.06, 0.075), m); rough = mix(0.55, 0.04, m);
+			}
 		}
 	} else if (mode == 5) {
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y)); float w = max(fz, 0.012); float far = smoothstep(0.10, 0.30, fz);
@@ -155,7 +226,8 @@ void fragment() {
 			float seam = abs(fract(p.z / 2.2) - 0.5) * 2.2; c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.010 + fz, seam)) * (1.0 - far);
 			c *= mix(0.94, 1.03, g);
 		} else c *= mix(0.92, 1.04, g);
-	} else c *= mix(0.92, 1.04, g);
+	} else if (mode == 6) c = tail_col * mix(0.92, 1.04, g);
+	else c *= mix(0.92, 1.04, g);
 	c = mix(c, vec3(0.025, 0.022, 0.02), torn * 0.92); rough = mix(rough, 0.95, torn);
 	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, met, SPECULAR);
 }

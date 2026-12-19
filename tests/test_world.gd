@@ -28,7 +28,7 @@ func _pits():
 				var xf := Transform3D(); var nd: Node = mi
 				while nd != body: xf = nd.transform * xf; nd = nd.get_parent()
 				parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse(), false])
-		for e in ([Vector3.ZERO, Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)] if fighter else [Vector3.ZERO, Vector3(2.0 * (0.52 if id == "b747" else 0.42), 0, 0)]):
+		for e in ([Vector3.ZERO, Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)] if fighter else [Vector3.ZERO, Vector3(2.0 * (0.52 if id in ["b747", "a380"] else 0.42), 0, 0)]):
 			var o: Vector3 = s.eye + e      # the eye in the plane's own space; the cockpit sits round it at K times its size
 			for d in dirs:
 				var shut := false
@@ -127,7 +127,7 @@ func _island():
 		var m := 1e9
 		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
 		return m
-	for id in ["b737", "b747", "conc", "f16"]:
+	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2"]:
 		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
 			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9

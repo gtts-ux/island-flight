@@ -22,8 +22,8 @@ func build(main, which: String) -> Cockpit:
 		if s == 0: smat = q; q.set_shader_parameter("screen", true)
 		else: lmat = q
 	_screens()
-	if Specs.ALL[id].pit == "airliner": _airliner(id == "b747", id == "conc")
-	else: _fighter(id == "sr71")
+	if Specs.ALL[id].pit == "airliner": _airliner(id in ["b747", "a380"], id == "conc", id == "b2")
+	else: _fighter(id == "sr71", Specs.ALL[id].get("seats", 1) == 2)
 	Shape.detail = false; stat = st.node(mat); add_child(stat); solid = stat.mesh.generate_triangle_mesh()
 	_quads(scr, smat); _print_words(); _light_setup(); _panes()
 	for n in find_children("*", "GeometryInstance3D", true, false): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -50,7 +50,7 @@ func _light_setup():
 	for q in scr:
 		if q[1].y > 0.12 and glows.size() < 5: var o: Vector3 = q[0].origin; glows.append(Vector4(o.x, o.y, o.z, q[1].x * q[1].y / 0.05))
 	mat.set_shader_parameter("glow_at", glows); mat.set_shader_parameter("glows", glows.size())
-	mat.set_shader_parameter("wear", {b737 = 0.7, b747 = 1.0, f16 = 0.95, sr71 = 1.1, conc = 0.9}[id]); mat.set_shader_parameter("under", Vector3(0.40, 0.385, 0.35) if id == "sr71" else Vector3(0.42, 0.42, 0.41))
+	mat.set_shader_parameter("wear", {b737 = 0.7, b747 = 1.0, a380 = 0.5, crj100 = 0.8, b2 = 0.7, f18 = 0.6, e190 = 0.5, f16 = 0.95, sr71 = 1.1, conc = 0.9}[id]); mat.set_shader_parameter("under", Vector3(0.40, 0.385, 0.35) if id == "sr71" else Vector3(0.42, 0.42, 0.41))
 const VOL := Vector3i(48, 32, 48)
 ## Window glass: hardly there, until dust and scratches catch the sun.
 func _panes():
@@ -226,9 +226,9 @@ func _print_words():
 
 # ---- airliners: captain's seat, plane centre line at x = CX. The 747 is wider, browner and has four of everything
 # Concorde (slim) has the 737's width, round gauges at the sides, four throttles with reheat, and no flaps or trim wheels
-func _airliner(big: bool, slim := false):
+func _airliner(big: bool, slim := false, quad := false):
 	var CX := 0.52 if big else 0.42; var L := -0.56; var R := 2.0 * CX + 0.56; var ivory := Color(0.24, 0.235, 0.215) if big else Color(0.22, 0.225, 0.22); var trimc := Color(0.10, 0.088, 0.072) if big else Color(0.085, 0.088, 0.094); var cloth := Color(0.105, 0.070, 0.048, 0.7) if big else Color(0.040, 0.058, 0.105, 0.6); var GREY := Color(0.165, 0.140, 0.112, 0.9) if big else Cockpit.GREY
-	var four := big or slim; var eng := 4 if four else 2
+	var four := big or slim or quad; var eng := 4 if four else 2
 	if slim: ivory = Color(0.200, 0.215, 0.205); trimc = Color(0.070, 0.080, 0.078); cloth = Color(0.035, 0.075, 0.078, 0.6); GREY = Color(0.105, 0.125, 0.122, 0.9)
 	# glareshield and main panel
 	st.quad([Vector3(L, -0.150, -0.60), Vector3(R, -0.150, -0.60), Vector3(R, -0.185, -1.25), Vector3(L, -0.185, -1.25)], Color(0.034, 0.034, 0.036, 0.7), Vector3.UP)
@@ -332,7 +332,8 @@ func _pedal(x: float):
 		var n := s.node(mat); n.position = Vector3(x + 0.10 * k, -0.98, -0.86); add_child(n); pedals.append([n, n.position, k])
 
 # ---- fighter: single seat, side stick on the right, throttle on the left. The Blackbird shares it, with two throttles, a centre stick and a framed windscreen
-func _fighter(spy: bool):
+func _fighter(spy: bool, two := false):
+	var ZB := 2.9 if two else 1.3          # where the cockpit ends: a second seat gives it room
 	var d := Color(0.036, 0.042, 0.052, 0.9) if spy else Color(0.046, 0.049, 0.053, 0.9); var cons := Color(0.044, 0.052, 0.066, 0.9) if spy else Color(0.066, 0.070, 0.075, 0.9)
 	st.loft([[-1.35, -0.37, 0.10, 0.06, 2.2], [-1.05, -0.355, 0.30, 0.125, 2.3], [-0.72, -0.325, 0.37, 0.165, 2.4], [-0.60, -0.315, 0.375, 0.17, 2.4]], 36, Color(0.030, 0.031, 0.034, 0.7 if not spy else 0.6), 3)
 	var p := panel(Vector3(0, -0.205, -0.66), -14); plate(p, 0, -0.23, 0.78, 0.46, d)
@@ -374,10 +375,10 @@ func _fighter(spy: bool):
 		st.quad([lip[10], lip[0], Vector3(0.36, -0.47, -1.0), Vector3(-0.36, -0.47, -1.0)], d, Vector3.BACK)
 		for s in [-1.0, 1.0]: st.quad([Vector3(0.36 * s, -0.20, -1.0), Vector3(0.39 * s, -0.21, -0.74), Vector3(0.39 * s, -0.47, -0.74), Vector3(0.36 * s, -0.47, -1.0)], d, Vector3(s, 0, 0)); st.rod(Vector3(0.36 * s, -0.20, -1.0), Vector3(0.375 * s, -0.215, -0.74), 0.02, 8, d)
 		st.rod(Vector3(-0.36, -0.20, -1.0), Vector3(0.36, -0.20, -1.0), 0.014, 8, d)
-	st.quad([Vector3(-0.46, -0.175, 0.30), Vector3(0.46, -0.175, 0.30), Vector3(0.46, -0.19, 1.3), Vector3(-0.46, -0.19, 1.3)], d, Vector3.UP)      # deck behind the seat, out to the side walls
-	for s in [-1.0, 1.0]: st.quad([Vector3(0.46 * s, -0.19, 0.7), Vector3(0.46 * s, -0.19, 1.3), Vector3(0.46 * s, -1.12, 1.3), Vector3(0.46 * s, -1.12, 0.7)], d, Vector3(-s, 0, 0))      # and the walls go on under it
-	st.quad([Vector3(-0.46, -0.19, 1.3), Vector3(0.46, -0.19, 1.3), Vector3(0.46, -1.12, 1.3), Vector3(-0.46, -1.12, 1.3)], d, Vector3(0, 0, -1))      # closed at the back, down to the floor
-	walls = [[Vector3(-2, -2, -1), Vector3(-0.452, -0.175, 1)], [Vector3(0.452, -2, -1), Vector3(2, -0.175, 1)], [Vector3(-0.33, -0.42, -1.15), Vector3(0.33, -0.165, -0.63)], [Vector3(-1, -2, 0.79), Vector3(1, -0.15, 1.2)]]
+	st.quad([Vector3(-0.46, -0.175, 0.30), Vector3(0.46, -0.175, 0.30), Vector3(0.46, -0.19, ZB), Vector3(-0.46, -0.19, ZB)], d, Vector3.UP)      # deck behind the seat, out to the side walls
+	for s in [-1.0, 1.0]: st.quad([Vector3(0.46 * s, -0.19, 0.7), Vector3(0.46 * s, -0.19, ZB), Vector3(0.46 * s, -1.12, ZB), Vector3(0.46 * s, -1.12, 0.7)], d, Vector3(-s, 0, 0))      # and the walls go on under it
+	st.quad([Vector3(-0.46, -0.19, ZB), Vector3(0.46, -0.19, ZB), Vector3(0.46, -1.12, ZB), Vector3(-0.46, -1.12, ZB)], d, Vector3(0, 0, -1))      # closed at the back, down to the floor
+	walls = [[Vector3(-2, -2, -1), Vector3(-0.452, -0.175, 1)], [Vector3(0.452, -2, -1), Vector3(2, -0.175, 1)], [Vector3(-0.33, -0.42, -1.15), Vector3(0.33, -0.165, -0.63)], [Vector3(-1, -2, ZB - 0.51), Vector3(1, -0.15, ZB - 0.1)]]
 	if spy: walls.append([Vector3(-0.24, 0.34, -0.5), Vector3(0.24, 0.45, 0.36)])
 	cap_h = 0.010
 	if spy: push(p, 0.028, -0.178, "Drag parachute", "CHUTE", func(): return "OUT" if m.f.chute else "packed", func(): m.set_chute(not m.f.chute), func(): return m.f.chute, 0.044, 0.026, YEL)
@@ -387,10 +388,10 @@ func _fighter(spy: bool):
 	var l := panel(Vector3(-0.37, -0.44, -0.235), -84); var r := panel(Vector3(0.37, -0.40, -0.18), -84)
 	for q in [l, r]: plate(q, 0, 0, 0.196, 0.62, d, 0.0, 0.05); st.box(Transform3D(Basis(), Vector3(q.origin.x, q.origin.y - 0.345, -0.2)), Vector3(0.19, 0.6, 0.72), d)
 	module(l, 0, 0.135, 0.186, 0.150, cons); module(l, 0, -0.030, 0.186, 0.170, cons); module(l, 0, -0.2125, 0.186, 0.185, cons); module(r, 0, 0.215, 0.186, 0.180, cons); module(r, 0, 0.02, 0.186, 0.200, cons); module(r, 0, -0.20, 0.186, 0.220, cons); breakers(r, 0, -0.20, 8, 8)
-	var n_eng := 2 if spy else 1
+	var multi := spy or two; var n_eng := 2 if multi else 1
 	for i in n_eng:
-		var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.016, 0.03, 0.09), PALE.darkened(0.4)); h.rod(Vector3(-0.022, 0, 0.105), Vector3(0.022 if spy else 0.045, 0.006, 0.108), 0.021, 16, Color(0.07, 0.07, 0.075))
-		lever(l, -0.02 if not spy else -0.032 + 0.056 * i, 0.135, "Throttle" if not spy else "Throttle %d" % (i + 1), "THROTTLE" if not spy else "THR %d" % (i + 1), h, 38, -38, 0, func(): return m.f.thr[mini(i, m.f.thr.size() - 1)] * 0.88 + (0.12 if m.f.burner else 0.0), func(v): m.set_throttle(i, v), func(): return "AFTERBURNER" if m.f.burner else "%d%%" % roundi(m.f.thr[i] * 100))
+		var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.016, 0.03, 0.09), PALE.darkened(0.4)); h.rod(Vector3(-0.022, 0, 0.105), Vector3(0.022 if multi else 0.045, 0.006, 0.108), 0.021, 16, Color(0.07, 0.07, 0.075))
+		lever(l, -0.02 if not multi else -0.032 + 0.056 * i, 0.135, "Throttle" if not multi else "Throttle %d" % (i + 1), "THROTTLE" if not multi else "THR %d" % (i + 1), h, 38, -38, 0, func(): return m.f.thr[mini(i, m.f.thr.size() - 1)] * 0.88 + (0.12 if m.f.burner else 0.0), func(v): m.set_throttle(i, v), func(): return "AFTERBURNER" if m.f.burner else "%d%%" % roundi(m.f.thr[i] * 100))
 	if not spy: lever(l, -0.055, -0.03, "Flaps", "FLAPS", stalk(0.05, Vector3(0.026, 0.010, 0.018), PALE), 26, -26, 1, func(): return 1.0 - float(m.f.flap_i), func(v): m.set_flaps(0 if v > 0.5 else 1), func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i])
 	lever(l, 0.0, -0.03, "Airbrake", "BRAKE", stalk(0.05, Vector3(0.014, 0.018, 0.020), PALE), 26, -26, 1, func(): return 0.0 if m.f.airbrake else 1.0, func(v): m.f.airbrake = v < 0.5, func(): return "OUT" if m.f.airbrake else "in")
 	lever(l, 0.055, -0.03, "Parking brake", "PARK", stalk(0.05, Vector3(0.014, 0.018, 0.018), RED), 26, -26, 1, func(): return 0.0 if m.f.parking else 1.0, func(v): m.f.parking = v < 0.5, func(): return "SET" if m.f.parking else "released")
@@ -411,6 +412,13 @@ func _fighter(spy: bool):
 		var a := PI * (i + 1) / 18.0; var nx := Vector3(cos(a) * 0.43, -0.17 + sin(a) * 0.47, 0.34); st.rod(pr, nx, 0.022, 8, d); pr = nx
 	# ejection seat: cushion, belts and the yellow and black firing handles between the legs
 	var sc := Color(0.085, 0.062, 0.030, 0.6) if spy else Color(0.052, 0.060, 0.040, 0.6); seat(0.0, -0.62, -0.20, sc, 0.44, Color(0.085, 0.085, 0.070, 0.6), false)
+	if two:          # the back seat, 1.6 m behind: its own panel, stick and ejection seat, and the walls run on
+		var dz := 1.6
+		for s in [-1.0, 1.0]: st.quad([Vector3(0.45 * s, -0.16, 0.8), Vector3(0.45 * s, -0.16, ZB), Vector3(0.46 * s, -1.12, ZB), Vector3(0.46 * s, -1.12, 0.8)], d, Vector3(-s, 0, 0))
+		seat(0.0, -0.62, -0.20 + dz, sc, 0.44, Color(0.085, 0.085, 0.070, 0.6), false)
+		st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46 + dz)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40 + dz)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.36 + dz)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
+		st.box(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, -0.27, 0.72)), Vector3(0.78, 0.26, 0.06), d); st.box(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, -0.265, 0.745)), Vector3(0.70, 0.20, 0.01), cons)
+		st.box(Transform3D(Basis(), Vector3(0, -0.45, 0.75)), Vector3(0.50, 0.50, 0.30), d); st.rod(Vector3(0, -0.60, 1.20), Vector3(0, -0.34, 1.16), 0.018, 8, Color(0.045, 0.045, 0.05))
 	st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.36)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
 	for kk in [-1.0, 1.0]:
 		var hp := [Vector3(0.045 * kk, -0.66, -0.235), Vector3(0.050 * kk, -0.585, -0.250), Vector3(0.030 * kk, -0.550, -0.255), Vector3(0, -0.545, -0.256)]

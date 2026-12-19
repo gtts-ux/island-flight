@@ -14,14 +14,19 @@ var blink := 0.0
 var lights := {nav = true, strobe = true, beacon = true, landing = true}; var powered := true
 var body_mat: ShaderMaterial
 var paint: ShaderMaterial
+var tail_mat: ShaderMaterial          # fin, rudder and winglets: wears the livery's tail colour
+var titles := []                      # the airline's name on both sides: [Label3D, ...]
+var livery := ""
+var logos := []                       # the airline's badge on both sides of the fin
+var logo_on := false
 
 var near_eye := []                # parts around the pilot's head, never drawn in the cockpit view
 var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
 var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
 # Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.
 const CFG := {
-	b737 = {w = [17.15, 2.1, -8.0, 9.0], t = [10.0, 2.4, 7.0]}, f16 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b747 = {w = [32.2, 3.4, -14.0, 19.0], t = [20.0, 4.0, 14.0]},
-	sr71 = {w = [8.45, 1.95, -8.0, 12.0], t = [11.0, 1.6, 5.5]}, conc = {w = [12.8, 1.7, -20.0, 17.0], t = [21.0, 2.3, 4.0]},
+	b737 = {w = [17.15, 2.1, -8.0, 9.0], t = [10.0, 2.4, 7.0]}, f16 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b747 = {w = [32.2, 3.4, -14.0, 19.0], t = [20.0, 4.0, 14.0]}, a380 = {w = [39.9, 3.7, -12.5, 23.5], t = [24.0, 6.0, 15.0]}, crj100 = {w = [10.6, 1.5, -3.0, 5.0], t = [8.4, 1.9, 4.6]}, e190 = {w = [14.35, 1.6, -4.2, 5.2], t = [12.5, 1.9, 9.0]},
+	sr71 = {w = [8.45, 1.95, -8.0, 12.0], t = [11.0, 1.6, 5.5]}, f18 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b2 = {w = [26.2, 2.6, -10.5, 8.6], t = [30.0, 30.0, 30.0]}, conc = {w = [12.8, 1.7, -20.0, 17.0], t = [21.0, 2.3, 4.0]},
 }
 func _mat(mode: int, gloss := 0.28) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://planes/plane.gdshader")
@@ -34,12 +39,82 @@ func _bit(cx: float, cy: float, z0: float, z1: float, rx: float, ry: float, ymax
 
 func build(which: String) -> PlaneModel:
 	id = which
-	paint = _mat(0, 0.3)
+	paint = _mat(0, 0.3); tail_mat = _mat(6, 0.3)
 	call("_" + id)
+	if Specs.ALL[id].get("liv", false): set_livery("plain")
 	if id == "f16": _vapour(-1.6, 3.4, 0.9, 4.6)
+	elif id == "f18": _vapour(-1.9, 4.1, 1.1, 5.5)
 	elif id == "sr71": _vapour(-1.0, 7.5, 1.6, 8.2)
 	elif id == "conc": _vapour(-3.0, 13.0, 2.2, 12.0)
 	return self
+
+## The airline's paint: colours go to every piece of plane paint, the name to the two labels on the sides.
+func set_livery(k: String):
+	if not Livery.ALL.has(k): k = "plain"
+	livery = k; var L: Dictionary = Livery.ALL[k]
+	for m in mats:
+		for u in [["top_col", L.top], ["belly_col", L.belly], ["tail_col", L.tail], ["stripe_col", L.stripe]]: m.set_shader_parameter(u[0], Vector3(u[1].r, u[1].g, u[1].b))
+	if not slot.is_empty(): _paint_name(k)
+	var tex := Logos.get_tex(k); logo_on = tex != null
+	for g in logos: g.texture = tex; g.visible = logo_on
+
+## The badge on the fin, both sides. It is the largest round badge that fits wholly inside the fin, ahead of the rudder hinge, above floor_y (the top of the body), and never bigger than max_size metres across.
+func _badge(fin: Array, max_size: float, floor_y: float):
+	var top: float = fin[-1][0]; var bot: float = fin[0][0]; var edge := []
+	var y := bot
+	while y <= top: var a := Shape.at(fin, y); edge.append(Vector2(a[1], y)); edge.append(Vector2(a[1] + a[2], y)); y += 0.05
+	var best := 0.0; var at := Vector2.ZERO; y = floor_y + 0.4
+	while y < top - 0.4:
+		var a := Shape.at(fin, y); var z: float = a[1] + 0.1 * a[2]
+		while z < a[1] + 0.7 * a[2]:
+			var r := minf(max_size * 0.47, minf(y - floor_y, top - y))
+			for e in edge:
+				r = minf(r, Vector2(z, y).distance_to(e))
+				if r <= best: break
+			if r > best: best = r; at = Vector2(z, y)
+			z += 0.2
+		y += 0.25
+	var half := 0.0                      # lay it just outside the thickest place of the fin it covers
+	for i in 7:
+		for j in 7:
+			var q := at + Vector2(i - 3, j - 3) * best / 3.0; var a := Shape.at(fin, q.y); half = maxf(half, Shape.pt(a, clampf((q.x - a[1]) / maxf(a[2], 0.1), 0.0, 1.0), 1.0, 1.0, true).x)
+	half += 0.03; var size := best * 2.0 / 0.94
+	for side in [1.0, -1.0]:
+		var g := Sprite3D.new(); g.pixel_size = size / Logos.N; g.shaded = true; g.double_sided = false; g.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS; g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.basis = Basis(Vector3.UP, PI * 0.5 * side); g.position = Vector3(side * half, at.y, at.x); g.visible = false
+		add_child(g); logos.append(g)
+
+## The name on the fuselage, over the windows. z, y: the middle of the text, h: letter height in metres, a, b: half width and half height of the body there, so the text sits on the skin.
+## Per side: the name, a second line or script, and the airline's mark. set_livery fills them in.
+var slot := {}; var sides := []
+func _title(z: float, y: float, h: float, a: float, b: float, cy: float):
+	slot = {z = z, y = y, h = h, a = a, b = b, cy = cy}
+	for side in [1.0, -1.0]:
+		var s := {side = side}
+		for key in ["m", "x"]:
+			var t := Label3D.new(); t.font_size = 96; t.pixel_size = h / 70.0; t.outline_size = 0; t.shaded = true; t.double_sided = false; t.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.visible = false; add_child(t); titles.append(t); s[key] = t
+		var g := Sprite3D.new(); g.shaded = true; g.double_sided = false; g.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS; g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); titles.append(g); s.k = g
+		sides.append(s)
+
+## Sets a label or mark on the skin: r is how far along the line of text it sits, in letter heights, dy how far above its middle.
+func _on_skin(n: Node3D, side: float, r: float, dy: float):
+	var y: float = slot.y + dy * slot.h; var a: float = slot.a; var b: float = slot.b; var cy: float = slot.cy
+	var x := a * sqrt(maxf(1.0 - pow((y - cy) / b, 2.0), 0.05)); var tilt := atan2((y - cy) / (b * b), x / (a * a))
+	n.basis = Basis(Vector3.BACK, tilt * side) * Basis(Vector3.UP, PI * 0.5 * side); n.position = Vector3(side * (x + 0.04), y, slot.z - side * r * slot.h)
+
+func _paint_name(k: String):
+	var L: Dictionary = Livery.ALL[k]; var h: float = slot.h
+	for s in sides:
+		var side: float = s.side; var m: Label3D = s.m; var x: Label3D = s.x; var g: Sprite3D = s.k
+		m.visible = L.text != ""
+		if m.visible: m.text = L.text; m.font = Livery.font(L.font, L.weight, L.track); m.modulate = L.ink; _on_skin(m, side, L.r, 0.0)
+		x.visible = L.has("extra")
+		if x.visible:
+			var e: Dictionary = L.extra; x.text = e.text; x.font = Livery.font(e.font, e.weight, e.get("track", 0)); x.modulate = e.get("ink", L.ink); x.pixel_size = h * e.k / 70.0; x.outline_size = 0; _on_skin(x, side, e.r, e.get("dy", 0.0))
+		var tex := Logos.get_tex(k) if L.has("mark") else null; g.visible = tex != null
+		if g.visible: g.texture = tex; g.pixel_size = h * L.mark.k / Logos.N; _on_skin(g, side, L.mark.r, L.mark.get("dy", 0.0))
 
 func _hinge(st: Array, s0: float, s1: float, c0: float, mir: float, col: Color, tag: String, mat: Material, vert := false, c1 := 1.0, col2 := Color(0, 0, 0, 0)):
 	var a := Shape.pt(Shape.at(st, s0), c0, 0, mir, vert); var b := Shape.pt(Shape.at(st, s1), c0, 0, mir, vert)
@@ -130,7 +205,7 @@ func _b737():
 		hinges.append([sn, ax, sn.transform, "spoiler", m])
 		# blended winglet
 		var wn := Shape.new(); wn.wing(wl, 0.0, 2.5, 0.0, 1.0, m, B, true)
-		var w3 := wn.node(paint); w3.position = Vector3(17.0 * m, 0.32, 3.55); w3.rotation.z = -0.12 * m; add_child(w3)
+		var w3 := wn.node(tail_mat); w3.position = Vector3(17.0 * m, 0.32, 3.55); w3.rotation.z = -0.12 * m; add_child(w3)
 		# flap track fairings
 		for x in [4.6, 7.6, 10.6]:
 			var q := Shape.at(wg, x)
@@ -142,9 +217,10 @@ func _b737():
 		var ht := [[0.0, 14.6, 4.6, 0.85, 0.10], [7.15, 18.9, 1.35, 1.62, 0.09]]
 		st.wing(ht, 0.3, 7.15, 0.0, 0.68, m, G); st.wing(ht, 0.3, 1.1, 0.68, 1.0, m, G); _hinge(ht, 1.1, 7.0, 0.68, m, G, "elevator", paint)
 	var fin := [[1.2, 8.6, 11.2, 0.0, 0.03], [2.2, 11.4, 8.2, 0.0, 0.05], [3.1, 13.4, 5.8, 0.0, 0.10], [9.3, 18.0, 2.1, 0.0, 0.09]]
-	st.wing(fin, 1.2, 9.3, 0.0, 0.70, 1.0, B, true); st.wing(fin, 1.2, 2.5, 0.70, 1.0, 1.0, B, true); st.wing(fin, 9.1, 9.3, 0.7, 1.0, 1.0, B, true)
-	_hinge(fin, 2.5, 9.1, 0.70, 1.0, B, "rudder", paint, true)
-	add_child(st.node(paint))
+	var fs := Shape.new(); fs.wing(fin, 1.2, 9.3, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 1.2, 2.5, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 9.1, 9.3, 0.7, 1.0, 1.0, B, true)
+	_hinge(fin, 2.5, 9.1, 0.70, 1.0, B, "rudder", tail_mat, true)
+	add_child(fs.node(tail_mat)); add_child(st.node(paint))
+	_title(-2.0, 1.28, 1.05, 1.88, 2.0, 0.0); _badge(fin, 4.2, 2.5)
 	_leg(Vector3(0, -1.6, -14.2), -3.40, 0.35, 0.2, 0.2, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.9))
 	for m in [-1.0, 1.0]: _leg(Vector3(2.86 * m, -1.15, 1.15), -3.18, 0.57, 0.38, 0.43, Vector3.BACK, -1.5 * m, Vector3(-1.1 * m, -0.1, 0))
 	_lamp(Vector3(-17.2, 0.4, 4.0), Color(1, 0.05, 0.03), 1.0, "nav"); _lamp(Vector3(17.2, 0.4, 4.0), Color(0.05, 1, 0.25), 1.0, "nav")
@@ -152,6 +228,128 @@ func _b737():
 	_lamp(Vector3(0, 2.15, -1), Color(1, 0.04, 0.02), 1.5, "beacon"); _lamp(Vector3(0, -2.5, 0), Color(1, 0.04, 0.02), 1.5, "beacon"); _lamp(Vector3(0, 1.3, 21), Color.WHITE, 0.8, "nav")
 	_lamp(Vector3(-2.3, -0.9, -4.6), Color(1, 0.95, 0.85), 2.2, "land"); _lamp(Vector3(2.3, -0.9, -4.6), Color(1, 0.95, 0.85), 2.2, "land")
 	_beam(Vector3(0, -1.5, -19))
+
+## Shared by the regional jets: the same nose as the 737's, only slimmer, then the tapering tail
+func _reg_hull(tip: float, taper: Array) -> Shape:
+	var f := Shape.new(); var rows := []
+	for r in [[0.0, -0.62, 0.0, 0.0], [0.2, -0.6, 0.42, 0.40], [0.65, -0.5, 0.78, 0.74], [1.55, -0.32, 1.22, 1.14], [2.75, -0.08, 1.6, 1.62], [4.35, 0.0, 1.83, 1.92], [6.35, 0.0, 1.88, 2.0]]:
+		rows.append([tip + r[0], r[1] * 0.8, r[2] * 0.766, r[3] * 0.825, 2.0])
+	f.loft(rows + taper, 36, Color.WHITE, 4)
+	return f
+## Wing with flaps, aileron and spoilers; s: the spans where the root fill ends, the flaps end, the aileron starts and ends, the wing ends
+func _reg_wing(st: Shape, wg: Array, m: float, s: Array, G: Color):
+	st.wing(wg, 0.0, s[4], 0.0, 0.72, m, G)
+	st.wing(wg, 0.0, s[0], 0.72, 1.0, m, G); st.wing(wg, s[1], s[2], 0.72, 1.0, m, G); st.wing(wg, s[3], s[4], 0.72, 1.0, m, G)
+	_hinge(wg, s[0], (s[0] + s[1]) * 0.5, 0.72, m, G, "flap", paint); _hinge(wg, (s[0] + s[1]) * 0.5, s[1], 0.72, m, G, "flap", paint); _hinge(wg, s[2], s[3], 0.74, m, G, "aileron", paint)
+	var sa: float = s[0] + 0.4; var sb: float = s[1] - 0.4
+	var sp := Shape.new(); var a := Shape.pt(Shape.at(wg, sa), 0.56, 1, m, false) + Vector3(0, 0.02, 0); var b := Shape.pt(Shape.at(wg, sb), 0.56, 1, m, false) + Vector3(0, 0.02, 0)
+	var a2 := Shape.pt(Shape.at(wg, sa), 0.71, 1, m, false) + Vector3(0, 0.02, 0); var b2 := Shape.pt(Shape.at(wg, sb), 0.71, 1, m, false) + Vector3(0, 0.02, 0)
+	sp.off = a; sp.quad([a, b, b2, a2], Color(0.46, 0.48, 0.5), Vector3.UP); sp.quad([a, b, b2, a2], Color(0.5, 0.48, 0.42), Vector3.DOWN)
+	var sn := sp.node(paint); sn.position = a; add_child(sn); var ax := (b - a).normalized(); if ax.x < 0: ax = -ax
+	hinges.append([sn, ax, sn.transform, "spoiler", m])
+
+func _crj100():
+	body_mat = _mat(8, 0.22); var W := Color(0.54, 0.54, 0.54); var G := Color(0.36, 0.375, 0.39); var B := Color(0.012, 0.11, 0.26)
+	body_mat.set_shader_parameter("rg", Vector4(5.4, -0.30, -5.1, 5.1)); body_mat.set_shader_parameter("rg2", Vector4(0.30, 4.6, -7.7, 6.6))
+	var f := _reg_hull(-13.35, [[8.0, 0.0, 1.44, 1.65, 2.0], [10.4, 0.35, 1.1, 1.25, 2.0], [12.2, 0.62, 0.6, 0.68, 2.0], [13.0, 0.74, 0.3, 0.33, 2.0], [13.4, 0.78, 0.0, 0.0, 2.0]])
+	add_child(f.node(body_mat))
+	var st := Shape.new()
+	st.loft([[-3.4, -1.25, 0.0, 0.0, 2.4], [-2.4, -1.25, 1.2, 0.5, 2.4], [-0.6, -1.25, 1.65, 0.62, 2.6], [2.4, -1.25, 1.65, 0.62, 2.6], [3.8, -1.25, 1.1, 0.45, 2.4], [4.8, -1.25, 0.0, 0.0, 2.4]], 20, G)
+	var wg := [[0.0, -2.0, 3.7, -1.15, 0.13], [1.4, -1.5, 3.3, -1.0, 0.13], [4.0, -0.4, 2.4, -0.7, 0.11], [10.6, 3.4, 1.15, 0.35, 0.10]]
+	var wl := [[0.0, 0.0, 1.15, 0.0, 0.08], [0.3, 0.28, 1.0, 0.15, 0.08], [1.4, 0.95, 0.4, 0.45, 0.07]]
+	for m in [1.0, -1.0]:
+		_reg_wing(st, wg, m, [1.5, 6.2, 6.7, 9.6, 10.6], G)
+		var wn := Shape.new(); wn.wing(wl, 0.0, 1.4, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(10.6 * m, 0.35, 3.4); w3.rotation.z = -0.12 * m; add_child(w3)
+		# the engine sits high on the tail cone, on a short pylon
+		_turbofan(st, Vector3(2.2 * m, 0.45, 4.7), 0.62, W)
+		st.loft([[4.2, 0.35, 0.0, 0.1, 2.0], [5.0, 0.38, 0.30, 0.34, 2.6], [7.4, 0.36, 0.34, 0.38, 2.6], [8.6, 0.36, 0.0, 0.1, 2.0]], 10, W, 2, 1.7 * m)
+		var ht := [[0.0, 9.5, 2.3, 3.75, 0.08], [4.35, 11.0, 1.1, 3.95, 0.07]]
+		st.wing(ht, 0.0, 4.35, 0.0, 0.68, m, G); st.wing(ht, 0.0, 0.5, 0.68, 1.0, m, G); _hinge(ht, 0.5, 4.3, 0.68, m, G, "elevator", paint)
+	var fin := [[0.6, 4.4, 7.0, 0.0, 0.03], [1.2, 6.0, 5.4, 0.0, 0.05], [1.8, 7.2, 4.4, 0.0, 0.10], [3.75, 9.6, 2.2, 0.0, 0.09]]
+	var fs := Shape.new(); fs.wing(fin, 0.6, 3.75, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 0.6, 1.6, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 3.6, 3.75, 0.7, 1.0, 1.0, B, true)
+	_hinge(fin, 1.6, 3.6, 0.70, 1.0, B, "rudder", tail_mat, true)
+	add_child(fs.node(tail_mat)); add_child(st.node(paint))
+	_title(-0.4, 0.78, 0.85, 1.44, 1.65, 0.0); _badge(fin, 2.6, 1.75)
+	_leg(Vector3(0, -1.2, -9.4), -2.5, 0.25, 0.14, 0.14, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.7))
+	for m in [-1.0, 1.0]: _leg(Vector3(1.95 * m, -0.9, 0.3), -2.45, 0.30, 0.24, 0.26, Vector3.BACK, -1.5 * m, Vector3(-0.8 * m, -0.1, 0))
+	_lamp(Vector3(-10.8, 0.5, 3.6), Color(1, 0.05, 0.03), 0.8, "nav"); _lamp(Vector3(10.8, 0.5, 3.6), Color(0.05, 1, 0.25), 0.8, "nav")
+	_lamp(Vector3(-10.9, 0.6, 4.4), Color.WHITE, 2.0, "strobe"); _lamp(Vector3(10.9, 0.6, 4.4), Color.WHITE, 2.0, "strobe")
+	_lamp(Vector3(0, 1.7, -1), Color(1, 0.04, 0.02), 1.2, "beacon"); _lamp(Vector3(0, -1.7, 0), Color(1, 0.04, 0.02), 1.2, "beacon"); _lamp(Vector3(0, 0.8, 13.5), Color.WHITE, 0.6, "nav")
+	_lamp(Vector3(-1.2, -0.9, -4.0), Color(1, 0.95, 0.85), 1.6, "land"); _lamp(Vector3(1.2, -0.9, -4.0), Color(1, 0.95, 0.85), 1.6, "land")
+	_beam(Vector3(0, -1.0, -13.4))
+
+func _e190():
+	body_mat = _mat(8, 0.22); var W := Color(0.54, 0.54, 0.54); var G := Color(0.36, 0.375, 0.39); var B := Color(0.012, 0.11, 0.26)
+	body_mat.set_shader_parameter("rg", Vector4(0.8, -0.30, -8.7, 9.2)); body_mat.set_shader_parameter("rg2", Vector4(0.30, 12.2, -12.9, 10.7))
+	var f := _reg_hull(-17.95, [[11.7, 0.0, 1.5, 1.7, 2.0], [14.2, 0.3, 1.2, 1.35, 2.0], [16.4, 0.8, 0.7, 0.8, 2.0], [17.6, 1.08, 0.3, 0.34, 2.0], [18.1, 1.15, 0.0, 0.0, 2.0]])
+	add_child(f.node(body_mat))
+	var st := Shape.new()
+	st.loft([[-5.2, -1.3, 0.0, 0.0, 2.4], [-4.0, -1.3, 1.3, 0.55, 2.4], [-1.5, -1.3, 1.8, 0.68, 2.6], [2.6, -1.3, 1.8, 0.68, 2.6], [4.6, -1.3, 1.2, 0.5, 2.4], [6.0, -1.3, 0.0, 0.0, 2.4]], 20, G)
+	var wg := [[0.0, -3.6, 5.0, -1.25, 0.13], [1.7, -2.8, 4.5, -1.1, 0.13], [5.0, -1.0, 3.5, -0.8, 0.12], [14.35, 3.1, 1.55, 0.35, 0.10]]
+	var wl := [[0.0, 0.0, 1.3, 0.0, 0.08], [0.3, 0.3, 1.1, 0.15, 0.08], [1.2, 0.8, 0.45, 0.4, 0.07]]
+	for m in [1.0, -1.0]:
+		_reg_wing(st, wg, m, [2.0, 9.6, 10.2, 13.4, 14.35], G)
+		var wn := Shape.new(); wn.wing(wl, 0.0, 1.2, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(14.35 * m, 0.35, 3.1); w3.rotation.z = -0.12 * m; add_child(w3)
+		for x in [4.0, 7.0]:
+			var q := Shape.at(wg, x)
+			st.loft([[q[1] + q[2] * 0.5, q[3] - 0.18, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.25, 0.11, 0.17, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.22, 0.08, 0.12, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.17, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
+		_turbofan(st, Vector3(4.5 * m, -1.55, -3.0), 0.85, W)
+		st.loft([[-4.2, -0.55, 0.0, 0.1, 2.0], [-3.0, -0.62, 0.15, 0.36, 2.6], [-1.0, -0.8, 0.16, 0.42, 2.6], [0.9, -0.82, 0.10, 0.26, 2.4], [1.9, -0.78, 0.0, 0.1, 2.0]], 10, W, 2, 4.5 * m)
+		var ht := [[0.0, 13.4, 3.4, 0.95, 0.10], [6.0, 16.9, 1.3, 1.75, 0.09]]
+		st.wing(ht, 0.3, 6.0, 0.0, 0.68, m, G); st.wing(ht, 0.3, 1.0, 0.68, 1.0, m, G); _hinge(ht, 1.0, 5.9, 0.68, m, G, "elevator", paint)
+	var fin := [[1.0, 8.9, 8.6, 0.0, 0.03], [2.0, 11.2, 6.4, 0.0, 0.05], [3.0, 12.9, 4.6, 0.0, 0.10], [7.3, 15.9, 2.2, 0.0, 0.09]]
+	var fs := Shape.new(); fs.wing(fin, 1.0, 7.3, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 1.0, 2.2, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 7.1, 7.3, 0.7, 1.0, 1.0, B, true)
+	_hinge(fin, 2.2, 7.1, 0.70, 1.0, B, "rudder", tail_mat, true)
+	add_child(fs.node(tail_mat)); add_child(st.node(paint))
+	_title(0.3, 0.78, 0.95, 1.5, 1.7, 0.0); _badge(fin, 3.4, 2.1)
+	_leg(Vector3(0, -1.3, -14.4), -2.9, 0.30, 0.16, 0.16, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.8))
+	for m in [-1.0, 1.0]: _leg(Vector3(2.5 * m, -1.0, 1.2), -2.85, 0.36, 0.28, 0.30, Vector3.BACK, -1.5 * m, Vector3(-1.0 * m, -0.1, 0))
+	_lamp(Vector3(-14.5, 0.5, 3.3), Color(1, 0.05, 0.03), 0.9, "nav"); _lamp(Vector3(14.5, 0.5, 3.3), Color(0.05, 1, 0.25), 0.9, "nav")
+	_lamp(Vector3(-14.6, 0.6, 4.1), Color.WHITE, 2.2, "strobe"); _lamp(Vector3(14.6, 0.6, 4.1), Color.WHITE, 2.2, "strobe")
+	_lamp(Vector3(0, 1.8, -1), Color(1, 0.04, 0.02), 1.3, "beacon"); _lamp(Vector3(0, -1.8, 0), Color(1, 0.04, 0.02), 1.3, "beacon"); _lamp(Vector3(0, 1.2, 18.2), Color.WHITE, 0.7, "nav")
+	_lamp(Vector3(-1.9, -0.9, -6.4), Color(1, 0.95, 0.85), 1.8, "land"); _lamp(Vector3(1.9, -0.9, -6.4), Color(1, 0.95, 0.85), 1.8, "land")
+	_beam(Vector3(0, -1.0, -18.0))
+
+func _a380():
+	body_mat = _mat(7, 0.22); var R := Color.WHITE
+	var f := Shape.new()
+	f.loft([[-36.4, 1.4, 0.0, 0.0, 2.2], [-36.0, 1.5, 0.7, 0.9, 2.2], [-34.5, 1.8, 2.0, 2.3, 2.2], [-32.0, 1.5, 3.1, 3.6, 2.2], [-29.0, 1.4, 3.5, 4.1, 2.2], [-25.0, 1.2, 3.57, 4.4, 2.2], [16.0, 1.2, 3.57, 4.4, 2.2],
+		[22.0, 1.4, 3.4, 4.15, 2.2], [28.0, 2.1, 2.7, 3.05, 2.2], [33.0, 2.9, 1.6, 1.95, 2.2], [35.8, 3.3, 0.5, 0.7, 2.2], [36.4, 3.4, 0.0, 0.0, 2.2]], 44, R, 4)
+	add_child(f.node(body_mat))
+	var G := Color(0.36, 0.375, 0.39); var W := Color(0.54, 0.54, 0.54); var B := Color(0.27, 0.018, 0.022)
+	var st := Shape.new()
+	st.loft([[-15.0, -2.4, 0.0, 0.0, 2.4], [-12.0, -2.4, 3.0, 1.1, 2.4], [-5.0, -2.4, 4.1, 1.5, 2.6], [7.0, -2.4, 4.1, 1.5, 2.6], [11.0, -2.4, 3.0, 1.1, 2.4], [14.0, -2.4, 0.0, 0.0, 2.4]], 22, G)
+	var wg := [[0.0, -12.5, 20.0, -2.5, 0.13], [3.5, -10.0, 17.0, -2.2, 0.13], [13.5, -2.5, 11.0, -1.0, 0.11], [39.0, 17.5, 4.2, 2.3, 0.09]]
+	var wl := [[0.0, 0.0, 4.5, 0.0, 0.08], [0.5, 0.7, 3.7, 0.25, 0.08], [2.6, 3.2, 1.6, 0.8, 0.07]]
+	for m in [1.0, -1.0]:
+		st.wing(wg, 0.0, 39.0, 0.0, 0.74, m, G); st.wing(wg, 0.0, 4.5, 0.74, 1.0, m, G); st.wing(wg, 15.2, 16.7, 0.74, 1.0, m, G); st.wing(wg, 28.7, 29.7, 0.74, 1.0, m, G); st.wing(wg, 38.3, 39.0, 0.74, 1.0, m, G)
+		_hinge(wg, 4.5, 15.2, 0.74, m, G, "flap", paint); _hinge(wg, 16.7, 28.7, 0.74, m, G, "flap", paint); _hinge(wg, 29.7, 38.3, 0.74, m, G, "aileron", paint)
+		for e in [[9.0, 14.6], [17.5, 26.0]]:
+			var sp := Shape.new(); var q := []
+			for x in [[e[0], 0.58], [e[1], 0.58], [e[1], 0.73], [e[0], 0.73]]: q.append(Shape.pt(Shape.at(wg, x[0]), x[1], 1, m, false) + Vector3(0, 0.03, 0))
+			sp.off = q[0]; sp.quad(q, Color(0.46, 0.48, 0.5), Vector3.UP); sp.quad(q, Color(0.5, 0.48, 0.42), Vector3.DOWN)
+			var sn := sp.node(paint); sn.position = q[0]; add_child(sn); var ax: Vector3 = (q[1] - q[0]).normalized(); if ax.x < 0: ax = -ax
+			hinges.append([sn, ax, sn.transform, "spoiler", m])
+		var wn := Shape.new(); wn.wing(wl, 0.0, 2.6, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(39.0 * m, 2.3, 17.5); w3.rotation.z = -0.3 * m; add_child(w3)
+		for x in [7.5, 12.0, 19.0, 24.0]:
+			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.26, 0.38, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.20, 0.28, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
+		for e in [[12.0, -3.1, -8.0, -1.2], [25.6, -1.35, 2.6, 0.5]]:
+			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.45, W)
+			st.loft([[e[2] - 2.2, e[1] + 1.5, 0.0, 0.1, 2.0], [e[2], e[1] + 1.65, 0.26, 0.6, 2.6], [e[2] + 3.4, e[3] - 0.5, 0.28, 0.75, 2.6], [e[2] + 6.4, e[3] - 0.5, 0.18, 0.45, 2.4], [e[2] + 8.4, e[3] - 0.45, 0.0, 0.1, 2.0]], 10, W, 2, e[0] * m)
+		var ht := [[0.0, 25.0, 10.5, 2.7, 0.09], [15.2, 33.0, 3.0, 4.1, 0.08]]
+		st.wing(ht, 0.5, 15.2, 0.0, 0.70, m, G); st.wing(ht, 0.5, 2.5, 0.70, 1.0, m, G); _hinge(ht, 2.5, 15.0, 0.70, m, G, "elevator", paint)
+	var fin := [[4.0, 15.5, 20.0, 0.0, 0.025], [5.5, 19.5, 16.5, 0.0, 0.05], [7.0, 21.5, 13.5, 0.0, 0.09], [18.1, 29.5, 6.0, 0.0, 0.09]]
+	var fs := Shape.new(); fs.wing(fin, 4.0, 18.1, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 4.0, 7.0, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 17.8, 18.1, 0.7, 1.0, 1.0, B, true); _hinge(fin, 7.0, 17.8, 0.70, 1.0, B, "rudder", tail_mat, true)
+	add_child(fs.node(tail_mat)); add_child(st.node(paint))
+	_title(3.0, 2.0, 1.5, 3.57, 4.4, 1.2); _badge(fin, 8.0, 6.3)
+	_leg(Vector3(0, -3.0, -28.0), -5.50, 0.62, 0.42, 0.45, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -1.5))
+	for m in [-1.0, 1.0]: _leg(Vector3(6.0 * m, -2.4, 1.3), -5.38, 0.72, 0.48, 0.58, Vector3.BACK, -1.5 * m, Vector3(-2.0 * m, -0.1, 0), 0.85)
+	for m in [-1.0, 1.0]: _leg(Vector3(2.1 * m, -3.1, 5.0), -5.38, 0.72, 0.48, 0.58, Vector3.RIGHT, -1.5, Vector3(0, -0.1, 1.3), 0.85)
+	_lamp(Vector3(-39.2, 2.5, 18.0), Color(1, 0.05, 0.03), 1.4, "nav"); _lamp(Vector3(39.2, 2.5, 18.0), Color(0.05, 1, 0.25), 1.4, "nav")
+	_lamp(Vector3(-39.3, 2.6, 20.0), Color.WHITE, 3.4, "strobe"); _lamp(Vector3(39.3, 2.6, 20.0), Color.WHITE, 3.4, "strobe")
+	_lamp(Vector3(0, 6.1, -14), Color(1, 0.04, 0.02), 2.0, "beacon"); _lamp(Vector3(0, -3.9, 0), Color(1, 0.04, 0.02), 2.0, "beacon"); _lamp(Vector3(0, 3.4, 36.6), Color.WHITE, 1.2, "nav")
+	_lamp(Vector3(-4.6, -2.0, -11.0), Color(1, 0.95, 0.85), 2.9, "land"); _lamp(Vector3(4.6, -2.0, -11.0), Color(1, 0.95, 0.85), 2.9, "land")
+	_beam(Vector3(0, -2.6, -36.5))
 
 func _f16():
 	body_mat = _mat(2); var S := Color.WHITE
@@ -204,6 +402,85 @@ func _f16():
 	_beam(Vector3(0, -1.2, -9))
 
 
+func _f18():
+	body_mat = _mat(2); var S := Color.WHITE
+	var f := Shape.new()
+	f.loft([[-8.75, -0.12, 0.0, 0.0, 2.0], [-8.2, -0.1, 0.13, 0.12, 2.0], [-7.0, -0.04, 0.34, 0.33, 2.0], [-5.6, 0.04, 0.50, 0.50, 2.1], [-4.2, 0.10, 0.62, 0.56, 2.3], [-2.5, 0.12, 0.80, 0.58, 2.4], [-0.5, 0.06, 0.98, 0.66, 2.5], [2.0, 0.02, 1.0, 0.70, 2.4], [4.0, 0.0, 0.80, 0.68, 2.1], [5.3, 0.0, 0.60, 0.60, 2.0]], 28, S, 4)
+	# chin intake and belly
+	for m in [1.0, -1.0]:      # two cheek intakes
+		f.loft([[-4.2, -0.30, 0.0, 0.1, 2.4], [-3.7, -0.28, 0.34, 0.42, 2.4], [-1.0, -0.26, 0.42, 0.46, 2.4], [1.5, -0.10, 0.40, 0.44, 2.4], [3.4, 0.0, 0.12, 0.14, 2.0]], 22, S, 2, 0.80 * m)
+		f.loft([[-4.21, -0.30, 0.30, 0.36, 2.4], [-3.5, -0.28, 0.28, 0.32, 2.4], [-3.4, -0.28, 0.0, 0.0, 2.4]], 20, Color(0.012, 0.012, 0.014), 2, 0.80 * m)
+	var wg := [[0.0, -2.9, 5.6, 0.02, 0.045], [0.9, -2.0, 4.65, 0.02, 0.045], [4.65, 1.25, 1.3, 0.0, 0.04]]
+	var lx := [[0.3, -5.3, 4.2, 0.12, 0.025], [0.75, -4.0, 3.0, 0.08, 0.025], [1.3, -1.9, 1.3, 0.03, 0.03]]
+	for m in [1.0, -1.0]:
+		f.wing(wg, 0.0, 4.65, 0.0, 0.76, m, S); f.wing(wg, 0.0, 1.0, 0.76, 1.0, m, S); f.wing(wg, 3.6, 4.65, 0.76, 1.0, m, S)
+		f.wing(lx, 0.3, 1.3, 0.0, 1.0, m, S)
+		_hinge(wg, 1.0, 3.6, 0.76, m, S, "flaperon", body_mat)
+		f.lathe(Vector3(4.72 * m, 0.0, 1.5), [[0.0, -1.3], [0.05, -1.15], [0.055, 1.2], [0.0, 1.25]], 8, Color(0.3, 0.31, 0.32))
+		# tail shelf, stabilator, ventral fin
+		f.wing([[0.5, 1.8, 4.4, -0.02, 0.06], [1.15, 2.4, 3.4, -0.02, 0.04]], 0.5, 1.15, 0.0, 1.0, m, S)
+		var ht := [[1.18, 3.45, 2.75, -0.04, 0.045], [2.9, 4.95, 1.0, -0.14, 0.035]]
+		var sh := Shape.new(); var o := Vector3(1.18 * m, -0.04, 4.9); sh.off = o; sh.wing(ht, 1.18, 2.9, 0.0, 1.0, m, S)
+		var nd := sh.node(body_mat); nd.position = o; add_child(nd); hinges.append([nd, Vector3.RIGHT, nd.transform, "stab", m])
+		var vf := Shape.new(); vf.wing([[0.0, 0.0, 1.5, 0.0, 0.04], [0.75, 0.55, 0.8, 0.0, 0.04]], 0.0, 0.75, 0.0, 1.0, m, S, true)
+		var vn := vf.node(body_mat); vn.position = Vector3(0.5 * m, -0.5, 2.6); vn.rotation.z = PI - 0.3 * -m; add_child(vn)
+		# airbrakes beside the nozzle
+		for u in [1.0, -1.0]:
+			var ab := Shape.new(); ab.quad([Vector3(-0.25, 0, 0), Vector3(0.25, 0, 0), Vector3(0.22, 0, 0.95), Vector3(-0.22, 0, 0.95)], S, Vector3.UP * u); ab.quad([Vector3(-0.25, -0.02 * u, 0), Vector3(0.25, -0.02 * u, 0), Vector3(0.22, -0.02 * u, 0.95), Vector3(-0.22, -0.02 * u, 0.95)], Color(0.3, 0.05, 0.03), Vector3.DOWN * u)
+			var an := ab.node(body_mat); an.position = Vector3(0.87 * m, -0.02 + 0.09 * u, 4.85); add_child(an); hinges.append([an, Vector3.RIGHT, an.transform, "abrake", -u])
+	var fin := [[0.45, 0.9, 4.6, 0.95, 0.05], [0.95, 1.9, 3.5, 0.95, 0.05], [3.35, 4.2, 1.35, 0.95, 0.04]]
+	for m in [1.0, -1.0]:
+		f.wing(fin, 0.45, 3.35, 0.0, 0.74, m, S, true); f.wing(fin, 0.45, 1.1, 0.74, 1.0, m, S, true); _hinge(fin, 1.1, 3.25, 0.74, m, S, "rudder", body_mat, true)
+	var dk := Color(0.10, 0.098, 0.095)
+	f.lathe(Vector3.ZERO, [[0.64, 5.30], [0.0, 5.31]], 24, dk)          # the back of the body between the two nozzles
+	for m in [1.0, -1.0]:
+		f.lathe(Vector3(0.62 * m, 0, 0), [[0.42, 5.28], [0.41, 5.6], [0.35, 6.2], [0.32, 6.4]], 20, dk); f.lathe(Vector3(0.62 * m, 0, 0), [[0.32, 6.4], [0.29, 6.0], [0.26, 5.4], [0.0, 5.35]], 20, Color(0.03, 0.028, 0.026), true)
+	f.rod(Vector3(0, -0.12, -8.7), Vector3(0, -0.12, -9.5), 0.022, 6, Color(0.3, 0.3, 0.3))
+	add_child(f.node(body_mat))
+	# cockpit tub, seat and pilotless canopy
+	var ck := Shape.new()
+	ck.loft([[-5.5, 0.42, 0.28, 0.1, 2.4], [-4.8, 0.5, 0.36, 0.14, 2.4], [-3.1, 0.6, 0.36, 0.12, 2.4], [-2.9, 0.6, 0.0, 0.0, 2.4]], 14, Color(0.03, 0.03, 0.035), 2)
+	ck.rod(Vector3(0, 0.55, -3.75), Vector3(0, 1.1, -3.5), 0.17, 8, Color(0.05, 0.055, 0.05))
+	var tub := ck.node(paint); add_child(tub); near_eye.append(tub)
+	var cn := Shape.new()
+	cn.loft([[-5.95, 0.38, 0.0, 0.0, 2.0], [-5.5, 0.46, 0.27, 0.22, 2.0], [-4.8, 0.55, 0.41, 0.46, 2.0], [-3.9, 0.60, 0.45, 0.60, 2.0], [-2.0, 0.62, 0.43, 0.56, 2.0], [-0.2, 0.58, 0.37, 0.42, 2.0], [1.0, 0.50, 0.22, 0.22, 2.0], [1.6, 0.45, 0.0, 0.0, 2.0]], 26, Color.WHITE, 4)
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.13, 0.07, 0.55); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.04; gm.metallic_specular = 0.9
+	var glass_ := cn.node(gm); add_child(glass_); near_eye.append(glass_)
+	_leg(Vector3(0, -0.95, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
+	for m in [-1.0, 1.0]: _leg(Vector3(1.2 * m, -0.55, 0.62), -1.70, 0.32, 0.22, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.6 * m, 0.0, 0))
+	for m in [-1.0, 1.0]:
+		var stx := Shape.new(); stx.rod(Vector3(0.45 * m, -0.5, 0.4), Vector3(1.2 * m, -0.6, 0.62), 0.06, 6, Color(0.4, 0.4, 0.42)); add_child(stx.node(paint))
+	_flame(Vector3(-0.62, 0, 6.3), 0.75); _flame(Vector3(0.62, 0, 6.3), 0.75)
+	var hk := Shape.new(); hk.rod(Vector3.ZERO, Vector3(0, 0, 1.75), 0.045, 8, Color(0.55, 0.55, 0.52)); hk.box(Transform3D(Basis(), Vector3(0, -0.06, 1.75)), Vector3(0.12, 0.16, 0.10), Color(0.2, 0.2, 0.2)); hook = hk.node(paint); hook.position = Vector3(0, -0.62, 3.6); add_child(hook)
+	_lamp(Vector3(-4.75, 0.05, 1.2), Color(1, 0.05, 0.03), 0.5, "nav"); _lamp(Vector3(4.75, 0.05, 1.2), Color(0.05, 1, 0.25), 0.5, "nav"); _lamp(Vector3(0, 3.4, 5.2), Color.WHITE, 1.2, "strobe")
+	_lamp(Vector3(0, -1.35, -3.55), Color(1, 0.95, 0.85), 0.9, "land")
+	_beam(Vector3(0, -1.2, -9))
+	var g := Node3D.new(); g.scale = Vector3.ONE * 1.2          # the same size as the F-16 in the making, grown to 18 m
+	for c in get_children(): remove_child(c); g.add_child(c)
+	add_child(g)
+
+func _b2():
+	body_mat = _mat(9, 0.3); var K := Color.WHITE; var f := Shape.new()
+	# the middle of the wing, thick enough for two crew side by side, and its smooth nose
+	f.loft([[-9.6, 0.15, 0.0, 0.0, 2.0], [-9.3, 0.2, 0.5, 0.3, 2.0], [-8.6, 0.3, 1.1, 0.7, 2.0], [-7.5, 0.4, 1.7, 1.1, 2.0], [-6.2, 0.35, 2.1, 1.4, 2.0], [-3.5, 0.2, 2.4, 1.5, 2.0], [0.0, 0.0, 2.5, 1.3, 2.0], [4.0, -0.2, 2.2, 0.9, 2.0], [8.0, -0.3, 1.2, 0.4, 2.0], [10.3, -0.3, 0.3, 0.12, 2.0], [10.6, -0.3, 0.0, 0.0, 2.0]], 32, K, 4)
+	var wg := [[0.0, -10.5, 21.0, -0.15, 0.11], [5.0, -7.3, 18.5, -0.15, 0.10], [12.0, -2.7, 10.0, -0.1, 0.08], [19.0, 1.8, 7.0, -0.05, 0.07], [26.2, 6.5, 2.0, 0.05, 0.06]]
+	for m in [1.0, -1.0]:
+		f.wing(wg, 0.0, 26.2, 0.0, 0.86, m, K); f.wing(wg, 0.0, 3.0, 0.86, 1.0, m, K); f.wing(wg, 10.5, 11.5, 0.86, 1.0, m, K); f.wing(wg, 25.6, 26.2, 0.86, 1.0, m, K)
+		_hinge(wg, 3.0, 10.5, 0.86, m, K, "elevon", body_mat); _hinge(wg, 11.5, 25.6, 0.86, m, K, "elevon", body_mat)
+		# four engines inside: a scoop on top of the wing for each, and the slot at the back
+		for x in [3.2, 5.6]:
+			var q := Shape.at(wg, x)
+			f.loft([[q[1] + 0.5, 0.82, 0.0, 0.0, 2.0], [q[1] + 1.1, 0.78, 0.55, 0.12, 2.0], [q[1] + 3.0, 0.7, 0.55, 0.06, 2.0]], 10, Color(0.015, 0.015, 0.018), 2, x * m)
+	_hump_glass()
+	add_child(f.node(body_mat))
+	_leg(Vector3(0, -0.7, -6.8), -2.45, 0.30, 0.18, 0.18, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.8))
+	for m in [-1.0, 1.0]: _leg(Vector3(4.6 * m, -0.7, 2.4), -2.35, 0.42, 0.30, 0.0, Vector3.BACK, -1.5 * m, Vector3(-1.0 * m, -0.1, 0), 0.9)
+	_lamp(Vector3(-26.4, 0.1, 6.8), Color(1, 0.05, 0.03), 1.0, "nav"); _lamp(Vector3(26.4, 0.1, 6.8), Color(0.05, 1, 0.25), 1.0, "nav")
+	_lamp(Vector3(0, 1.6, 0), Color(1, 0.04, 0.02), 1.4, "beacon"); _lamp(Vector3(0, -1.2, 1), Color(1, 0.04, 0.02), 1.4, "beacon"); _lamp(Vector3(0, 0.0, 10.8), Color.WHITE, 0.8, "strobe")
+	_lamp(Vector3(-0.5, -1.0, -8.0), Color(1, 0.95, 0.85), 1.6, "land"); _lamp(Vector3(0.5, -1.0, -8.0), Color(1, 0.95, 0.85), 1.6, "land")
+	_beam(Vector3(0, -1.0, -9.5))
+func _hump_glass(): pass
+
 func _b747():
 	body_mat = _mat(3, 0.22); var R := Color.WHITE
 	var f := Shape.new()
@@ -226,7 +503,7 @@ func _b747():
 			sp.off = q[0]; sp.quad(q, Color(0.46, 0.48, 0.5), Vector3.UP); sp.quad(q, Color(0.5, 0.48, 0.42), Vector3.DOWN)
 			var sn := sp.node(paint); sn.position = q[0]; add_child(sn); var ax: Vector3 = (q[1] - q[0]).normalized(); if ax.x < 0: ax = -ax
 			hinges.append([sn, ax, sn.transform, "spoiler", m])
-		var wn := Shape.new(); wn.wing(wl, 0.0, 2.4, 0.0, 1.0, m, B, true); var w3 := wn.node(paint); w3.position = Vector3(31.0 * m, 1.6, 13.2); w3.rotation.z = -0.35 * m; add_child(w3)
+		var wn := Shape.new(); wn.wing(wl, 0.0, 2.4, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(31.0 * m, 1.6, 13.2); w3.rotation.z = -0.35 * m; add_child(w3)
 		for x in [6.0, 9.6, 15.0, 19.0]:
 			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.24, 0.36, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.18, 0.26, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		for e in [[11.7, -2.45, -5.6, -0.95], [20.8, -1.40, 1.6, 0.25]]:
@@ -235,8 +512,9 @@ func _b747():
 		var ht := [[0.0, 24.8, 9.0, 1.5, 0.09], [11.0, 33.4, 2.7, 2.9, 0.08]]
 		st.wing(ht, 0.5, 11.0, 0.0, 0.70, m, G); st.wing(ht, 0.5, 1.9, 0.70, 1.0, m, G); _hinge(ht, 1.9, 10.8, 0.70, m, G, "elevator", paint)
 	var fin := [[2.4, 16.5, 19.5, 0.0, 0.025], [3.8, 21.0, 14.0, 0.0, 0.05], [5.0, 23.2, 11.6, 0.0, 0.09], [13.4, 32.6, 4.4, 0.0, 0.09]]
-	st.wing(fin, 2.4, 13.4, 0.0, 0.70, 1.0, B, true); st.wing(fin, 2.4, 4.4, 0.70, 1.0, 1.0, B, true); st.wing(fin, 13.1, 13.4, 0.7, 1.0, 1.0, B, true); _hinge(fin, 4.4, 13.1, 0.70, 1.0, B, "rudder", paint, true)
-	add_child(st.node(paint))
+	var fs := Shape.new(); fs.wing(fin, 2.4, 13.4, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 2.4, 4.4, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 13.1, 13.4, 0.7, 1.0, 1.0, B, true); _hinge(fin, 4.4, 13.1, 0.70, 1.0, B, "rudder", tail_mat, true)
+	add_child(fs.node(tail_mat)); add_child(st.node(paint))
+	_title(12.0, 1.85, 1.7, 3.25, 3.3, 0.0); _badge(fin, 7.0, 3.8)
 	_leg(Vector3(0, -2.6, -24.0), -4.90, 0.55, 0.4, 0.42, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -1.4))
 	for m in [-1.0, 1.0]: _leg(Vector3(5.5 * m, -1.9, 0.9), -4.83, 0.62, 0.45, 0.55, Vector3.BACK, -1.5 * m, Vector3(-1.9 * m, -0.1, 0), 0.75)
 	for m in [-1.0, 1.0]: _leg(Vector3(1.9 * m, -2.9, 4.0), -4.83, 0.62, 0.45, 0.55, Vector3.RIGHT, -1.5, Vector3(0, -0.1, 1.2), 0.75)
@@ -399,6 +677,7 @@ func damage(f: FlightModel):
 		m.set_shader_parameter("wing_cfg", Vector4(c.w[0], c.w[1], c.w[2], c.w[3])); m.set_shader_parameter("tail_cfg", Vector4(c.t[0], c.t[1], c.t[2], 0.0))
 		m.set_shader_parameter("gone", Vector2(1.0 - f.tail_ok, 1.0 - f.fin_ok)); m.set_shader_parameter("eng_a", ea); m.set_shader_parameter("eng_b", eb)
 	for fan in fans: fan.visible = not (lost_at(f, fan.position.x) or _past(fan.position.x))
+	for g in logos: g.visible = logo_on and f.fin_ok > 0.5
 ## Which bit of the paint is engine i, or -1
 func bit_of(f: FlightModel, i: int) -> int:
 	var ex: float = f.s.engines[i]
@@ -429,7 +708,7 @@ func pose(f: FlightModel, dt: float, night: bool):
 			"aileron": a = -f.da * h[4] * 0.36
 			"elevator": a = -f.de * 0.42
 			"rudder": a = f.dr * 0.42
-			"flap": a = f.flap * 0.66; slide = Vector3(0, -0.10, 0.42) * f.flap * (2.0 if id == "b747" else 1.0)
+			"flap": a = f.flap * 0.66; slide = Vector3(0, -0.10, 0.42) * f.flap * (2.0 if id in ["b747", "a380"] else 1.0)
 			"flaperon": a = f.flap * 0.35 - f.da * h[4] * 0.36
 			"stab": a = -f.de * 0.40 - f.da * h[4] * 0.10
 			"elevon": a = -f.de * 0.38 - f.da * h[4] * 0.25

@@ -56,24 +56,35 @@ func _park_hub():
 	for k in [[0, 0, -1, "b747"], [0, 2, -1, "b737"], [0, 1, 1, "b737"], [1, 0, -1, "b737"], [1, 2, 1, "b737"], [1, 1, -1, "b737"], [2, 0, 1, "b747"], [2, 1, -1, "b737"], [3, 0, 1, "b747"], [3, 2, 1, "b737"], [3, 2, -1, "b737"], [0, 0, 1, "conc"], [2, 2, 1, "conc"]]:
 		var long: float = {"b747": 58.0, "conc": 58.0}.get(k[3], 42.0); _park(k[3], F * Transform3D(Basis(Vector3.UP, 0.0 if k[2] < 0 else PI), Vector3([-500.0, -575.0, -650.0][k[1]], 0, -([-360.0, -120.0, 120.0, 360.0][k[0]] + k[2] * long))))
 ## A cockpit takes a moment to build, so each is built once, when first needed or in a quiet moment.
+## The lit switches and lamps use a small store the graphics card keeps (4096 places on some Macs): all ten cockpits
+## at once overflow it, so at most PITS are kept and the one not in use longest is dropped to make room.
+const PITS := 4
 func _cockpit(id: String) -> Cockpit:
-	if not pits.has(id): pits[id] = Cockpit.new().build(self, id); pits[id].visible = false; add_child(pits[id])
+	if not pits.has(id):
+		while pits.size() >= PITS:
+			var old: String = ""
+			for k in pits: if pits[k] != pit and k != Settings.d.plane: old = k; break
+			if old == "": break
+			pits[old].queue_free(); pits.erase(old)
+		pits[id] = Cockpit.new().build(self, id); pits[id].visible = false; add_child(pits[id])
+	else: var c: Cockpit = pits[id]; pits.erase(id); pits[id] = c          # most recently used goes last
 	return pits[id]
 func _cockpits():
 	for k in Specs.ALL:
+		if pits.size() >= PITS: return
 		await get_tree().process_frame; await get_tree().process_frame
 		while is_inside_tree() and (state != MENU or get_tree().paused): await get_tree().create_timer(1.0, true).timeout          # never while flying: building one takes most of a second
-		if is_inside_tree(): _cockpit(k)
+		if is_inside_tree() and pits.size() < PITS: _cockpit(k)
 var stock := {}                  # one built copy of each parked plane, the rest share its meshes
 func _park(id: String, t: Transform3D):
 	if not stock.has(id):
 		stock[id] = PlaneModel.new().build(id); stock[id].parked(); stock[id].visible = false; add_child(stock[id])
-		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id in ["b747", "conc"] else 2500
+		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id in ["b747", "a380", "conc"] else 2500
 	var n := Node3D.new(); add_child(n)
 	for c in stock[id].get_children():
 		if not c is Light3D: n.add_child(c.duplicate(0))
 	var s: Dictionary = Specs.ALL[id]; n.transform = t.translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
-	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
+	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
 
 func _particles(col: Color, n: int, life: float, speed: float, size: float, add := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 0.85; p.direction = Vector3.UP; p.spread = 80
@@ -123,8 +134,9 @@ func spawn():
 			for n in bodies[d.plane].find_children("*", "VisualInstance3D", true, false):
 				# layer 2 is hidden from the cockpit camera; in the small planes you can look back at your own plane
 				# layer 3 (value 4): wings, engines and tail of the airliners, seen through the cabin windows
-				if n is GeometryInstance3D: n.layers = 2 if bodies[d.plane].near_eye.has(n) else 1 if Specs.ALL[d.plane].pit != "airliner" else 2 if n.material_override == bodies[d.plane].body_mat else 4
+				if n is GeometryInstance3D: n.layers = 2 if bodies[d.plane].near_eye.has(n) else 1 if Specs.ALL[d.plane].pit != "airliner" else 2 if n.material_override == bodies[d.plane].body_mat or bodies[d.plane].titles.has(n) else 4
 		model = bodies[d.plane]; model.lights = lights
+	if s.get("liv", false): model.set_livery(d.livery)
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; f.gusts = Gusts.new(randi()); hud.dest = to; home = i
 	match d.start:
 		"Runway":
@@ -263,7 +275,7 @@ func stand():
 	if cabin:
 		if not cabin.in_pit() and again <= 0.0: again = 4.0; hud.say("Your seat is in the cockpit. Press %s again to go straight back" % Settings.key_name("stand"), 4); return
 		_sit(); return
-	if f.s.pit != "airliner": hud.say("Only the 737, the 747 and Concorde have a cabin to walk in", 3); return
+	if f.s.pit != "airliner" or f.s.has("nocabin"): hud.say("Only the airliners and Concorde have a cabin to walk in", 3); return
 	if f.contact > 0:
 		if f.V > 0.5: hud.say("Stop the plane before you stand up", 3); return
 	elif pilot == null:

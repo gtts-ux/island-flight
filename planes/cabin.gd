@@ -5,7 +5,7 @@ extends Node3D
 # and you can only stand where one of the `areas` is, so there is no way out of the plane.
 const K := Cockpit.K; const CELL := 0.51        # window spacing, the same as painted on the outside
 const WALL := Color(0.66, 0.66, 0.64, 0.4); const LOWER := Color(0.42, 0.43, 0.44, 0.4); const CEIL := Color(0.74, 0.74, 0.72, 0.4); const STEEL := Color(0.45, 0.45, 0.46, 0.8); const DARK := Color(0.05, 0.05, 0.055, 0.4); const GLOW := Color(1.0, 0.93, 0.82, 0.3)
-var m; var big := false; var slim := false; var signs := []; var sign_t := 0.0; var eye := Vector3.ZERO
+var m; var big := false; var slim := false; var a380 := false; var reg := false; var signs := []; var sign_t := 0.0; var eye := Vector3.ZERO
 var zones := []; var doors := []; var areas := []; var decks := {}; var steps := []
 var at := Vector3.ZERO          # feet, plane frame
 var cover: MeshInstance3D; var zone := 0; var h := 1.42; var stride := 0.0
@@ -13,18 +13,24 @@ var cover: MeshInstance3D; var zone := 0; var h := 1.42; var stride := 0.0
 var D := {}; var cloth := Color(0.03, 0.06, 0.13, 0.6); var cloth2 := Color(0.11, 0.10, 0.09, 0.7); var rug := Color(0.045, 0.055, 0.085, 0.5)
 
 func _init(main):
-	m = main; big = m.f.s.b > 50.0; slim = m.f.s.has("droop"); eye = m.f.s.eye; scale = Vector3.ONE * K
+	m = main; big = m.f.s.b > 50.0; a380 = m.f.s.b > 70.0; slim = m.f.s.has("droop"); reg = m.f.s.has("cab"); eye = m.f.s.eye; scale = Vector3.ONE * K
 	decks["main"] = {a = 3.14, b = 3.23, cy = 0.0, floor = -0.45, ceil = 2.02, yw = 0.55, yb = 1.22, xb = 2.02, yt = 1.70} if big else {a = 1.79, b = 1.90, cy = 0.0, floor = -0.40, ceil = 1.80, yw = 0.48, yb = 1.14, xb = 0.84, yt = 1.58}
 	if big:
 		decks["upper"] = {a = 2.29, b = 3.02, cy = 2.62, floor = 2.90, ceil = 5.12, yw = 3.75, yb = 4.36, xb = 1.22, yt = 4.80}; decks["stairs"] = {a = 0.55, b = 9.0, cy = 2.0, floor = -0.45, ceil = 5.1, yw = 0.0, yb = 0.0, xb = 0.0, yt = 0.0}
+		if a380:       # the A380's body is taller and wider: two decks, each with its own full-height lining
+			decks.main = {a = 3.40, b = 4.30, cy = 1.2, floor = -0.45, ceil = 2.35, yw = 0.55, yb = 1.30, xb = 2.15, yt = 1.85}
+			decks.upper = {a = 3.05, b = 3.05, cy = 2.55, floor = 3.00, ceil = 5.10, yw = 3.75, yb = 4.36, xb = 1.35, yt = 4.80}
 		cloth = Color(0.13, 0.022, 0.028, 0.6); cloth2 = Color(0.16, 0.12, 0.08, 0.7); rug = Color(0.075, 0.050, 0.042, 0.5)
 	if slim:
 		decks.main = {a = 1.35, b = 1.56, cy = 0.0, floor = -0.72, ceil = 1.20, yw = 0.20, yb = 0.60, xb = 0.80, yt = 0.97, win = 0.60}
 		cloth = Color(0.020, 0.070, 0.076, 0.7); cloth2 = cloth; rug = Color(0.030, 0.060, 0.066, 0.5)
+	if reg:
+		decks.main = {a = 1.35, b = 1.56, cy = 0.0, floor = -0.72, ceil = 1.20, yw = 0.30, yb = 0.62, xb = 0.80, yt = 0.97, win = 0.85}
+		cloth = Color(0.050, 0.060, 0.100, 0.6); cloth2 = cloth; rug = Color(0.050, 0.055, 0.075, 0.5)
 	for k in decks:
 		var d: Dictionary = decks[k]; var q := ShaderMaterial.new(); q.shader = load("res://planes/cabin.gdshader"); d.mat = q
 		q.set_shader_parameter("tex", Cockpit.layers); q.set_shader_parameter("body", Vector4(d.a, d.b, d.cy, d.yw)); q.set_shader_parameter("deck", Vector2(d.floor, d.ceil)); q.set_shader_parameter("lamps", 1.25 if k == "stairs" else 1.0)
-	zones = [null]; steps = _jumbo() if big else _slim() if slim else _narrow()
+	zones = [null]; steps = _jumbo() if big else _slim() if slim else _regional() if reg else _narrow()
 
 # ---- shape helpers
 func wx(y: float) -> float: return D.a * sqrt(maxf(1.0 - pow((y - D.cy) / D.b, 2.0), 0.03))
@@ -232,6 +238,22 @@ func _narrow() -> Array:
 		func(): Shape.detail = true; seat_rows(z, a0 + 0.55, a1 - 0.4, 0.80, [[3, -1.015], [3, 1.015]], 0.462, cloth); Shape.detail = false,
 		func(): put(z, s)]
 
+## The regional jets: a round tube with two seats each side. The windows, doors and galleys follow the plane's own numbers (spec.cab).
+func _regional() -> Array:
+	var p: Dictionary = m.f.s.cab; D = decks.main; var z := new_zone(); var s := Shape.new(); var fl: float = D.floor
+	var a0: float = p.n0 * CELL; var a1: float = p.n1 * CELL; var ze: float = a1 + p.tail; var f1: float = eye.z + 0.97 + 0.28 + 0.55
+	D.mat.set_shader_parameter("rows", Vector2(a0, a1)); var df := f1 + 1.3; var db := a1 + 1.2
+	return [func():
+		Shape.detail = true; var fr := _front(z, s)
+		lining(s, fr[0], a0); lining(s, a1, ze); _roof(s, fr[0], ze); _carpet(s, fr[0], ze, [0.0], 0.24); _ceiling_lamps(s, fr[0], a0); _ceiling_lamps(s, a1, ze)
+		exit_door(s, df, -1.0, fl); exit_door(s, df, 1.0, fl); exit_door(s, db, -1.0, fl); exit_door(s, db, 1.0, fl)
+		galley(s, Vector3(0.50, fl, df + 1.25), -PI * 0.5, 1.5, D.ceil - fl, 0.9); toilet(s, -1.30, -0.40, df + 0.55, df + 2.05, Vector3.RIGHT)
+		galley(s, Vector3(0, fl, ze - 0.05), PI, 2.2, D.ceil - fl); _hang(s, Vector3(0, D.ceil - 0.07, a0 + 0.3)); _hang(s, Vector3(0, D.ceil - 0.07, a1 - 0.3)); _caps(s, a0); _caps(s, a1); bulk(s, ze, [], WALL)
+		area(z, -0.90, 0.90, fr[1] - 0.02, df + 0.5, fl); area(z, -0.14, 0.14, df + 0.45, ze - 0.4, fl); area(z, -0.90, 0.90, a1 + 0.6, ze - 0.4, fl); Shape.detail = false,
+	func(): sides(z, a0, a1); Shape.detail = false,
+	func(): Shape.detail = true; seat_rows(z, a0 + 0.45, a1 - 0.4, 0.80, [[2, -0.775], [2, 0.775]], 0.47, cloth); Shape.detail = false,
+	func(): put(z, s)]
+
 ## Concorde: a low tube with two seats on each side, 25 rows in two cabins, and signs that show how fast and high you are.
 func _slim() -> Array:
 	D = decks.main; var z1 := new_zone(); var z2 := new_zone(); D.mat.set_shader_parameter("rows", Vector2(-43 * CELL, 18 * CELL)); var fl: float = D.floor
@@ -258,7 +280,7 @@ func _sign(z: int, s: Shape, at_z: float):
 
 func _jumbo() -> Array:
 	var up := new_zone(); var st := new_zone(); var f := new_zone(); var mid := new_zone(); var e1 := new_zone(); var e2 := new_zone()
-	var A := 1.28; var M: Dictionary = decks.main; var U: Dictionary = decks.upper; U.mat.set_shader_parameter("rows", Vector2(-47 * CELL, -25 * CELL)); M.mat.set_shader_parameter("rows", Vector2(-49 * CELL, 47 * CELL)); decks.stairs.mat.set_shader_parameter("rows", Vector2.ZERO)
+	var sh := 4 if a380 else 0; var A := 1.28; var M: Dictionary = decks.main; var U: Dictionary = decks.upper; U.mat.set_shader_parameter("rows", Vector2((-47 - sh) * CELL, -25 * CELL)); M.mat.set_shader_parameter("rows", Vector2((-49 - sh) * CELL, 47 * CELL)); decks.stairs.mat.set_shader_parameter("rows", Vector2.ZERO)
 	var fl: float = M.floor; var cut := [[A - 0.31, A + 0.31, fl, fl + 2.05], [-A - 0.31, -A + 0.31, fl, fl + 2.05]]; cut.reverse(); var z1 := -28 * CELL; var z2 := -12 * CELL; var z3 := 20 * CELL
 	var section := func(z: int, a: float, b: float): var s := Shape.new(); _carpet(s, a, b, [-A, A], 0.25); _roof(s, a, b); return s
 	var mids := func(s: Shape, a: float, b: float):      # bins over the middle seats
@@ -269,7 +291,7 @@ func _jumbo() -> Array:
 			q += 1.02
 	return [func():
 		# upper cabin
-		Shape.detail = true; D = U; var s := Shape.new(); var fr := _front(up, s); var y: float = U.floor; var a := -47 * CELL; var b := -25 * CELL; _carpet(s, fr[0], -11.95, [0.0], 0.30); _roof(s, fr[0], -11.95)
+		Shape.detail = true; D = U; var s := Shape.new(); var fr := _front(up, s); var y: float = U.floor; var a := (-47 - sh) * CELL; var b := -25 * CELL; _carpet(s, fr[0], -11.95, [0.0], 0.30); _roof(s, fr[0], -11.95)
 		lining(s, fr[0], a); lining(s, b, -11.95); _caps(s, a); _caps(s, b); _ceiling_lamps(s, b, -12.0); _ceiling_lamps(s, fr[0], a); sides(up, a, b); seat_rows(up, a + 0.75, b - 0.5, 1.12, [[2, -1.24], [2, 1.24]], 0.64, cloth2, true)
 		var hole := [-0.34, 0.34, y, y + 2.0]; bulk(s, -12.0, [hole], WALL); door(up, st, hole, -12.0, "door", CEIL.darkened(0.08), -1.0); galley(s, Vector3(-1.05, y, -12.05), PI, 1.1, 1.9, 0.2); for k in [-1.0, 1.0]: bx(s, k * 1.45, y + 0.55, b - 0.02, 1.5, 1.1, 0.05, cloth2)
 		_exit_sign(s, Vector3(0, y + 2.10, -12.05), Basis(Vector3.UP, PI)); put(up, s)
@@ -284,9 +306,9 @@ func _jumbo() -> Array:
 		s.quad([Vector3(-0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.15, -12.0), Vector3(0.5, y + 2.1, -11.3), Vector3(-0.5, y + 2.1, -11.3)], CEIL, Vector3.DOWN); s.quad([Vector3(-0.5, y + 2.1, -11.3), Vector3(0.5, y + 2.1, -11.3), Vector3(0.5, fl + 2.1, -7.9), Vector3(-0.5, fl + 2.1, -7.9)], CEIL, Vector3.DOWN); put(st, s); Shape.detail = false,
 	func():
 		# front cabin in the nose
-		Shape.detail = true; D = M; var a := -51 * CELL; var s: Shape = section.call(f, a, z1); bulk(s, a, [], WALL); sides(f, -49 * CELL, z1); lining(s, a, -49 * CELL); _caps(s, -49 * CELL); galley(s, Vector3(0, fl, a + 0.65), 0.0, 3.6, 2.1); galley(s, Vector3(0, fl, z1 - 0.10), PI, 1.5, 2.1, 0.12)
-		seat_rows(f, -22.6, z1 - 0.9, 1.30, [[2, -2.25], [2, 0.0], [2, 2.25]], 0.70, cloth2, true); mids.call(s, -22.8, z1 - 0.1); bulk(s, z1, cut, WALL); put(f, s)
-		area(f, -2.45, 2.45, a + 0.95, -23.35, fl); for k in [-1.0, 1.0]: area(f, A * k - 0.13, A * k + 0.13, -23.4, z1 + 0.01, fl); area(mid, A * k - 0.13, A * k + 0.13, z1, z2 + 0.01, fl)
+		Shape.detail = true; D = M; var a := (-51 - sh) * CELL; var s: Shape = section.call(f, a, z1); bulk(s, a, [], WALL); sides(f, (-49 - sh) * CELL, z1); lining(s, a, (-49 - sh) * CELL); _caps(s, (-49 - sh) * CELL); galley(s, Vector3(0, fl, a + 0.65), 0.0, 3.6, 2.1); galley(s, Vector3(0, fl, z1 - 0.10), PI, 1.5, 2.1, 0.12)
+		seat_rows(f, -22.6 - sh * CELL, z1 - 0.9, 1.30, [[2, -2.25], [2, 0.0], [2, 2.25]], 0.70, cloth2, true); mids.call(s, -22.8 - sh * CELL, z1 - 0.1); bulk(s, z1, cut, WALL); put(f, s)
+		area(f, -2.45, 2.45, a + 0.95, -23.35 - sh * CELL, fl); for k in [-1.0, 1.0]: area(f, A * k - 0.13, A * k + 0.13, -23.4 - sh * CELL, z1 + 0.01, fl); area(mid, A * k - 0.13, A * k + 0.13, z1, z2 + 0.01, fl)
 		Shape.detail = false,
 	func():
 		# doors, toilets and kitchen around the foot of the stairs

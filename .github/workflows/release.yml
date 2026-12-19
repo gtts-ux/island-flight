@@ -11,17 +11,30 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
-          - {name: flight, scene: test_flight}
+          - {name: flight first five planes, scene: test_flight, plane: b737 f16 b747 sr71 conc}
+          - {name: flight new five planes, scene: test_flight, plane: a380 crj100 e190 f18 b2}
+          - {name: flight landing lanes, scene: test_flight, plane: lanes}
+          - {name: flight taxi, scene: test_flight, plane: taxi}
+          - {name: flight damage, scene: test_flight, plane: damage}
+          - {name: flight engines, scene: test_flight, plane: engines}
+          - {name: flight top speed, scene: test_flight, plane: fast}
+          - {name: flight carrier, scene: test_flight, plane: ship}
+          - {name: flight sounds, scene: test_flight, plane: voice}
           - {name: world, scene: test_world}
           - {name: autopilot 737, scene: test_autopilot, plane: b737}
           - {name: autopilot fighter, scene: test_autopilot, plane: f16}
           - {name: autopilot 747, scene: test_autopilot, plane: b747}
           - {name: autopilot Blackbird, scene: test_autopilot, plane: sr71}
           - {name: autopilot Concorde, scene: test_autopilot, plane: conc}
+          - {name: autopilot A380, scene: test_autopilot, plane: a380}
+          - {name: autopilot CRJ100, scene: test_autopilot, plane: crj100}
+          - {name: autopilot E190, scene: test_autopilot, plane: e190}
+          - {name: autopilot Super Hornet, scene: test_autopilot, plane: f18}
+          - {name: autopilot B-2, scene: test_autopilot, plane: b2}
     name: test ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5

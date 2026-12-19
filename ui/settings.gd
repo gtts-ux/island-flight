@@ -9,7 +9,7 @@ const PRESETS := {
 }
 const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
-	voice = true, voice_vol = 0.9, plane = "b737", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Clear", time_moves = true, traffic = true, easy = true}
+	voice = true, voice_vol = 0.9, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Clear", time_moves = true, traffic = true, easy = true}
 # action: [label, key, second key, pad button or -1, pad axis, axis sign]
 const ACTIONS := {
 	pitch_up = ["Nose up", KEY_S, KEY_DOWN, -1, JOY_AXIS_LEFT_Y, 1], pitch_down = ["Nose down", KEY_W, KEY_UP, -1, JOY_AXIS_LEFT_Y, -1],
@@ -45,6 +45,7 @@ func _ready():
 	else:
 		for a in ACTIONS: keys[a] = ACTIONS[a][1]
 	if not Specs.ALL.has(d.plane): d.plane = DEFAULTS.plane
+	if not Livery.ALL.has(d.livery): d.livery = DEFAULTS.livery
 	if not Day.START.has(d.tod): d.tod = DEFAULTS.tod
 	if not Weather.KIND.has(d.weather): d.weather = DEFAULTS.weather
 	route(); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)

@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Five planes including Concorde, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Ten planes including Concorde, the A380 and the B-2, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
@@ -46,7 +46,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Trim (Realistic airliners) | . / , | D-pad left / right |
 | Autopilot on / off | Z | Press right stick |
 | Autoland on / off | X | |
-| Stand up / sit down (737, 747, Concorde) | T | |
+| Stand up / sit down (airliners, Concorde) | T | |
 | Camera: outside, cockpit, orbit, ground | C, wheel to zoom | Y, right stick |
 | Look around in the cockpit | Hold right mouse or Option | Right stick |
 | Easy / Realistic | M | |
@@ -75,7 +75,7 @@ The airliners have their lights above you and the throttles, flaps and engine sw
 An engine that is off needs the battery to start again.
 
 ## Walking around
-In the 737, the 747 and Concorde press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
+In the airliners (737, 747, A380, CRJ100, E190) and Concorde press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
 In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
 The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
@@ -101,10 +101,17 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 | Plane | |
 |---|---|
 | Boeing 737 | The easy one to start with |
-| F-16 style fighter | The only one that can use the ship |
+| F-16 style fighter | Light and sharp, with a hook for the ship |
+| F/A-18F Super Hornet | Two seats (look over your shoulder), two engines with afterburner, and a hook for the ship |
 | Boeing 747 | Four engines, slow and heavy. Start the descent early |
+| Airbus A380 | The biggest: two full decks to walk, 500 tonnes. Turn and descend very early |
+| Bombardier CRJ100 | Small regional jet with its engines on the tail. Light and lively |
+| Embraer E190 | Regional jet with engines under the wings. Easy to fly and gentle to land |
+| Northrop B-2 Spirit | Black flying wing with no tail and four buried engines. Two crew side by side, no cabin |
 | Blackbird | Passes Mach 3 above 70,000 ft. Turns are very wide, and it lands fast: press J for the parachute |
 | Concorde | Four engines with afterburner. Use them (Tab, or the REHEAT lever) to pass Mach 1, then climb to about 55,000 ft for Mach 2. It has no flaps: it lands at about 170 kt with the nose high, and the nose droops when the gear is down so you can see the runway |
+
+**Paint.** For the airliners the menu has a Paint row: plain, American, Ryanair, Emirates or LOT. The marks are simple imitations drawn by the game, not the airlines' own artwork, and the lettering uses fonts that come with the Mac.
 
 ## Places
 Meridian City is the big island in the middle, twice as wide as the others. The city stands in the middle, its airport by the south beach has three runways side by side (09L, 09C and 09R), a long terminal with four piers, and main roads into town.

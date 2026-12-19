@@ -52,6 +52,7 @@ func _main():
 	# the planes, one line each, like the pages of a flight computer
 	var rc := Kit.recess(Vector2(4, 4)); v.add_child(rc); var l := VBoxContainer.new(); l.add_theme_constant_override("separation", 1); rc.add_child(l); var g := ButtonGroup.new()
 	for k in Specs.ALL: _plane_row(l, k, g)
+	if s.get("liv", false): v.add_child(Kit.label("Paint", 14, Kit.DIM)); v.add_child(Kit.choice(Livery.ORDER, Settings.d.livery, func(x): Settings.put("livery", x); preview.emit(), Livery.ORDER.map(func(k): return {"plain": "Plain", "american": "American", "ryanair": "Ryanair", "emirates": "Emirates", "lot": "LOT"}[k])))
 	var bl := Kit.label(s.blurb, 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(372, 40); v.add_child(bl)
 	_pick(v, "Start", "start", ["Runway", "Approach", "Air"], ["Takeoff", "Landing", "In the air"])
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])

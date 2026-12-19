@@ -8,6 +8,8 @@ func _ready():
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--ground": await ground(a[1], a[2])
 	elif a[0] == "--cabinholes": await cabin_holes()
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
@@ -30,6 +32,7 @@ func _ready():
 	elif a[0] == "--planes": await planes_pics(a[1])
 	elif a[0] == "--icon": await icon_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--sky": await sky_pics(a[1], a[2] if a.size() > 2 else "")
+	elif a[0] == "--pit": await pit_pics(a[1], a[2])
 	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
 	elif a[0] == "--back": await back(a[1])
 	elif a[0] == "--night": await night(a[1])
@@ -62,6 +65,26 @@ func around(dir: String, only: String):
 				var a := TAU * k / 8.0 if k < 8 else 0.0; var e: Vector3 = [Vector3(sin(a) * R, R * 0.18, cos(a) * R), Vector3(0, R * 0.9, 0.01), Vector3(0.01, -R * 0.8, 0.0), Vector3(R * 0.5, -R * 0.25, -R * 0.55), Vector3(-R * 0.45, -R * 0.3, R * 0.55)][0 if k < 8 else k - 7]
 				main.spy = [e, Vector3.ZERO]; await wait(0.25); await snap("%s/a_%s_%s_%d.jpg" % [dir, id, "up" if up else "down", k])
 		main.spy = []; main.set_physics_process(true)
+## A parked plane in morning and sunset light, from behind: -- --ground <dir> <livery>
+func ground(dir: String, k: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.start = "Runway"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.plane = "b737"; Settings.d.livery = k
+	for tod in ["Morning", "Sunset", "Midday"]:
+		Settings.d.tod = tod; main.apply(); main.start(); main.cam_i = 0; main.hud.visible = false; main.set_physics_process(false); await wait(1.5)
+		for v in [["a0", Vector3.ZERO, Vector3.ZERO]] + [["a", Vector3(6, 7, 46), Vector3(0, 8, 12)], ["b", Vector3(10, 4, 40), Vector3(0, 8, 12)], ["c", Vector3(-8, 5, 44), Vector3(0, 8, 12)], ["d", Vector3(22, 3, 30), Vector3(0, 8, 12)]]:
+			main.spy = [] if v[0] == "a0" else [v[1], v[2]]; await wait(0.6); await snap("%s/g_%s_%s_%s.jpg" % [dir, k, tod, v[0]])
+		main.spy = []; main.set_physics_process(true)
+## Every airliner with every paint scheme, from the right, the left and a three-quarter view: -- --liveries <dir> [plane]
+func liveries(dir: String, only: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
+	for id in Specs.ALL:
+		if not Specs.ALL[id].get("liv", false) or (only != "" and id != only): continue
+		for k in Livery.ORDER:
+			Settings.d.plane = id; Settings.d.livery = k; main.apply(); main.start(); main.cam_i = 2; main.hud.visible = false; main.set_physics_process(false); var f = main.f; var R: float = f.s.chase * 0.7
+			f.pos = Vector3(0, 1500, 60000); f.q = Quaternion.IDENTITY; f.gear = 1.0; f.gear_down = true; f.contact = 0; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; f.n1 = 0.3
+			var tg := Vector3(0, R * 0.22, R * 0.38)
+			for v in [["r", Vector3(R, R * 0.1, 0.0), Vector3.ZERO], ["l", Vector3(-R, R * 0.1, 0.0), Vector3.ZERO], ["q", Vector3(R * 0.7, R * 0.3, -R * 0.7), Vector3.ZERO], ["t", tg + Vector3(R * 0.45, 0.0, -R * 0.12), tg], ["b1", tg + Vector3(R * 0.5, -R * 0.1, R * 0.45), tg], ["b2", tg + Vector3(R * 0.2, -R * 0.15, R * 0.7), tg], ["b3", tg + Vector3(-R * 0.5, -R * 0.1, R * 0.4), tg]]:
+				main.spy = [v[1], v[2]]; await wait(0.3); await snap("%s/l_%s_%s_%s.jpg" % [dir, id, k, v[0]])
+			main.spy = []; main.set_physics_process(true)
 ## One place on a plane from eight sides and from above and below, gear up and down: -- --closeup <dir> <plane> x y z distance
 func closeup(dir: String, id: String, at: Vector3, R: float):
 	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
@@ -236,7 +259,7 @@ func sit_down(): main.stand(); await wait(0.1); if main.cabin and not main.risin
 func count() -> int: return main.find_children("*", "", true, false).size() - main.world.find_children("*", "", true, false).size()      # trees come and go
 func walk():
 	fly_start("f16", "Air"); await wait(0.3); main.stand(); await wait(0.6); ok(main.cabin == null and main.pilot == null, "fighter: you stay in your seat"); print("       ", main.hud.msg)
-	for plane in ["b737", "b747", "conc"]:
+	for plane in ["b737", "b747", "a380", "crj100", "e190", "conc"]:
 		print(plane); var f
 		fly_start(plane, "Air"); await wait(0.3); f = main.f; f.vel.x = 60.0; f.place(Vector3(0, 25, 9000), 90, 100.0); main.p0 = f.pos; main.p1 = f.pos; await wait(0.05); main.stand(); await wait(0.5); ok(main.cabin == null, "too low: " + main.hud.msg)
 		fly_start(plane, "Air"); f = main.f; f.battery = false; await wait(0.2); main.stand(); await wait(0.5); ok(main.cabin == null, "no battery: " + main.hud.msg)
@@ -280,6 +303,10 @@ func cabin(dir: String, plane: String, tod: String):
 	print("standing after ", Time.get_ticks_msec() - t0, " ms"); await wait(0.5)
 	var v := [["pit", 0, -0.05, -15.6, 0.0, -0.1], ["door", 0, -0.05, -15.5, 3.1, 0.0], ["front", 0, -0.4, -14.2, 3.0, 0.0], ["lead", 0.8, -0.4, -14.1, 2.4, -0.1], ["aisle", 0, -0.4, -12.6, 3.14, 0.0], ["mid", 0, -0.4, -3.0, 3.3, -0.1], ["window", -0.13, -0.4, -1.5, 1.9, -0.35], ["back", 0, -0.4, 11.0, 3.14, 0.0], ["rear", 0, -0.4, 12.8, 0.0, 0.0], ["exit", 0.6, -0.4, 12.8, 1.57, 0.0], ["wing", -0.14, -0.4, -6.5, 2.0, -0.28], ["wingr", 0.14, -0.4, 5.0, -1.0, -0.28]]
 	if plane == "b747": v = [["pit", 0, 3.55, -26.0, 0.0, -0.1], ["door", 0, 3.55, -25.8, 3.14, -0.1], ["upper", 0, 2.9, -24.2, 3.14, 0.0], ["upback", 0, 2.9, -13.0, 0.0, 0.0], ["stairs", 0, 2.9, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["foyer", 0, -0.45, -7.0, 2.2, 0.0], ["doors", -0.8, -0.45, -13.4, 0.9, 0.0], ["first", -1.28, -0.45, -22.0, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["ecof", -1.28, -0.45, 9.0, -0.2, 0.0], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
+	if plane == "a380": v = [["pit", 0, 3.7, -30.3, 0.0, -0.1], ["door", 0, 3.7, -30.1, 3.14, -0.1], ["upper", 0, 3.0, -27.0, 3.14, 0.0], ["upback", 0, 3.0, -13.0, 0.0, 0.0], ["stairs", 0, 3.0, -11.9, 3.14, -0.5], ["down", 0, -0.45, -7.7, 0.1, 0.3], ["first", -1.28, -0.45, -25.5, 2.9, -0.05], ["eco", 1.28, -0.45, -5.0, 3.3, -0.05], ["window", 1.28, -0.45, 2.0, -1.8, -0.3], ["last", -1.28, -0.45, 12.0, 3.0, 0.0], ["kitchen", 1.28, -0.45, 22.0, 3.0, 0.0]]
+	if Specs.ALL[plane].has("cab"):
+		var c: Dictionary = Specs.ALL[plane].cab; var e: Vector3 = Specs.ALL[plane].eye; var zb := e.z + 0.97; var a0: float = c.n0 * 0.51; var a1: float = c.n1 * 0.51
+		v = [["pit", 0, e.y - 1.2, e.z + 0.3, 0.0, -0.1], ["door", 0, e.y - 1.2, zb + 0.2, 3.14, -0.1], ["front", 0, -0.72, zb + 1.8, 3.14, 0.0], ["aisle", 0, -0.72, a0 + 1.0, 3.14, 0.0], ["mid", 0, -0.72, (a0 + a1) * 0.5, 3.3, -0.1], ["window", -0.13, -0.72, (a0 + a1) * 0.5, 1.9, -0.3], ["back", 0, -0.72, a1 - 0.5, 0.0, 0.0], ["rear", 0, -0.72, a1 + 1.4, 0.0, 0.0], ["last", 0, -0.72, a1 + 0.2, 3.14, 0.0], ["wing", -0.13, -0.72, a0 + 3.0, 2.0, -0.28]]
 	if plane == "conc": v = [["pit", 0, -0.58, -26.7, 0.0, -0.1], ["door", 0, -0.58, -26.6, 3.1, 0.0], ["front", 0, -0.72, -24.6, 3.14, 0.0], ["aisle", 0, -0.72, -20.6, 3.14, 0.0], ["mid", 0, -0.72, -12.0, 0.0, 0.0], ["window", -0.13, -0.72, -15.0, 1.7, -0.45], ["doors", 0, -0.72, -8.4, 3.14, 0.0], ["second", 0, -0.72, -6.3, 3.14, 0.0], ["wing", -0.12, -0.72, 2.0, 2.3, -0.42], ["wingr", 0.12, -0.72, 4.0, -2.2, -0.45], ["low", -0.12, -0.72, 6.0, 1.75, -0.30], ["sign", 0, -0.72, -1.0, 0.0, 0.05], ["back", 0, -0.72, 10.4, 0.0, 0.0], ["kitchen", 0, -0.72, 9.6, 3.14, 0.0]]
 	if OS.has_environment("CABV"): var q: PackedFloat64Array = OS.get_environment("CABV").split_floats(","); v = [["probe", q[0], q[1], q[2], q[3], q[4]]]      # one view: x,floor y,z,yaw,pitch
 	var n := []
@@ -294,7 +321,7 @@ func cabin(dir: String, plane: String, tod: String):
 func cabin_holes():
 	var n := 1500; var dirs := []; var bad := 0
 	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
-	for plane in ["b737", "b747", "conc"]:
+	for plane in ["b737", "b747", "a380", "crj100", "e190", "conc"]:
 		Settings.d.plane = plane; Settings.d.start = "Air"; Settings.d.tod = "Midday"; Settings.d.airport = 0; Settings.d.to = 1; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
 		main.stand(); var t0 := Time.get_ticks_msec()
 		while main.cabin == null and Time.get_ticks_msec() - t0 < 20000: await get_tree().process_frame
@@ -562,3 +589,10 @@ func icon_pics(dir: String, only: String):
 			for k in views.size():
 				main.spy = [f.q * (views[k][0] * R), views[k][1] * R + f.q * Vector3(0, 0, R * 0.12)]; await wait(0.6); await snap("%s/i_%s_%s_%d.jpg" % [dir, id, tod, k])
 			main.spy = []; main.set_physics_process(true)
+
+## The cockpit of one plane, forward and looking back over the shoulder: -- --pit <dir> <plane>
+func pit_pics(dir: String, plane: String):
+	Settings.d.hints = false; Settings.d.plane = plane; Settings.d.start = "Runway"; Settings.d.tod = "Midday"; Settings.d.airport = 0; Settings.d.to = 1
+	main.apply(); main.start(); main.cam_i = 1; main.hud.visible = true; await wait(2.0)
+	for v in [["fwd", Vector2(0, 0)], ["back", Vector2(2.7, -0.1)], ["left", Vector2(1.2, 0.0)], ["down", Vector2(0, -0.8)]]:
+		main.look = v[1]; await wait(0.6); await snap("%s/k_%s_%s.jpg" % [dir, plane, v[0]])

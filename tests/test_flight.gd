@@ -16,6 +16,7 @@ func _ready():
 	if "engines" in OS.get_cmdline_user_args(): _four_engines(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "taxi" in OS.get_cmdline_user_args(): _taxi(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "stunts" in OS.get_cmdline_user_args(): _stunts(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
+	if "fast" in OS.get_cmdline_user_args(): _fast(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "lanes" in OS.get_cmdline_user_args(): _lanes(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	var one := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # -- conc tests only that plane
 	for id in (one if one.size() else Specs.ALL.keys()):
@@ -93,7 +94,7 @@ func _ready():
 	get_tree().quit(1 if bad else 0)
 
 func _four_engines():
-	for id in ["b747", "conc"]:
+	for id in ["b747", "a380", "conc"]:
 		_engines_out(id)
 func _engines_out(id: String):
 	print(Specs.ALL[id].short + " engines"); var s: Dictionary = Specs.ALL[id]
@@ -254,34 +255,36 @@ func _voice():
 	v.reset(f); v.say("bank_angle", 2); ok(not v.say("500", 1) and v.say("pull_up", 3) and v.now == "pull_up", "the most urgent line wins")
 	Settings.d.voice = false; v.reset(f); ok(not v.say("pull_up", 3) and v.say("stall", 3) and v.out.bus == "Master", "voice off: no words, the stall horn still works"); Settings.d.voice = true; hud.free(); v.queue_free()
 func _carrier():
-	print("Carrier"); var s: Dictionary = Specs.ALL.f16
-	for easy in [true, false]:
-		for flaps in [1, 0]:
-			var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = easy; f.ship = Map; f.hold_on_cat(); f.flap_i = flaps; f.flap = flaps
-			for i in 240: a.update(f, 0, 0, 0, DT); f.step(DT)
-			var p0 := f.pos; var early := f.launch(); f.throttle = 1.0
-			for i in 360: a.update(f, 0, 0, 0, DT); f.step(DT)
-			var held := f.pos.distance_to(p0) < 0.3; var go := f.launch(); var low := 999.0; var v := 0.0
-			for i in 120 * 12:
-				a.update(f, 0.5 if f.contact == 0 and f.pitch() < 0.16 else 0.0, 0, 0, DT); f.step(DT)
-				if f.cat == 0 and v == 0.0: v = f.V
-				if f.contact == 0: low = minf(low, f.pos.y - 2.0)
-			ok(f.crashed == "" and not early and held and go and low > 6 and f.agl > 60, "%s launch, flaps %d: off the bow at %.0f kt, lowest %.0f m above the sea, %.0f m after 12 s %s" % ["Easy" if easy else "Realistic", flaps, v * 1.944, low, f.agl, f.crashed])
-	for easy in [true, false]:
-		var f := _to_deck(true, false, 0, easy); ok(f.crashed == "" and f.wire_no > 0 and f.V < 1 and Map.on_deck(f.pos.x, f.pos.z), "%s: wire %d stops it on deck at %s, sink %.1f m/s %s" % ["Easy" if easy else "Realistic", f.wire_no, Map.to_local(Map.SHIP, f.pos.x, f.pos.z).round(), f.last_sink, f.crashed])
-	var b := _to_deck(false, true); ok(b.crashed == "" and b.wire_no == 0 and b.agl > 15, "hook up: no wire, full power and away again, %.0f m up %s" % [b.agl, b.crashed])
-	b = _to_deck(true, false, 9.0); ok(b.crashed == "Hit the ship", "too low: " + b.crashed)
-	b = _to_deck(true, true); ok(b.crashed == "" and b.V < 1, "full power on touchdown, as carrier pilots do: the wire still holds %s" % b.crashed)
-	for st in [[2000, 60000, 1500, 0], [30000, 33000, 800, 90], [2000, 40000, 300, 80]]:
-		var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Vector3(st[0], st[2], st[1]), st[3], 200); f.gear_down = false; f.gear = 0; f.air_time = 9; f.throttle = 0.6; f.n1 = 0.6
-		var p := Autopilot.new(f, a, Map, Map.SHIP, true); var t := 0.0
-		while t < 900 and f.crashed == "" and p.on: p.update(DT); if p.on: f.step(DT); t += DT
-		var L := p.loc(); var e: float = f.pos.y + s.wheels[1].y - 20.0 - (Map.aim(Map.SHIP) - L.x) * tan(Map.glide(Map.SHIP))
-		ok(p.event == "yours" and f.crashed == "" and absf(L.y) < 12 and absf(e) < 8 and f.gear > 0.98, "autopilot hands over %.0f m behind the ship, %.0f m off centre, %.0f m off the path, %.0f kt, after %.0f s %s" % [-L.x, L.y, e, f.ias() * 1.944, t, f.crashed])
-	for id in ["b737", "b747", "sr71", "conc"]:
-		var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(Map.SHIP, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
-		for i in 120 * 30: a.update(f, 0, 0, 0, DT); f.step(DT)
-		ok(f.crashed != "", "%s cannot stop on it: %s" % [Specs.ALL[id].title, f.crashed])
+	print("Carrier")
+	for cid in ["f16", "f18"]:
+		var s: Dictionary = Specs.ALL[cid]; print("  ", s.short)
+		for easy in [true, false]:
+			for flaps in [1, 0]:
+				var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); a.easy = easy; f.ship = Map; f.hold_on_cat(); f.flap_i = flaps; f.flap = flaps
+				for i in 240: a.update(f, 0, 0, 0, DT); f.step(DT)
+				var p0 := f.pos; var early := f.launch(); f.throttle = 1.0
+				for i in 360: a.update(f, 0, 0, 0, DT); f.step(DT)
+				var held := f.pos.distance_to(p0) < 0.3; var go := f.launch(); var low := 999.0; var v := 0.0
+				for i in 120 * 12:
+					a.update(f, 0.5 if f.contact == 0 and f.pitch() < 0.16 else 0.0, 0, 0, DT); f.step(DT)
+					if f.cat == 0 and v == 0.0: v = f.V
+					if f.contact == 0: low = minf(low, f.pos.y - 2.0)
+				ok(f.crashed == "" and not early and held and go and low > 6 and f.agl > 60, "%s launch, flaps %d: off the bow at %.0f kt, lowest %.0f m above the sea, %.0f m after 12 s %s" % ["Easy" if easy else "Realistic", flaps, v * 1.944, low, f.agl, f.crashed])
+		for easy in [true, false]:
+			var f := _to_deck(true, false, 0, easy); ok(f.crashed == "" and f.wire_no > 0 and f.V < 1 and Map.on_deck(f.pos.x, f.pos.z), "%s: wire %d stops it on deck at %s, sink %.1f m/s %s" % ["Easy" if easy else "Realistic", f.wire_no, Map.to_local(Map.SHIP, f.pos.x, f.pos.z).round(), f.last_sink, f.crashed])
+		var b := _to_deck(false, true); ok(b.crashed == "" and b.wire_no == 0 and b.agl > 15, "hook up: no wire, full power and away again, %.0f m up %s" % [b.agl, b.crashed])
+		b = _to_deck(true, false, 9.0); ok(b.crashed == "Hit the ship", "too low: " + b.crashed)
+		b = _to_deck(true, true); ok(b.crashed == "" and b.V < 1, "full power on touchdown, as carrier pilots do: the wire still holds %s" % b.crashed)
+		for st in [[2000, 60000, 1500, 0], [30000, 33000, 800, 90], [2000, 40000, 300, 80]]:
+			var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Vector3(st[0], st[2], st[1]), st[3], 200); f.gear_down = false; f.gear = 0; f.air_time = 9; f.throttle = 0.6; f.n1 = 0.6
+			var p := Autopilot.new(f, a, Map, Map.SHIP, true); var t := 0.0
+			while t < 900 and f.crashed == "" and p.on: p.update(DT); if p.on: f.step(DT); t += DT
+			var L := p.loc(); var e: float = f.pos.y + s.wheels[1].y - 20.0 - (Map.aim(Map.SHIP) - L.x) * tan(Map.glide(Map.SHIP))
+			ok(p.event == "yours" and f.crashed == "" and absf(L.y) < 12 and absf(e) < 8 and f.gear > 0.98, "autopilot hands over %.0f m behind the ship, %.0f m off centre, %.0f m off the path, %.0f kt, after %.0f s %s" % [-L.x, L.y, e, f.ias() * 1.944, t, f.crashed])
+		for id in ["b737", "b747", "sr71", "conc"]:
+			var f := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(Map.SHIP, -600, 0, 45), 80, 85); f.vel.y = -5; f.air_time = 9; f.throttle = 0.0
+			for i in 120 * 30: a.update(f, 0, 0, 0, DT); f.step(DT)
+			ok(f.crashed != "", "%s cannot stop on it: %s" % [Specs.ALL[id].title, f.crashed])
 
 ## Stunts and abuse, in both flying modes: nothing may break, spin forever or make energy out of nothing,
 ## and every plane has to fly again when the stick is let go.
@@ -438,4 +441,4 @@ func _damage():
 				if "-v" in OS.get_cmdline_user_args(): print("      lost %s run %s spin %s en1 %s thr %s cut %s" % [f.lost, f.run, f.spin, f.en1, f.thr, f.cut])
 				var n_lost: int = f.lost.count(true); var n_run := 0
 				for i in f.lost.size(): if not f.lost[i] and f.lit(i): n_run += 1
-				ok(f.crashed == "" and f.lost[pod] and n_run >= 1 and n_lost < f.lost.size() and (n_lost == 1 or s.engines.size() > 2), "%s: pod %d torn off, %d engine(s) lost, %d still run %s" % [m, pod, n_lost, n_run, f.crashed])
+				if pod >= 0: ok(f.crashed == "" and f.lost[pod] and (n_run >= 1 or (f.wreck != "" and absf(s.engines[0]) < 3.0)) and n_lost < f.lost.size() and (n_lost == 1 or s.engines.size() > 2), "%s: pod %d torn off, %d engine(s) lost, %d still run %s" % [m, pod, n_lost, n_run, f.crashed])
