@@ -250,7 +250,7 @@ func _reg_wing(st: Shape, wg: Array, m: float, s: Array, G: Color):
 
 func _crj100():
 	body_mat = _mat(8, 0.22); var W := Color(0.54, 0.54, 0.54); var G := Color(0.36, 0.375, 0.39); var B := Color(0.012, 0.11, 0.26)
-	body_mat.set_shader_parameter("rg", Vector4(5.4, -0.30, -5.1, 5.1)); body_mat.set_shader_parameter("rg2", Vector4(0.30, 4.6, -7.7, 6.6))
+	body_mat.set_shader_parameter("rg", Vector4(5.4, -0.30, -5.1, 5.1)); body_mat.set_shader_parameter("rg2", Vector4(0.30, 4.6, -7.7, 6.6)); body_mat.set_shader_parameter("rgd", Vector2(-0.40, 0.40))      # a low baggage door: the engine pylon is above it
 	var f := _reg_hull(-13.35, [[8.0, 0.0, 1.44, 1.65, 2.0], [10.4, 0.35, 1.1, 1.25, 2.0], [12.2, 0.62, 0.6, 0.68, 2.0], [13.0, 0.74, 0.3, 0.33, 2.0], [13.4, 0.78, 0.0, 0.0, 2.0]])
 	add_child(f.node(body_mat))
 	var st := Shape.new()
@@ -342,7 +342,7 @@ func _a380():
 	var fs := Shape.new(); fs.wing(fin, 4.0, 18.1, 0.0, 0.70, 1.0, B, true); fs.wing(fin, 4.0, 7.0, 0.70, 1.0, 1.0, B, true); fs.wing(fin, 17.8, 18.1, 0.7, 1.0, 1.0, B, true); _hinge(fin, 7.0, 17.8, 0.70, 1.0, B, "rudder", tail_mat, true)
 	add_child(fs.node(tail_mat)); add_child(st.node(paint))
 	_title(3.0, 2.0, 1.5, 3.57, 4.4, 1.2); _badge(fin, 8.0, 6.3)
-	_leg(Vector3(0, -3.0, -28.0), -5.50, 0.62, 0.42, 0.45, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -1.5))
+	_leg(Vector3(0, -2.7, -28.0), -5.50, 0.62, 0.42, 0.45, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -1.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(6.0 * m, -2.4, 1.3), -5.38, 0.72, 0.48, 0.58, Vector3.BACK, -1.5 * m, Vector3(-2.0 * m, -0.1, 0), 0.85)
 	for m in [-1.0, 1.0]: _leg(Vector3(2.1 * m, -3.1, 5.0), -5.38, 0.72, 0.48, 0.58, Vector3.RIGHT, -1.5, Vector3(0, -0.1, 1.3), 0.85)
 	_lamp(Vector3(-39.2, 2.5, 18.0), Color(1, 0.05, 0.03), 1.4, "nav"); _lamp(Vector3(39.2, 2.5, 18.0), Color(0.05, 1, 0.25), 1.4, "nav")
@@ -446,7 +446,7 @@ func _f18():
 	cn.loft([[-5.95, 0.38, 0.0, 0.0, 2.0], [-5.5, 0.46, 0.27, 0.22, 2.0], [-4.8, 0.55, 0.41, 0.46, 2.0], [-3.9, 0.60, 0.45, 0.60, 2.0], [-2.0, 0.62, 0.43, 0.56, 2.0], [-0.2, 0.58, 0.37, 0.42, 2.0], [1.0, 0.50, 0.22, 0.22, 2.0], [1.6, 0.45, 0.0, 0.0, 2.0]], 26, Color.WHITE, 4)
 	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.13, 0.07, 0.55); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.04; gm.metallic_specular = 0.9
 	var glass_ := cn.node(gm); add_child(glass_); near_eye.append(glass_)
-	_leg(Vector3(0, -0.95, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
+	_leg(Vector3(0, -0.42, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(1.2 * m, -0.55, 0.62), -1.70, 0.32, 0.22, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.6 * m, 0.0, 0))
 	for m in [-1.0, 1.0]:
 		var stx := Shape.new(); stx.rod(Vector3(0.45 * m, -0.5, 0.4), Vector3(1.2 * m, -0.6, 0.62), 0.06, 6, Color(0.4, 0.4, 0.42)); add_child(stx.node(paint))

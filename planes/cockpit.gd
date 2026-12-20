@@ -238,8 +238,8 @@ func _airliner(big: bool, slim := false, quad := false):
 	var p := panel(Vector3(0, -0.245, -0.705), -12); plate(p, CX, -0.21, R - L, 0.42, GREY)
 	for X in [0.1275, 1.0825]: module(p, X, -0.185, 0.615, 0.345, GREY.lightened(0.02))
 	module(p, 0.560, -0.185, 0.228, 0.345, GREY.lightened(0.02)); module(p, 0.728, -0.185, 0.092, 0.345, GREY.lightened(0.04)); module(p, -0.225, -0.185, 0.078, 0.345, GREY.lightened(0.04))
-	for x in [-0.40, 1.60 if big else 1.52]:
-		module(p, x, -0.185, 0.20, 0.345, GREY)
+	for x in [-0.40, 2.0 * CX + 0.415 if big else 1.52]:      # the right one stands as far in from its wall as the left one: further out it went through the wall
+		module(p, x, -0.185, 0.20 if x < 0.0 or not big else 0.18, 0.345, GREY)
 		if slim: for i in 2: dial(p, x, -0.085 - 0.125 * i, 0.048, i if x < 0.0 else 2 + i)
 		else: vent(p, x, -0.12)
 	for s in [[0.0, "pfd"], [0.295, "map"], [0.955, "map"], [1.25, "pfd"]]:
@@ -375,7 +375,13 @@ func _fighter(spy: bool, two := false):
 		st.quad([lip[10], lip[0], Vector3(0.36, -0.47, -1.0), Vector3(-0.36, -0.47, -1.0)], d, Vector3.BACK)
 		for s in [-1.0, 1.0]: st.quad([Vector3(0.36 * s, -0.20, -1.0), Vector3(0.39 * s, -0.21, -0.74), Vector3(0.39 * s, -0.47, -0.74), Vector3(0.36 * s, -0.47, -1.0)], d, Vector3(s, 0, 0)); st.rod(Vector3(0.36 * s, -0.20, -1.0), Vector3(0.375 * s, -0.215, -0.74), 0.02, 8, d)
 		st.rod(Vector3(-0.36, -0.20, -1.0), Vector3(0.36, -0.20, -1.0), 0.014, 8, d)
-	st.quad([Vector3(-0.46, -0.175, 0.30), Vector3(0.46, -0.175, 0.30), Vector3(0.46, -0.19, ZB), Vector3(-0.46, -0.19, ZB)], d, Vector3.UP)      # deck behind the seat, out to the side walls
+	# deck behind the seat, out to the side walls. Beside the seat it starts at the canopy bow, behind it only past the
+	# seat back, which leans back through where it would be; in the two-seater the back cockpit stays open
+	var dy := func(z: float) -> float: return -0.175 - 0.015 * (z - 0.30) / (ZB - 0.30)
+	var deck := func(x0: float, x1: float, z0: float, z1: float): st.quad([Vector3(x0, dy.call(z0), z0), Vector3(x1, dy.call(z0), z0), Vector3(x1, dy.call(z1), z1), Vector3(x0, dy.call(z1), z1)], d, Vector3.UP)
+	for s in [-1.0, 1.0]: deck.call(minf(0.25 * s, 0.46 * s), maxf(0.25 * s, 0.46 * s), 0.30, ZB)
+	for span in ([[0.60, 0.80], [2.20, ZB]] if two else [[0.60, ZB]]): deck.call(-0.25, 0.25, span[0], span[1])
+	if two: st.box(Transform3D(Basis(), Vector3(0, -1.1, (1.30 + ZB) * 0.5)), Vector3(0.95, 0.02, ZB - 1.30), STEEL.darkened(0.6))      # floor of the back cockpit
 	for s in [-1.0, 1.0]: st.quad([Vector3(0.46 * s, -0.19, 0.7), Vector3(0.46 * s, -0.19, ZB), Vector3(0.46 * s, -1.12, ZB), Vector3(0.46 * s, -1.12, 0.7)], d, Vector3(-s, 0, 0))      # and the walls go on under it
 	st.quad([Vector3(-0.46, -0.19, ZB), Vector3(0.46, -0.19, ZB), Vector3(0.46, -1.12, ZB), Vector3(-0.46, -1.12, ZB)], d, Vector3(0, 0, -1))      # closed at the back, down to the floor
 	walls = [[Vector3(-2, -2, -1), Vector3(-0.452, -0.175, 1)], [Vector3(0.452, -2, -1), Vector3(2, -0.175, 1)], [Vector3(-0.33, -0.42, -1.15), Vector3(0.33, -0.165, -0.63)], [Vector3(-1, -2, ZB - 0.51), Vector3(1, -0.15, ZB - 0.1)]]
@@ -416,10 +422,10 @@ func _fighter(spy: bool, two := false):
 		var dz := 1.6
 		for s in [-1.0, 1.0]: st.quad([Vector3(0.45 * s, -0.16, 0.8), Vector3(0.45 * s, -0.16, ZB), Vector3(0.46 * s, -1.12, ZB), Vector3(0.46 * s, -1.12, 0.8)], d, Vector3(-s, 0, 0))
 		seat(0.0, -0.62, -0.20 + dz, sc, 0.44, Color(0.085, 0.085, 0.070, 0.6), false)
-		st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46 + dz)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40 + dz)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.36 + dz)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
+		st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46 + dz)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40 + dz)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.45 + dz)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
 		st.box(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, -0.27, 0.72)), Vector3(0.78, 0.26, 0.06), d); st.box(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, -0.265, 0.745)), Vector3(0.70, 0.20, 0.01), cons)
 		st.box(Transform3D(Basis(), Vector3(0, -0.45, 0.75)), Vector3(0.50, 0.50, 0.30), d); st.rod(Vector3(0, -0.60, 1.20), Vector3(0, -0.34, 1.16), 0.018, 8, Color(0.045, 0.045, 0.05))
-	st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.36)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
+	st.box(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.46)), Vector3(0.42, 0.95, 0.08), d); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, -0.30, 0.40)), Vector3(0.36, 0.80, 0.12), sc, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.06, 0.45)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
 	for kk in [-1.0, 1.0]:
 		var hp := [Vector3(0.045 * kk, -0.66, -0.235), Vector3(0.050 * kk, -0.585, -0.250), Vector3(0.030 * kk, -0.550, -0.255), Vector3(0, -0.545, -0.256)]
 		for i in 3:

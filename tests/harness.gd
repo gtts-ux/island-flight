@@ -10,7 +10,7 @@ func _ready():
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--ground": await ground(a[1], a[2])
-	elif a[0] == "--cabinholes": await cabin_holes()
+	elif a[0] == "--cabinholes": await cabin_holes(a.slice(1))
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
 	elif a[0] == "--menupics": await menupics(a[1])
@@ -319,10 +319,10 @@ func cabin(dir: String, plane: String, tod: String):
 		print("%s  %.1f ms  %d draws  %d k tris" % [p[0], (Time.get_ticks_usec() - t1) / 30000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); await snap("%s/c_%s_%s.jpg" % [dir, plane, p[0]])
 ## No holes in the cabins: from head height all over every floor, each line of sight has to end on the cabin
 ## or the cockpit, or leave through a window.
-func cabin_holes():
+func cabin_holes(only: Array = []):
 	var n := 1500; var dirs := []; var bad := 0
 	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
-	for plane in ["b737", "b747", "a380", "crj100", "e190", "conc"]:
+	for plane in (only if only.size() > 0 else ["b737", "b747", "a380", "crj100", "e190", "conc"]):
 		Settings.d.plane = plane; Settings.d.start = "Air"; Settings.d.tod = "Midday"; Settings.d.airport = 0; Settings.d.to = 1; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
 		main.stand(); var t0 := Time.get_ticks_msec()
 		while main.cabin == null and Time.get_ticks_msec() - t0 < 20000: await get_tree().process_frame

@@ -165,3 +165,39 @@ How: two pictures from a player, then the carrier photographed from nine sides a
 |---|---|---|
 | 28 | The carrier's bow was see-through: the hull wears the plane paint, and that paint left out everything more than 99 m ahead of the middle (a rule meant to hide the nose in front of the pilot), so the front third of the hull was never drawn | The paint leaves nothing out unless the cockpit view asks it to |
 | 29 | In the fighter and the Blackbird, looking back past the seat, the deck behind it floated with a hole under it: it was narrower than the cockpit and the walls and floor stopped short of it | The deck reaches the side walls and the canopy sill, and the walls and floor run on under it to a closed back |
+
+# Plane models from every side, after 1.8.1
+
+Started 20 December 2026, 13:33, deadline 15:30. Asked for: every plane model from every side, looking for texture faults and parts that pass through each other.
+
+## Round 15
+
+How: every plane photographed from 12 sides, gear up and down (240 pictures, read as contact sheets), then close-ups of the joins most likely to clash: tails, engines and pylons, wing roots with the flaps out, and every nose and main gear. A new test then checks every gear leg of every plane: its top has to meet the skin, and folded up it may not come out through the top of the plane.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 30 | The F/A-18F's nose gear hung in the air: there was half a metre of empty space between the top of the leg and the belly. It had been copied from the F-16, where it hangs from the chin intake, which the Super Hornet does not have | The leg now starts at the belly; the new gear test (`test_world.tscn -- gear`) checks every leg of every plane |
+| 31 | The A380's nose gear leg stopped 16 cm short of the belly, a thin strip of sky showing above it | Leg starts at the belly, same test |
+| 32 | On the CRJ100 a full-size door was painted on the back of the body right where the engine pylon and nacelle sit, so half the door outline vanished under the engine | It is now a low baggage door below the pylon, where the real one is |
+| 33 | The B-2 was painted almost pure black, so from the side it showed as a flat black shape with no edges or curves | Dark grey, like the real aircraft; from below it still looks dark against a bright sky, as any dark plane does |
+
+Checked and fine: no gaps in any skin or cockpit (all 10 planes, 0 lines of sight get out); all six walk-in cabins are sealed except at windows (CRJ100, E190, Concorde and A380 rechecked; the cabin test now takes plane names); flaps, spoilers and ailerons stay clear of the wings and bodies; engines and pylons meet the wings; T-tails on the CRJ100 and the E190's fin are joined; no folded wheel comes out of any plane. Not a fault: in seven planes the folded wheels end just under the belly a moment before they disappear, as there are no gear bays modelled; nothing passes through anything there.
+
+## Round 16
+
+How: from two player reports. Every fighter cockpit and the 747 cockpit photographed all the way round from the pilot's seat (`--ring`), looking closely at the view back past the seat and at the right end of the airliner panel.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 34 | In the 747 and A380 the round speaker grille at the right end of the instrument panel went through the side wall: it stood 0.11 m further out than the one on the left, past the wall | It stands as far in from its wall as the left one does |
+| 35 | In the F-16, F/A-18F and Blackbird, looking back, the deck behind the seat cut straight through the seat back, showing as a grey V-shaped band across the cushion: the deck started 0.3 m behind the head, but the seat back leans back to 0.55 m | The deck starts beside the seat at the canopy bow and behind it only past the seat back |
+| 36 | In the two-seat F/A-18F the same deck ran over the whole back cockpit, so the back seat was buried under it with only its top sticking through | The back cockpit is open, with its own floor; the deck starts again behind the back seat |
+| 37 | The fighters' headrest floated a hand's width in front of the seat back | It sits on the seat back |
+
+Cockpit lighting baked again for the five changed cockpits. The cockpit hole test still finds nothing in any cockpit.
+
+Known, not new: in the click test, the F/A-18F's Engine 2 switch is reported as hidden behind the panel, and the B-2's Stand up button does nothing. Both fail the same way with the cockpit as released in 1.8.1, so they are older than this hunt.
+
+## Where it ended
+
+8 problems found and fixed over 2 rounds (round 15 on the outside of the planes, round 16 on the cockpits from the player's reports), released as 1.8.2. Not done in the time: the paint schemes on every airliner from every side, and the two old click-test failures above.

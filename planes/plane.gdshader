@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing
 uniform vec3 top_col = vec3(0.58); uniform vec3 belly_col = vec3(0.34, 0.35, 0.36); uniform vec3 tail_col = vec3(0.44, 0.45, 0.46); uniform vec3 stripe_col = vec3(0.30, 0.31, 0.33);   // the livery
-uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0);   // regional jets: where the windows, doors and tail paint go
+uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0); uniform vec2 rgd = vec2(0.05, 0.85);   // regional jets: where the windows, doors and tail paint go
 uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 #include "res://world/reflect.gdshaderinc"
@@ -100,8 +100,8 @@ void fragment() {
 			e = vec3(1.0, 0.75, 0.45) * m * night * on * 0.9;
 		}
 		for (int i = 0; i < 2; i++) {
-			float z = i == 0 ? rg2.z : rg2.w;
-			float d = abs(rbox(vec2(p.z - z, p.y - 0.05), vec2(0.43, 0.85), 0.12)) - 0.012;
+			float z = i == 0 ? rg2.z : rg2.w; vec2 dy = i == 0 ? vec2(0.05, 0.85) : rgd;      // rgd: the rear door's middle and half height
+			float d = abs(rbox(vec2(p.z - z, p.y - dy.x), vec2(0.43, dy.y), 0.12)) - 0.012;
 			if (abs(p.x) > 0.8) c = mix(c, vec3(0.25), fillm(d) * 0.7);
 		}
 		float zz = p.z - rg.x; float yy = p.y - rg.y;
@@ -189,16 +189,16 @@ void fragment() {
 			} else rough = 0.55;
 			c = mix(c, vec3(0.35, 0.02, 0.015), 0.8 * (1.0 - smoothstep(0.0, 0.02 + fz, abs(abs(p.x) - 3.4) - 0.02)) * step(-1.0, p.z) * step(p.z, 7.0) * step(0.0, p.y)); // walkway lines
 		}
-	} else if (mode == 9) {      // flying wing: black, panel lines, four small cockpit windows
+	} else if (mode == 9) {      // flying wing: dark grey, panel lines, four small cockpit windows
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y));
 		if (COLOR.r > 0.9) {
-			c = vec3(0.032, 0.034, 0.040) * mix(0.8, 1.3, g);
+			c = vec3(0.075, 0.078, 0.086) * mix(0.8, 1.3, g);      // dark grey, as the real one: darker reads as a flat black cut-out from below
 			vec2 pl = abs(fract(vec2(p.z / 1.7, p.x / 1.4)) - 0.5) * vec2(1.7, 1.4);
 			c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.008 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - smoothstep(0.04, 0.2, fz));
 			rough = 0.55;
 			if (p.z < -6.9 && p.z > -8.8 && p.y > 0.9) {
 				float ax = abs(p.x); float d = min(rbox(vec2(ax - 0.62, p.z + 8.25), vec2(0.30, 0.38), 0.1), rbox(vec2(ax - 0.62, p.z + 7.45), vec2(0.34, 0.34), 0.1));
-				float m = fillm(d); c = mix(c, vec3(0.05, 0.06, 0.075), m); rough = mix(0.55, 0.04, m);
+				float m = fillm(d); c = mix(c, vec3(0.02, 0.025, 0.035), m); rough = mix(0.55, 0.04, m);
 			}
 		}
 	} else if (mode == 5) {

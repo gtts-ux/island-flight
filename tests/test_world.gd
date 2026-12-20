@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "replay", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -89,6 +89,47 @@ func _skins():
 		for k in holes: var z: String = k.split(":")[0]; per[z] = per.get(z, 0) + holes[k]
 		for z in per: print("    %s: %d lines get out, e.g. %s" % [z, per[z], holes.keys().filter(func(k): return k.begins_with(z + ":")).slice(0, 3)])
 		ok(inside.size() > 10 and count == 0, "%s%s skin has no gaps (%d points inside, %d lines of sight get out)" % [Specs.ALL[id].title, " with the nose down" if run.ends_with("droop") else "", inside.size(), count]); body.free()
+
+## Every gear leg hangs from the plane: the top of each leg has to touch the skin (a leg floating under the wing
+## or poking up through it would show from outside).
+func _gear():
+	var dirs := []; var n := 400
+	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
+	for id in Specs.ALL:
+		var body := PlaneModel.new().build(id); var parts := []; var gear := []
+		for l in body.legs: gear.append(l[0])
+		for mi in body.find_children("*", "MeshInstance3D", true, false):
+			var up: Node = mi; var leg := false
+			while up != body: leg = leg or up in gear; up = up.get_parent()
+			if leg or mi.mesh == null or mi.mesh is QuadMesh or mi in body.flames or mi == body.vapour or mi.mesh.get_faces().size() == 0: continue
+			var xf := Transform3D(); var nd: Node = mi
+			while nd != body: xf = nd.transform * xf; nd = nd.get_parent()
+			parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse()])
+		var worst := 0.0; var where := ""
+		for l in body.legs:
+			var top := Vector3.ZERO; var nd: Node = l[0]
+			while nd != body: top = nd.transform * top; nd = nd.get_parent()
+			var near := INF; var seen := {}
+			for d in dirs:
+				for q in parts:
+					var h: Dictionary = q[0].intersect_ray(q[1] * top, q[1].basis * d)
+					if not h.is_empty():
+						near = minf(near, (q[1].affine_inverse() * h.position).distance_to(top))
+						seen[d] = true
+			if seen.size() > n * 0.9: near = 0.0      # every way out meets the plane: the top of the leg is inside it
+			if near > worst: worst = near; where = "(%.1f, %.1f, %.1f)" % [top.x, top.y, top.z]
+		ok(worst < 0.15, "%s: every gear leg starts at the skin (worst %.2f m away, at %s)" % [Specs.ALL[id].title, worst, where])
+		var out := []      # folded up, just before it is hidden, no wheel may come out through the top or side of the plane
+		for l in body.legs:
+			l[0].basis = Basis(l[2], l[3] * 0.97)
+			for w in l[4]:
+				var c := Vector3.ZERO; var nd: Node = w
+				while nd != body: c = nd.transform * c; nd = nd.get_parent()
+				var up_ := false; var down_ := false
+				for q in parts:
+					up_ = up_ or not q[0].intersect_ray(q[1] * c, q[1].basis * Vector3.UP).is_empty(); down_ = down_ or not q[0].intersect_ray(q[1] * c, q[1].basis * Vector3.DOWN).is_empty()
+				if down_ and not up_: out.append("(%.1f, %.1f, %.1f)" % [c.x, c.y, c.z])      # the plane only under it: the wheel stands out of the top
+		ok(out.is_empty(), "%s: the folded gear does not come out of the top of the plane%s" % [Specs.ALL[id].title, "" if out.is_empty() else ", but wheels do at " + ", ".join(out)]); body.free()
 
 ## Where a line of sight from the eye leaves the cockpit's box: tells where a hole is
 func _leave(e: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> Vector3:
