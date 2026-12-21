@@ -120,7 +120,12 @@ func update(dt: float):
 				joining = L.x < -out and (along > 0.0 or side * L.y > R * 1.8) or joining and L.x < -JOIN_MIN and (along <= 0.0 or _meets_line(L, R))
 				var join := joining
 				if join: side = 0.0
-				elif side == 0.0: side = 1.0 if L.y >= 0.0 else -1.0      # fly out on one side; crossing the line while turning must not swap it
+				elif side == 0.0 or f.agl < 150.0:
+					# fly out on one side; crossing the line while turning must not swap it. Just after take-off the side is still
+					# open: the departure runway may lie beside this centre line, and fixing the side there sent the turn towards
+					# that island's hills. Until 150 m up, take the side the plane is heading for, 20 s ahead
+					var soon: Vector2 = map.to_local(to, f.pos.x + f.vel.x * 20.0, f.pos.z + f.vel.z * 20.0) * end
+					side = 1.0 if soon.y >= 0.0 else -1.0
 				var p := spot(-out - 1500.0, clampf(absf(L.y), R * 2.1, 7000.0) * side)
 				var left := Vector2(p.x - f.pos.x, p.z - f.pos.z).length()
 				hd = brg(p)
