@@ -106,7 +106,7 @@ func step(dt: float):
 	if wreck != "": _slide(dt); return
 	var B := Basis(q)
 	var air := vel; var aw := w          # movement through the air: different from over the ground when it is bumpy
-	if gusts and gusts.power > 0.0: gusts.step(dt, agl, pos.y, s.b); air -= gusts.wind; aw -= gusts.twist
+	if gusts and gusts.active(): gusts.step(dt, agl, pos.y, s.b); air -= gusts.wind; aw -= gusts.twist
 	var vb := q.inverse() * air
 	V = air.length()
 	rho = 1.225 * exp(-maxf(pos.y, 0.0) / 8800.0)

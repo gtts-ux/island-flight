@@ -27,6 +27,7 @@ func show_page(p: String, info := ""):
 		"replay": _replay()
 		"missions": _missions()
 		"mission": _result()
+		"landed": _landed()
 
 func _first_focus(n: Node) -> bool:
 	for c in n.get_children():
@@ -149,6 +150,14 @@ func _result():
 	var again := Kit.button("Fly it again", func(): restart.emit(), first == null); v.add_child(again)
 	for e in [["Watch replay", func(): main.replay()], ["All missions", func(): to_menu.emit(); show_page("missions")], ["Main menu", func(): to_menu.emit()]]: v.add_child(Kit.button(e[0], e[1]))
 	(first if first else again).grab_focus.call_deferred()
+## Free flight, after the plane has landed and stopped: how soft it was, and stars rated like a mission landing.
+func _landed():
+	var j: Missions = main.free_land; var v := _col(500)
+	v.add_child(Kit.label("Landed!", 36, Kit.INK, true)); v.add_child(Kit.label(j.notes[0][0], 19, Kit.DIM)); v.add_child(_stars(j.count, 44))
+	v.add_child(Kit.label("Touchdown: %d ft/min" % roundi(j.sink), 24, Kit.INK, true))
+	for n in j.notes.slice(1): v.add_child(Kit.label(n[0], 17, Kit.INK if n[1] else Kit.DIM))
+	var again := Kit.button("Fly again", func(): restart.emit(), true); v.add_child(again); v.add_child(Kit.button("Main menu", func(): to_menu.emit()))
+	again.grab_focus.call_deferred()
 ## A bar along the bottom: play, time, speed, camera.
 var bar: HSlider; var play: Button; var clock_: Label; var moving := false
 func _replay():
@@ -193,7 +202,7 @@ func _slide(v: Control, name: String, key: String, lo: float, hi: float, step :=
 func _settings():
 	var v := _col(760)
 	v.add_child(Kit.label("Settings", 36, Kit.INK, true))
-	v.add_child(Kit.choice(["Graphics", "Game", "Controls"], tab, func(x): tab = x; show_page("settings")))
+	v.add_child(Kit.choice(["Graphics", "Game", "Systems", "Controls"], tab, func(x): tab = x; show_page("settings")))
 	var rc := Kit.recess(Vector2(14, 10)); v.add_child(rc); var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 440; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rc.add_child(sc)
 	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 8); sc.add_child(b)
 	var yn := [false, true]; var off := ["Off", "On"]
@@ -207,6 +216,8 @@ func _settings():
 			_opt(b, "Terrain detail", "detail", [1.2, 1.6, 2.0, 2.8], ["Low", "Medium", "High", "Ultra"])
 			_opt(b, "Smooth edges", "msaa", [0, 2, 4], ["Off", "2x", "4x"])
 			_opt(b, "Clouds", "clouds", yn, off)
+			_opt(b, "Other planes drawn up to", "traffic_range", [3000, 5000, 8000, 12000], ["3 km", "5 km", "8 km", "12 km"])
+			_opt(b, "Crash detail", "damage", [0, 1, 2, 3], DamageLevel.NAMES)
 			_opt(b, "Frame limit", "fps", [30, 60, 0], ["30", "60", "None"])
 			_opt(b, "Fullscreen", "fullscreen", yn, off)
 			_opt(b, "Show fps", "show_fps", yn, off)
@@ -226,6 +237,13 @@ func _settings():
 			_opt(b, "Voice warnings and heights", "voice", yn, off)
 			_slide(b, "Voice volume", "voice_vol", 0.0, 1.0)
 			_slide(b, "Mouse look speed", "mouse", 0.2, 3.0)
+		"Systems":          # each system added in 1.9 can be switched off on its own
+			_opt(b, "Passengers (weight and comfort)", "passengers", yn, off)
+			_opt(b, "Weather of its own over each island", "regional", yn, off)
+			_opt(b, "Weather changes", "weather_pace", [0.0, 0.5, 1.0, 2.0], ["Never", "Slowly", "Normal", "Often"])
+			_opt(b, "Ask the tower for clearance", "atc", yn, off)
+			_opt(b, "Extra planes in the air", "traffic_more", [0, 2, 4], ["None", "2 more", "4 more"])
+			b.add_child(Kit.label("Other planes drawn up to, and crash detail, come with the graphics quality.", 14, Kit.DIM))
 		"Controls":
 			for a in Settings.ACTIONS:
 				var k := Button.new()

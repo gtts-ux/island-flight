@@ -158,7 +158,9 @@ func _map():
 		shape(q.map(func(e): return c + Vector2(e[0], e[1]).rotated(h)), Kit.AMBER)
 	draw_rect(Rect2(0, 0, size.x, 34), Color(Kit.GLASS, 0.88)); txt(Vector2(10, 25), "GS", 17, Kit.DIM); txt(Vector2(36, 25), str(roundi(Vector2(f.vel.x, f.vel.z).length() * (3.6 if Settings.d.metric else 1.9438))), 20, Kit.INK, 0, true); txt(Vector2(c.x, 25), Day.text(m.world.time), 20, Kit.INK, 1, true); txt(Vector2(size.x - 10, 25), "%d km" % int(m.map_range / 1000), 18, Kit.DIM, 2)
 	var far := at.distance_to(Vector2(_target().x, _target().z)); var L := Map.to_local(dest, f.pos.x, f.pos.z); var e := 1.0 if Map.is_ship(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0
-	draw_rect(Rect2(0, size.y - 58, size.x, 58), Color(Kit.GLASS, 0.88)); txt(Vector2(10, size.y - 34), Map.ISLANDS[dest].name, 21, Kit.CYAN, 0, true); txt(Vector2(10, size.y - 11), Map.runway_name(dest, e, L.y), 18, Kit.DIM)
+	var p: Autopilot = m.pilot; var lane := L.y
+	if p and p.mode == "route" and p.to == dest and p.end != 0.0: e = p.end; lane = 0.0          # the runway the autopilot is flying to, not the one the nose points at
+	draw_rect(Rect2(0, size.y - 58, size.x, 58), Color(Kit.GLASS, 0.88)); txt(Vector2(10, size.y - 34), Map.ISLANDS[dest].name, 21, Kit.CYAN, 0, true); txt(Vector2(10, size.y - 11), Map.runway_name(dest, e, lane), 18, Kit.DIM)
 	txt(Vector2(size.x - 10, size.y - 34), "%.1f km" % (far / 1000.0) if Settings.d.metric else "%.1f nm" % (far / 1852.0), 21, Kit.INK, 2, true); var v := Vector2(f.vel.x, f.vel.z).length(); if v > 40.0: txt(Vector2(size.x - 10, size.y - 11), "%d:%02d to go" % [int(far / v) / 60, int(far / v) % 60], 18, Kit.DIM, 2)
 
 # ---- engines and systems

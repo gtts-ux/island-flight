@@ -2,14 +2,19 @@ extends Node
 # User settings, key bindings and graphics presets. Saved to user://settings.cfg.
 signal changed
 const PRESETS := {
-	"Low": {height = 600, auto_res = true, shadows = false, trees = 700, msaa = 0, detail = 1.2, clouds = true},
-	"Medium": {height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true},
-	"High": {height = 1080, auto_res = true, shadows = true, trees = 2000, msaa = 2, detail = 2.0, clouds = true},
-	"Ultra": {height = 2160, auto_res = false, shadows = true, trees = 2900, msaa = 4, detail = 2.8, clouds = true},
+	"Low": {height = 600, auto_res = true, shadows = false, trees = 700, msaa = 0, detail = 1.2, clouds = true, traffic_range = 3000, damage = 0},
+	"Medium": {height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true, traffic_range = 5000, damage = 1},
+	"High": {height = 1080, auto_res = true, shadows = true, trees = 2000, msaa = 2, detail = 2.0, clouds = true, traffic_range = 8000, damage = 2},
+	"Ultra": {height = 2160, auto_res = false, shadows = true, trees = 2900, msaa = 4, detail = 2.8, clouds = true, traffic_range = 12000, damage = 3},
 }
+# Every preset also sets traffic_range (metres: other planes farther away are not drawn, but still fly) and
+# damage (crash detail, see DamageLevel: 0 simple .. 3 full).
+const GRAPHICS := ["height", "auto_res", "shadows", "trees", "msaa", "detail", "clouds", "traffic_range", "damage"]
 const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
-	voice = true, voice_vol = 0.9, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Clear", time_moves = true, traffic = true, easy = true}
+	voice = true, voice_vol = 0.9, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Clear", time_moves = true, traffic = true, easy = true,
+	# the systems added in 1.9: passengers (weight and comfort), weather of its own over each island, the tower, more other planes
+	traffic_range = 5000, damage = 1, passengers = true, regional = true, weather_pace = 1.0, atc = true, traffic_more = 0}
 # action: [label, key, second key, pad button or -1, pad axis, axis sign]
 const ACTIONS := {
 	pitch_up = ["Nose up", KEY_S, KEY_DOWN, -1, JOY_AXIS_LEFT_Y, 1], pitch_down = ["Nose down", KEY_W, KEY_UP, -1, JOY_AXIS_LEFT_Y, -1],
@@ -23,7 +28,7 @@ const ACTIONS := {
 	trim_up = ["Trim nose up (Realistic airliners)", KEY_PERIOD, 0, JOY_BUTTON_DPAD_LEFT, -1, 0], trim_down = ["Trim nose down (Realistic airliners)", KEY_COMMA, 0, JOY_BUTTON_DPAD_RIGHT, -1, 0],
 	autopilot = ["Autopilot on / off", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
 	weather = ["Change the weather", KEY_P, 0, -1, -1, 0], replay = ["Watch the replay", KEY_L, 0, -1, -1, 0],
-	stand = ["Stand up / sit down (airliners)", KEY_T, 0, -1, -1, 0],
+	stand = ["Stand up / sit down (airliners)", KEY_T, 0, -1, -1, 0], atc = ["Ask the tower for clearance", KEY_K, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
 	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
 	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, 0, JOY_BUTTON_START, -1, 0],
@@ -66,7 +71,7 @@ func save():
 func put(k: String, v):
 	d[k] = v
 	if k == "preset" and PRESETS.has(v): d.merge(PRESETS[v], true)
-	elif k in ["height", "auto_res", "shadows", "trees", "msaa", "detail", "clouds"]: d.preset = "Custom"
+	elif k in GRAPHICS: d.preset = "Custom"
 	save(); changed.emit()
 
 func rebind(action: String, code: int):

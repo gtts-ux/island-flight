@@ -5,13 +5,17 @@ extends RefCounted
 #   autoland  same, but stay on through touchdown and stop
 #   hold      keep the selected heading, height and speed
 const HAND := 92.0             # handover height above the ground, m
+const AHEAD := 305.0           # 1000 ft: the first warning that the landing will be the pilot's
 var f: FlightModel; var a: Assist; var map; var to := 1
 var phase := "cruise"; var mode := "route"; var autoland := true
 var on := true
 var end := 0.0                 # +1 lands along the runway heading, -1 the other way, 0 not chosen yet
-var event := ""                # read and cleared by the game: soon, yours, landed
+var event := ""                # read and cleared by the game: ahead, soon, yours, landed
+var ahead := false             # the 1000 ft warning was given
 var hdg_sel := 0.0; var alt_sel := 900.0; var spd_sel := 130.0
 var safe_alt := 0.0; var turn := 0.0; var scan := 0.0; var warned := false
+var joining := false; var side := 0.0   # turning onto the centre line; the side of it the plane flies out on, chosen once
+const JOIN_MIN := 6500.0       # closer than this to the runway a turn onto the line is too late: fly out and come back
 
 func _init(fm, assist, m, dest, land := true):
 	f = fm; a = assist; map = m; to = dest; autoland = land
@@ -35,6 +39,8 @@ func far() -> float:
 	var p := spot(-f.s.ap.far, 0.0); var left := Vector2(p.x - f.pos.x, p.z - f.pos.z).length()
 	return f.s.ap.far + maxf(f.pos.y - plan(left) - 40.0, 0.0) * (14.0 if f.s.ap.dn > -0.1 else 7.0)
 
+## True on the approach when the autopilot will hand the landing over at HAND.
+func hands_over() -> bool: return on and phase == "final" and (not autoland or map.is_ship(to))
 ## Already on the approach to the chosen end: close to the line, the slope and the right speed.
 func lined_up() -> bool:
 	var L := loc(); var x: float = map.aim(to) - L.x
@@ -42,6 +48,7 @@ func lined_up() -> bool:
 	return x > 1500.0 and x < f.s.ap.far + 1500.0 and absf(L.y) < minf(x * 0.08, 400.0) and absf(angle_difference(deg_to_rad(f.heading()), rwy_hdg())) < 0.2 and absf(f.pos.y - slope) < 40.0 + x * 0.015 and f.ias() < f.s.vref * 1.5
 
 func pick_end():
+	joining = false; side = 0.0
 	for e in ([1.0] if map.is_ship(to) else [1.0, -1.0]):
 		end = e
 		if lined_up(): return
@@ -106,16 +113,29 @@ func update(dt: float):
 			else:
 				if lined_up(): phase = "final"; return update(dt)
 				var out := far()
-				var join := L.x < -out
-				var p := spot(-out - 1500.0, clampf(absf(L.y), R * 1.3, 6000.0) * (1.0 if L.y >= 0.0 else -1.0))
+				# once turning in towards the extended centre line, finish the turn even if that takes it inside `out`:
+				# giving up there meant flying all the way out again, a long loop. Flying outwards close to the line,
+				# it first goes on to the turning point and turns back on its own side
+				var along := cos(angle_difference(deg_to_rad(f.heading()), rwy_hdg()))
+				joining = L.x < -out and (along > 0.0 or side * L.y > R * 1.8) or joining and L.x < -JOIN_MIN and (along <= 0.0 or _meets_line(L, R))
+				var join := joining
+				if join: side = 0.0
+				elif side == 0.0: side = 1.0 if L.y >= 0.0 else -1.0      # fly out on one side; crossing the line while turning must not swap it
+				var p := spot(-out - 1500.0, clampf(absf(L.y), R * 2.1, 7000.0) * side)
 				var left := Vector2(p.x - f.pos.x, p.z - f.pos.z).length()
 				hd = brg(p)
+				# close to the line, a turn whose nose would swing through "straight at the centre line" goes the other way round, so it stays on its side
+				var miss := angle_difference(deg_to_rad(f.heading()), hd); var at_line := angle_difference(deg_to_rad(f.heading()), rwy_hdg() - side * PI * 0.5)
+				if not join and absf(L.y) < R * 2.5 and absf(miss) > PI * 0.5 and signf(at_line) == signf(miss) and absf(at_line) < absf(miss): hd = deg_to_rad(f.heading()) - signf(miss) * 1.2
 				if join:
 					hd = rwy_hdg() - signf(L.y) * _intercept(absf(L.y), R)
 					if absf(L.y) < 500.0 and absf(angle_difference(deg_to_rad(f.heading()), rwy_hdg())) < 0.5: phase = "final"
 				want = minf(s.cruise, s.ap.slow) if join or left < s.ap.slow_d else s.cruise
+				if join and L.x > -out: want = minf(s.vfe * 0.92, s.ap.slow - 5.0)      # turning in late: already at approach speed, as on the final
 				hd = _avoid(hd, dt)
-				_level(maxf(plan(0.0 if join else left), safe_alt))
+				var alt := plan(0.0 if join else left)
+				if join: alt = minf(alt, elev + (map.aim(to) - L.x) * tan(map.glide(to)) + 60.0)      # joining late: come down to the slope on the way
+				_level(maxf(alt, safe_alt))
 			if v > s.vr * 1.3: tell("flap_i", 0)
 			elif v < s.vr * 1.12 and v < s.vfe * 0.95: tell("flap_i", mini(maxi(f.flap_i, 1), s.flaps.size() - 1))
 			if f.agl > 60.0 and v > s.vr * 1.1: tell("gear_down", false)
@@ -127,8 +147,9 @@ func update(dt: float):
 			hd = rwy_hdg() + clampf(-L.y * 0.0011, -0.6, 0.6) - clampf(f.vel.dot(Vector3(-map.dir(to).y, 0, map.dir(to).x)) * end * 0.006, -0.3, 0.3)
 			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
 			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
-			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"      # missed it: go round
+			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"; warned = false; ahead = false      # missed it: go round
 			if not autoland or map.is_ship(to):
+				if f.agl < AHEAD and not ahead: ahead = true; event = "ahead"
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
 				if f.agl < HAND: event = "yours"; off(); return
 			if f.agl < 12.0: want = s.vref * 0.8
@@ -149,6 +170,13 @@ func update(dt: float):
 	tell("airbrake", v > want + 15.0 and f.agl > 60.0)
 	a.update(f, 0, 0, yaw, dt)
 
+## On its present track, the plane reaches the centre line and turns onto it before JOIN_MIN.
+func _meets_line(L: Vector2, R: float) -> bool:
+	var th := angle_difference(rwy_hdg(), deg_to_rad(f.heading()))          # positive: drifting right of the line
+	if absf(L.y) < 150.0: return L.x < -JOIN_MIN
+	if signf(sin(th)) == signf(L.y) or absf(th) > PI * 0.5: return false          # moving away from the line, or away from the runway
+	var k := maxf(absf(th), 0.15)
+	return L.x + absf(L.y) / tan(k) + R * tan(k * 0.5) < -JOIN_MIN
 func _intercept(y: float, R: float) -> float: return minf(minf(acos(clampf(1.0 - y / (R * 1.3), -1.0, 1.0)), 1.4), y * 0.0022)
 func _level(alt: float):
 	var up: float = f.s.ap.up

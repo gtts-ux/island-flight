@@ -48,7 +48,7 @@ func _paint():
 
 func _process(dt: float):
 	age += dt
-	if age > 20.0: queue_free(); return
+	if age > DamageLevel.cfg().life: queue_free(); return       # pieces stay longer at higher crash detail
 	vel.y -= 9.8 * dt; vel *= 1.0 - 0.12 * dt
 	var p := position + vel * dt
 	var g: float = ground.call(p.x, p.z)

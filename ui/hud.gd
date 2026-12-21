@@ -2,7 +2,7 @@ extends Control
 # Flight instruments for the outside views: three framed screens, the same ones as in the cockpits, a heading strip, and short messages.
 var m; var f: FlightModel; var cam: Camera3D
 var mode_easy := true; var trim := 0.0; var dest := 1
-var clock := ""; var job := ""; var late := false; var ap_line := ""; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
+var clock := ""; var job := ""; var late := false; var ap_line := ""; var ap_warn := false; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
 var msg := ""; var msg_t := 0.0; var hint := ""; var fps := 0.0
 var shade := true; var font: Font; var bold: Font; var screens := []; var turn := 0
 const EDGE := 24.0; const SH := Color(0, 0, 0, 0.45); const TALL := 264.0; const GAP := 30.0
@@ -122,7 +122,7 @@ func guide() -> Array:
 	return [clampf(-lat / 4.0, -1, 1), clampf(gl / 1.5, -1, 1)]
 
 func _overlay(W: float, H: float):
-	if ap_line != "": plate_(78.0 if full else 22.0, ap_line, 17, Kit.GREEN)
+	if ap_line != "": plate_(78.0 if full else 22.0, ap_line, 19 if ap_warn else 17, Kit.AMBER if ap_warn else Kit.GREEN)
 	if mouse_fly:
 		var c := Vector2(W, H) * 0.5; var R := H * 0.16; arc(c, R, 0, TAU, 48, Color(1, 1, 1, 0.22), 1.5); arc(c, R * Settings.d.dead + 3, 0, TAU, 20, Color(1, 1, 1, 0.3), 1.0)
 		draw_line(c, c + vstick * R, Color(1, 1, 1, 0.25), 1.5); draw_circle(c + vstick * R, 6, Kit.CYAN)

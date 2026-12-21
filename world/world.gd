@@ -108,17 +108,18 @@ func _cloud_field(at: Vector2, half: Vector2, count: int, seed_: int):
 var time := 0.0                  # seconds since the start of the day, see Day
 var look := {}                   # what main, the planes and the cockpits need to know about the light
 var rain := 0.0; var storm := 0.0; var flash := 0.0; var over := 0.0          # over: how grey it is where the camera is
-var shown := [-1.0, -1.0, -1.0, -1.0]; var since := 9.0
+var shown := [-1.0, -1.0, -1.0, -1.0]; var since := 9.0; var day := 1.0
 func set_time(t: float): time = fposmod(t, Day.FULL); refresh()
 func _v(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 func refresh():
 	since = 0.0; shown = [time, over, storm, flash]
 	var t := Day.look(time); var g := over; var gs := over * storm; var d: Vector3 = t.dir
+	day = 1.0 - t.night          # 0 at night: a storm in the dark keeps its old look, by day it lets more light through
 	if g > 0.0:         # clouds take the sun away and turn every colour grey
-		var l: float = t.hor.get_luminance() * lerpf(0.66, 0.36, gs); var grey := Color(l * 0.94, l, l * 1.05)
-		t.hor = t.hor.lerp(grey, g); t.top = t.top.lerp(grey * 0.62, g); t.sun = t.sun.lerp(Color.WHITE * t.sun.get_luminance(), g); t.e *= lerpf(1.0, lerpf(0.035, 0.015, gs), g)
+		var l: float = t.hor.get_luminance() * lerpf(0.66, lerpf(0.36, 0.54, day), gs); var grey := Color(l * 0.94, l, l * 1.05)
+		t.hor = t.hor.lerp(grey, g); t.top = t.top.lerp(grey * 0.62, g); t.sun = t.sun.lerp(Color.WHITE * t.sun.get_luminance(), g); t.e *= lerpf(1.0, lerpf(0.035, lerpf(0.015, 0.07, day), gs), g)
 		var fl: float = minf(l, t.fog.get_luminance() * 1.1); t.fog = t.fog.lerp(Color(fl * 0.95, fl, fl * 1.04), g); t.stars *= 1.0 - g
-		t.gnd = t.gnd.lerp(Color.WHITE * t.gnd.get_luminance() * lerpf(1.15, 0.72, gs), g); t.night = maxf(t.night, g * lerpf(0.25, 0.60, gs))
+		t.gnd = t.gnd.lerp(Color.WHITE * t.gnd.get_luminance() * lerpf(1.15, lerpf(0.72, 1.0, day), gs), g); t.night = maxf(t.night, g * lerpf(0.25, lerpf(0.60, 0.38, day), gs))
 	if flash > 0.0: t.gnd = t.gnd.lerp(Color(0.75, 0.82, 1.0), flash * 0.8); t.amb += flash * 0.45
 	look = t
 	sun.look_at_from_position((d if d.y > 0.02 else Vector3(d.x, 0.02, d.z)) * 100.0, Vector3.ZERO)
@@ -152,7 +153,7 @@ func update(cam: Vector3, dt := 0.0) -> bool:
 	if absf(up - high) > 0.004 or up == 0.0 and high != 0.0: high = up; RenderingServer.global_shader_parameter_set("high", up)
 	# below the cloud layer it is grey, inside it there is nothing to see, above it the sun shines
 	over = rain * (1.0 - smoothstep(DECK + 20.0, DECK + 260.0, cam.y)); var h := (cam.y - DECK - 60.0) / 190.0
-	var fog := lerpf(0.000042, 0.000019, up) + over * lerpf(0.00011, 0.00024, storm) + 0.011 * rain * exp(-h * h)
+	var fog := lerpf(0.000042, 0.000019, up) + over * lerpf(0.00011, lerpf(0.00024, 0.00016, day), storm) + 0.011 * rain * exp(-h * h)
 	if absf(fog - haze) > haze * 0.01: haze = fog; env.fog_density = fog; RenderingServer.global_shader_parameter_set("haze", fog - 0.000042); sky_mat.set_shader_parameter("white", rain * exp(-h * h * 0.7))
 	deck.visible = rain > 0.01 and cam.y > DECK - 250.0
 	if deck.visible: deck.position = Vector3(cam.x, DECK, cam.z); deck_mat.set_shader_parameter("power", smoothstep(0.0, 0.6, rain) * smoothstep(60.0, 320.0, cam.y - DECK))
