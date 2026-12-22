@@ -77,7 +77,7 @@ func _cockpit(id: String) -> Cockpit:
 			for k in pits: if pits[k] != pit and k != Settings.d.plane: old = k; break
 			if old == "": break
 			pits[old].queue_free(); pits.erase(old)
-		pits[id] = Cockpit.new().build(self, id); pits[id].visible = false; add_child(pits[id])
+		pits[id] = Cockpit.make(self, id); pits[id].visible = false; add_child(pits[id])
 	else: var c: Cockpit = pits[id]; pits.erase(id); pits[id] = c          # most recently used goes last
 	return pits[id]
 func _cockpits():

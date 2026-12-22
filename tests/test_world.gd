@@ -15,7 +15,7 @@ func _pits():
 	var n := 20000 if not "quick" in OS.get_cmdline_user_args() else 4000; var dirs := []
 	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
 	for id in Specs.ALL:
-		var s: Dictionary = Specs.ALL[id]; var fighter: bool = s.pit != "airliner"; var c := Cockpit.new().build(Node.new(), id); var parts := []; var holes := []
+		var s: Dictionary = Specs.ALL[id]; var fighter: bool = s.pit != "airliner"; var c := Cockpit.make(Node.new(), id); var parts := []; var holes := []
 		for mi in c.find_children("*", "MeshInstance3D", true, false):
 			if mi.mesh == null: continue
 			var xf := Transform3D(); var nd: Node = mi
