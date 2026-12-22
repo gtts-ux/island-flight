@@ -41,15 +41,14 @@ The alpha of a colour is its material: 1.0 grained plastic, 0.9 painted metal, 0
 5. **Slim frames, round corners, curved surfaces.** Bare boxes only where the real one is a box.
 6. **Limits:** 48 controls, 110 000 triangles (40 000 is plenty), 10 shadow posts, 8 shadow boxes (`walls`), 48 round instruments.
 7. In the planes with a cabin the pilot stands up and walks to the door: nothing between x = CX - 0.13 and CX + 0.13 behind z = 0.02, and the floor at y = -1.20.
+8. **No plate cut by a wall.** Walls and roofs lean and bend, a plate is flat: tilt the panel to follow them, set it 1 to 2 cm into the room and give it a solid back, `plate(t, 0, 0, w, h, EDGE, 0.0, 0.05)`.
 
 ## Trying it
 
-    python3 gd.py v <folder> <plane> out.jpg day                a sheet of nine views in ten seconds
-    python3 gd.py v <folder> <plane> out.jpg night front        also sunset, rain; views as yaw/pitch/fov[/x/y/z], lean/yaw/pitch/fov
-    python3 gd.py h <folder> res://tests/test_pits.tscn -- <plane> quick alone
-    python3 gd.py h <folder> res://tools/bake_pits.tscn -- <plane>      once it is finished: works out the light from the windows, one minute
-
-Without the queue script: `godot --path . res://tools/pit_view.tscn -- <plane> out.jpg day`, `godot --headless --path . res://tests/test_pits.tscn -- <plane>`.
+    godot --path . res://tools/pit_view.tscn -- <plane> out.jpg day                a sheet of nine views in ten seconds
+    godot --path . res://tools/pit_view.tscn -- <plane> out.jpg night front        also sunset, rain; views as yaw/pitch/fov[/x/y/z], lean/yaw/pitch/fov
+    godot --headless --path . res://tests/test_pits.tscn -- <plane> quick alone      before you are done without `quick`: it finds slivers the quick one misses
+    godot --headless --path . res://tools/bake_pits.tscn -- <plane>      once it is finished: works out the light from the windows, one minute
 
 ## The twelve
 
