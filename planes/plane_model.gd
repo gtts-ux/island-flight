@@ -495,7 +495,7 @@ func _f18():
 	for m in [1.0, -1.0]:
 		f.wing(fin, 0.45, 3.35, 0.0, 0.74, m, S, true); f.wing(fin, 0.45, 1.1, 0.74, 1.0, m, S, true); _hinge(fin, 1.1, 3.25, 0.74, m, S, "rudder", body_mat, true)
 	var dk := Color(0.10, 0.098, 0.095)
-	f.turned(Vector3.ZERO, [[0.598, 5.30], [0.0, 5.301]], 28, dk)          # the back of the body between the two nozzles
+	f.turned(Vector3.ZERO, [[0.601, 5.30], [0.0, 5.301]], 28, dk)          # the back of the body between the two nozzles
 	for m in [1.0, -1.0]:
 		_nozzle(f, Vector3(0.62 * m, 0, 0), 0.42, 5.28, 1.12, dk)
 	f.rod(Vector3(0, -0.12, -8.7), Vector3(0, -0.12, -9.5), 0.022, 6, Color(0.3, 0.3, 0.3))

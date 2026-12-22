@@ -110,7 +110,7 @@ func _pfd():
 	if curve > 0.0: _round_off(PIC, curve, _back())
 	var wide := look == "embraer"          # there the horizon runs across the whole screen, behind the scales
 	for r in [Rect2(0, 0, PIC.position.x, size.y), Rect2(PIC.end.x, 0, size.x, size.y), Rect2(0, 0, size.x, PIC.position.y), Rect2(0, PIC.end.y, size.x, size.y)]:
-		if not wide or r.size.x >= size.x: draw_rect(r, _back())
+		if not wide or (r.position.x == 0.0 and r.size.x == size.x): draw_rect(r, _back())
 	# what flies the plane
 	for x in [132.0, 268.0]: draw_line(Vector2(x, 5), Vector2(x, 33), Color(1, 1, 1, 0.3), 1.0)
 	var mode: String = "EASY" if m.assist.easy else "REAL"
@@ -137,7 +137,7 @@ func warning_short() -> String: return m.warning().get_slice(":", 0)
 static func _round(v: float) -> int: return roundi(v) if v < 50.0 else roundi(v / 5.0) * 5 if v < 200.0 else roundi(v / 10.0) * 10
 func _diamond(p: Vector2, r := 8.0): shape([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], Kit.PINK)
 func _read(r: Rect2, s: String, size_: int):          # the box with the number itself
-	draw_rect(r, Color.BLACK); draw_rect(r, Color.WHITE, false, 1.5 * thick); txt(Vector2(r.get_center().x, r.get_center().y + size_ * 0.36), s, size_, Color.WHITE, 1, true)
+	draw_rect(r, Color.BLACK); draw_rect(r, Color.WHITE, false, 1.5 * maxf(thick, 1.0)); txt(Vector2(r.get_center().x, r.get_center().y + size_ * 0.36), s, size_, Color.WHITE, 1, true)
 func _speed(r: Rect2, v: float, kk: float):
 	draw_rect(r, _box()); var cy := r.get_center().y; var px := 2.3 if kk < 2.0 else 1.25; var st := 10 if kk < 2.0 else 20; var ln := PackedVector2Array()
 	for k in range(maxi(int((v - 135 / px) / st), 0), int((v + 135 / px) / st) + 1):
