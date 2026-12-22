@@ -4,7 +4,7 @@ extends Node3D
 # clock: stops the rain at that second, to compare two moments
 # views, joined by commas, default "all": all, front, copilot, or your own yaw/pitch/fov[/x/y/z] in degrees and metres from the eye.
 #   yaw: 0 ahead, 90 left, -90 right, 180 back. pitch: up is positive. Example: 0/-60/60,90/0/75,150/-5/75
-#   lean/yaw/pitch/fov looks from where the head goes when you turn round. out/yaw/pitch/dist shows the plane from outside.
+#   lean/yaw/pitch/fov looks from where the head goes when you turn round. out/yaw/pitch/dist[/x/y/z] shows the plane from outside, turned round a point of it.
 class Hud:
 	var dest := 1; var muted := ""
 	func warning() -> String: return ""
@@ -63,9 +63,9 @@ func _ready():
 		if l[1] is String and l[1] == "lean": yaw = l[2]; pitch = l[3]; fov = l[4]; o = pit.leans[0 if yaw > 0 else 1]
 		elif l[1] is String: outside = true; yaw = l[2]; pitch = l[3]
 		else: yaw = l[1]; pitch = l[2]; fov = l[3]; if l.size() > 6: o = Vector3(l[4], l[5], l[6])
-		cam.fov = fov; cam.cull_mask = 0xFFFFF if outside else 0xFFFF9; pit.visible = not outside
+		model.look_out(not outside); cam.fov = fov; cam.cull_mask = 0xFFFFF if outside else 0xFFFF9; pit.visible = not outside
 		var b := x * Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch))
-		if outside: cam.global_transform = Transform3D(b, f.pos + b * Vector3(0, 0, l[4]))
+		if outside: cam.global_transform = Transform3D(b, f.pos + (f.q * Vector3(l[5], l[6], l[7]) if l.size() > 7 else Vector3.ZERO) + b * Vector3(0, 0, l[4]))
 		else: cam.global_transform = Transform3D(b, f.pos + f.q * (f.s.eye + o))
 		pit.transform = Transform3D(x * Basis.from_scale(Vector3.ONE * Cockpit.K), cam.global_position - f.q * o * Cockpit.K); pit.mat.set_shader_parameter("head", o)
 		for k in 6: if not outside: pit.refresh(0.05); await get_tree().process_frame

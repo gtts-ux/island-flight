@@ -180,7 +180,7 @@ func _lamp(p: Vector3, col: Color, size: float, kind: String):
 ## "short" a big engine whose cowl ends early, with the hot core showing; "slim" the narrow ones at a tail.
 ## Every profile is walked so that the side you can see faces out (Shape.turned), and every mouth ends in a wall.
 func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
-	var w := 0.92 if kind == "slim" else 1.0; var fl := 0.09 if kind == "flat" else 0.0; var dz := -0.9 if kind == "short" else 0.0          # dz: how much sooner the cowl ends
+	var w := 0.92 if kind == "slim" else 1.0; var fl := 0.12 if kind == "flat" else 0.0; var dz := -0.9 if kind == "short" else 0.0          # dz: how much sooner the cowl ends
 	var L := func(p: Array, seg: int, col: Color): st.turned(o, p.map(func(e): return [e[0] * k * w, e[1] * k, e[2] if e.size() > 2 else 0.0]), seg, col)
 	var lip := Color(0.72, 0.73, 0.75); var dark := Color(0.05, 0.05, 0.055); var hot := Color(0.24, 0.21, 0.18)
 	L.call([[0.80, -0.75], [0.80, -1.3, fl * 0.55], [0.84, -1.75, fl]], 32, Color(0.22, 0.23, 0.25))          # the duct, seen from inside
@@ -223,7 +223,7 @@ func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
 	for q in [[0.19, 0.55], [0.40, 0.78], [0.55, 0.62], [tip, 0.70]]:
 		var row := []; for j in 32: row.append(Vector3(cos(TAU * j / 32), sin(TAU * j / 32), 0) * q[0] * k + Vector3(0, 0, -0.05 * k))
 		rings.append(row)
-	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(0.085, 0.09, 0.10, [0.80, 0.62, 0.72][i]), Vector3.FORWARD)
+	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(0.17, 0.18, 0.20, [0.80, 0.55, 0.70][i]), Vector3.FORWARD)
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.5
 	var dn := g.node(m); dn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dn.visible = false; dn.set_meta("blades", bn); hub.add_child(dn); discs.append(dn)
 	_bit(o.x, o.y, o.z - 2.0 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
