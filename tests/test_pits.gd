@@ -38,10 +38,10 @@ func _one(id: String):
 	# no plate, vent or row of breakers may sink into a wall that leans or bends
 	var sunk := []
 	for q in c.flats:
-		var up: Vector3 = q[1].basis.z.normalized(); var top := 0.004 if q[0] == "plate" else 0.016; var cut := []
+		var up: Vector3 = q[1].basis.z.normalized(); var top := 0.0014 if q[0] == "plate" else 0.016; var cut := []
 		for w in q[2]:
 			var at: Vector3 = q[1] * Vector3(w.x, w.y, 0.0); var h: Dictionary = c.solid.intersect_ray(at + up * 0.045, -up)
-			if h and (h.position - at).dot(up) > top: cut.append(snappedf((h.position - at).dot(up), 0.001))
+			if h and (h.position - at).dot(up) > top: cut.append("%.3f at %s" % [(h.position - at).dot(up), h.position.snapped(Vector3.ONE * 0.01)])
 		if cut.size(): sunk.append("%s at %s, %.2f x %.2f: %s" % [q[0], (q[1] * Vector3((q[2][0].x + q[2][2].x) * 0.5, (q[2][0].y + q[2][2].y) * 0.5, 0)).snapped(Vector3.ONE * 0.01), q[2][2].x - q[2][0].x, q[2][2].y - q[2][0].y, cut])
 	ok(sunk.is_empty(), "no plate is cut by a wall%s" % ("" if sunk.is_empty() else ":\n      " + "\n      ".join(sunk)))
 	_holes(c, id, s)

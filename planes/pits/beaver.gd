@@ -26,7 +26,7 @@ func _shell():
 		# side walls under the windows, a rail on top, the door with its handle and map pocket
 		var rows := []; for q in [[-0.315, -0.36], [-0.335, -0.50], [-0.345, -0.85], [-0.330, FLOOR]]: rows.append([-1.02, -0.56, 0.24, 1.10, BACK].map(func(zz): return X.call(q[0], q[1], zz)))
 		sheet(rows, WALL, Vector3(s, 0, 0)); st.quad([base, X.call(-0.315, -0.36, -0.56), X.call(-0.315, -0.36, -1.02), X.call(-0.290, -0.24, -1.02)], WALL, Vector3(s, 0, 0))
-		var side := panel(X.call(-0.338, -0.62, -0.08), 0, 90.0 * s); module(side, 0, -0.10, 0.52, 0.36, LINING); cutout(side, rounded(-0.02, -0.14, 0.34, 0.20, 0.03), SEAT, 0.004, 0.010)
+		var side := panel(X.call(-0.326, -0.62, -0.08), -1.6, 90.0 * s); plate(side, 0, -0.10, 0.53, 0.37, LINING, 0.0, 0.04); module(side, 0, -0.10, 0.52, 0.36, LINING); cutout(side, rounded(-0.02, -0.14, 0.34, 0.20, 0.03), SEAT, 0.004, 0.010)
 		pipe([side * Vector3(-0.20, 0.13, 0.004), side * Vector3(-0.17, 0.13, 0.035), side * Vector3(-0.06, 0.13, 0.035), side * Vector3(-0.03, 0.13, 0.004)], 0.009, STEEL); st.rod(side * Vector3(0.18, 0.13, 0), side * Vector3(0.18, 0.13, 0.03), 0.012, 14, STEEL); st.rod(side * Vector3(0.18, 0.13, 0.026), side * Vector3(0.10, 0.12, 0.030), 0.008, 10, STEEL)
 	# roof: it starts at the windscreen's upper edge and follows the window tops exactly
 	var rows := []; var n := 14
@@ -35,7 +35,7 @@ func _shell():
 	for z in [0.24, 1.10, 1.90, BACK]: rows.append(range(n + 1).map(func(i): var t: float = 2.0 * i / n - 1.0; return Vector3(CX + t * (CX + 0.262), 0.24 + 0.115 * sqrt(maxf(1.0 - t * t, 0.0)), z)))
 	sheet(rows, LINING, Vector3.DOWN); post(Vector3(CX, -0.100, -1.00), Vector3(CX, 0.335, -0.50), 0.009, FRAME)
 	for z in [0.24, 1.10]: var a := range(n + 1).map(func(i): var t: float = 2.0 * i / n - 1.0; return Vector3(CX + t * (CX + 0.255), 0.232 + 0.115 * sqrt(maxf(1.0 - t * t, 0.0)), z)); tube(st, a, 0.011, FRAME, 8)          # roof bows
-	st.quad([Vector3(-0.4, FLOOR, -1.0), Vector3(1.0, FLOOR, -1.0), Vector3(1.0, FLOOR, BACK), Vector3(-0.4, FLOOR, BACK)], Color(0.10, 0.10, 0.10, 0.8), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.70, -1.00)), Vector3(1.24, 0.98, 0.02), DARK)
+	st.quad([Vector3(-0.4, FLOOR, -1.0), Vector3(1.0, FLOOR, -1.0), Vector3(1.0, FLOOR, BACK), Vector3(-0.4, FLOOR, BACK)], Color(0.10, 0.10, 0.10, 0.8), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.71, -1.00)), Vector3(1.36, 1.00, 0.02), DARK)
 	# the nose in front of the windscreen
 	rows = []; for q in [[-0.98, 0.56, -0.115], [-1.35, 0.55, -0.145], [-1.75, 0.53, -0.185], [-2.02, 0.49, -0.250], [-2.08, 0.44, -0.33]]: rows.append(range(17).map(func(i): return Vector3(CX - cos(PI * i / 16.0) * q[1], q[2] - 0.55 + sin(PI * i / 16.0) * 0.55, q[0])))
 	sheet(rows, NOSE, Vector3.UP); st.box(Transform3D(Basis(Vector3.RIGHT, -0.09), Vector3(CX, -0.145, -1.52)), Vector3(0.012, 0.012, 0.9), NOSE.darkened(0.25))
@@ -52,7 +52,7 @@ func _panel():
 	# the compass hangs on the post between the two front panes
 	var k := panel(Vector3(CX - 0.012, 0.085, -0.735), -4, 14); st.rod(k * Vector3(0, 0, -0.050), k * Vector3(0, 0, -0.004), 0.036, 24, Color(0.022, 0.022, 0.024, 0.4)); st.rod(k * Vector3(0, 0, -0.10), k * Vector3(0, 0, -0.045), 0.010, 10, STEEL); gauge(k, 0, 0, 0.030, "hdg")
 	# in front of the pilot: the six flight instruments on their own plate, a clock and the warning light beside them
-	module(p, -0.330, -0.158, 0.300, 0.212, PANEL.lightened(0.05))
+	module(p, -0.330, -0.163, 0.292, 0.196, PANEL.lightened(0.05))
 	for i in 6: gauge(p, -0.426 + 0.096 * (i % 3), -0.108 - 0.100 * (i / 3), 0.0385, ["spd", "hor", "alt", "turn", "hdg", "vs"][i])
 	gauge(p, -0.535, -0.200, 0.026, "clock"); put("warning", "round", p, -0.535, -0.128, {cap = "WARN", r = 0.013, caph = 0.010, capc = BLACK})
 	# engine instruments: two columns right of the pilot
@@ -78,7 +78,7 @@ func _controls():
 	for k in [[0.0, Color(0.03, 0.10, 0.28, 0.4)], [0.045, RED]]: st.rod(q * Vector3(k[0], 0.018, -0.01), q * Vector3(k[0], 0.040, 0.060), 0.004, 8, STEEL); st.pillow(q * Transform3D(Basis(), Vector3(k[0], 0.043, 0.066)), Vector3(0.024, 0.024, 0.022), k[1], 0.9)
 	for x in [-0.045, 0.0, 0.045]: plate(q, x, 0.004, 0.008, 0.070, BLACK, 0.0028, 0.002)
 	# between the seats: wheels up and down, flaps, parking brake
-	var c := panel(Vector3(CX, -0.640, -0.270), -76); st.box(Transform3D(Basis(), Vector3(CX, -0.93, -0.24)), Vector3(0.150, 0.54, 0.30), PANEL.darkened(0.2)); plate(c, 0, 0, 0.156, 0.310, PANEL, 0.0, 0.02); module(c, 0, 0.060, 0.146, 0.170, PANEL.lightened(0.04)); module(c, 0, -0.090, 0.146, 0.110, PANEL.lightened(0.04))
+	var c := panel(Vector3(CX, -0.640, -0.270), -76); st.box(Transform3D(Basis(), Vector3(CX, -0.95, -0.24)), Vector3(0.150, 0.50, 0.30), PANEL.darkened(0.2)); plate(c, 0, 0, 0.156, 0.310, PANEL, 0.0, 0.07); module(c, 0, 0.060, 0.146, 0.170, PANEL.lightened(0.04)); module(c, 0, -0.090, 0.146, 0.110, PANEL.lightened(0.04))
 	var g := stalk(0.095, Vector3(0.004, 0.004, 0.004), STEEL); g.rod(Vector3(-0.012, 0, 0.098), Vector3(0.012, 0, 0.098), 0.017, 16, IVORY)
 	put("gear", "lever", c, -0.036, 0.070, {sh = g, cap = "WHEELS", a = [28, -28], capc = BLACK}); put("flaps", "lever", c, 0.036, 0.070, {a = [30, -30], sh = stalk(0.095, Vector3(0.026, 0.012, 0.024), RED), capc = BLACK})
 	gear_lamps(c, 0.0, 0.118); put("park", "pull", c, 0.0, -0.090, {r = 0.015, capc = BLACK})
