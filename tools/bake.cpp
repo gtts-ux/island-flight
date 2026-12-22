@@ -125,8 +125,35 @@ void sounds(string d){int n=SR*4;
  for(size_t i=0;i<ao.size();i++){float t=i/(float)SR;float k=fmodf(t,.3f);ao[i]=k<.24f?sinf(6.28318f*(k<.12f?1180:880)*t)*min(1.f,k*80)*min(1.f,(.24f-k)*80):0;}
  snd(d+"/snd_click.bin",cl,.6);snd(d+"/snd_apoff.bin",ao,.5);
  snd(d+"/snd_chirp.bin",c,.7);snd(d+"/snd_crash.bin",e,.95);snd(d+"/snd_stall.bin",st,.5);snd(d+"/snd_beep.bin",be,.5);snd(d+"/snd_clunk.bin",ck,.7);}
+// Engine voices, one 4 second loop for each character. sound.gd mixes them, louder and higher with the power.
+void voices(string d){int n=SR*4;
+ auto norm=[](vector<float>v){double s=0;for(float q:v)s+=q*q;s=sqrt(s/v.size());for(float&q:v)q/=s;return v;};
+ auto T=[](float f,float t,float ph=0){return sinf(6.2831853f*(roundf(f*4)/4*t+ph));};         // whole turns in 4 s, so it loops
+ mt19937 g(77);uniform_real_distribution<float>U(0,1);normal_distribution<float>G;
+ vector<float> ru(n),bz(n),ho(n),cr(n),ol(n),wh(n);
+ {// rumble: big slow fans. Deep, breathing a little, with a soft hush on top
+  auto lo=norm(loopn(n,18,85,21)),md=norm(loopn(n,90,260,22)),up=norm(loopn(n,500,1600,23)),mi=norm(loopn(n,240,620,24));          // the middle is there for small speakers, which leave out the deep part
+  for(int i=0;i<n;i++){float t=i/(float)SR;ru[i]=.80f*lo[i]*(1+.22f*T(1.25f,t)+.12f*T(3.25f,t,.3f))+.80f*md[i]*(1+.15f*T(2.5f,t,.6f))+.42f*mi[i]*(1+.12f*T(1.75f,t))+.12f*up[i];}}
+ {// buzz: the saw of a big fan whose blade tips pass the speed of sound: every turn 24 slightly different blades
+  float amp[40],ph[40];for(int k=0;k<40;k++){amp[k]=(.35f+U(g))*expf(-powf((k-9)/13.f,2));ph[k]=U(g);}
+  for(int i=0;i<n;i++){float t=i/(float)SR,r=0;for(int k=1;k<40;k++)r+=amp[k]*T(52.f*k,t,ph[k]);bz[i]=tanhf(r*.22f)*(1+.10f*T(1.5f,t));}}
+ {// howl: a fighter's intake: close high tones that beat against each other over a tearing noise
+  auto md=norm(loopn(n,650,2300,31)),hi=norm(loopn(n,2500,7000,32)),lo=norm(loopn(n,60,240,33));
+  for(int i=0;i<n;i++){float t=i/(float)SR;float w=.30f*T(1046,t)+.26f*T(1053,t,.2f)+.20f*T(1571,t,.4f)+.17f*T(1577.5f,t)+.12f*T(2093,t,.7f)+.10f*T(3140,t);
+   ho[i]=w*(1+.25f*T(5.5f,t)+.15f*T(9,t,.3f))+.34f*md[i]*(1+.2f*T(4,t))+.13f*hi[i]+.38f*lo[i];}}
+ {// crackle: reheat. The shocks in a very fast jet arrive as sharp cracks: a steep rise, a slow fall, at random, over a hard rumble
+  auto lo=norm(loopn(n,22,120,41)),md=norm(loopn(n,180,900,42));vector<float> sp(n,0);
+  for(int k=0;k<4*115;k++){int at=U(g)*n;float a=powf(U(g),2.4f)*1.0f+.12f,len=SR*(.0025f+.006f*U(g));for(int j=0;j<len*6;j++)sp[(at+j)%n]+=a*(expf(-j/len)-.28f*expf(-j/(len*3)));}
+  sp=norm(sp);for(int i=0;i<n;i++){float t=i/(float)SR;float b=1+.30f*T(11.25f,t)+.22f*T(17.5f,t,.4f)+.15f*T(3.75f,t);cr[i]=tanhf((lo[i]*b*.55f+.26f*md[i]*b+.95f*sp[i])*.26f);}}
+ {// olympus: Concorde's and the Blackbird's straight jets without a big fan: a full hard roar with a low hollow tone in it
+  auto lo=norm(loopn(n,35,190,51)),md=norm(loopn(n,260,1100,52)),hi=norm(loopn(n,1400,5200,53));
+  for(int i=0;i<n;i++){float t=i/(float)SR;ol[i]=.85f*lo[i]*(1+.16f*T(6.25f,t))+.62f*md[i]*(1+.12f*T(2.75f,t))+.22f*hi[i]+.26f*T(318,t)+.20f*T(322.5f,t,.4f)+.10f*T(954,t);}}
+ {// whine: small modern fans: smooth, high and light
+  auto hi=norm(loopn(n,2200,6500,61)),md=norm(loopn(n,300,1000,62));
+  for(int i=0;i<n;i++){float t=i/(float)SR;wh[i]=.34f*T(740,t)+.22f*T(1111,t,.2f)+.18f*T(1484,t,.5f)+.12f*T(2226,t)+.07f*T(2968,t,.3f)+.10f*T(743.5f,t)+.20f*hi[i]*(1+.1f*T(1,t))+.22f*md[i];}}
+ snd(d+"/snd_rumble.bin",ru,.85);snd(d+"/snd_buzz.bin",bz,.6);snd(d+"/snd_howl.bin",ho,.7);snd(d+"/snd_crackle.bin",cr,.95);snd(d+"/snd_olympus.bin",ol,.85);snd(d+"/snd_whine.bin",wh,.55);}
 int main(int c,char**a){string o=c>1?a[1]:"baked";
- if(c>2){only=a[2];if(only=="sounds"){sounds(o);return 0;}} // a second argument bakes one island ("e") or only the sounds
+ if(c>2){only=a[2];if(only=="sounds"){sounds(o);voices(o);return 0;}if(only=="voices"){voices(o);return 0;}} // a second argument bakes one island ("e"), only the sounds or only the engine voices
  //        name ax   az    runway x,z hdg elev  mountain x,z radius height  town x,z half-w half-l seed hill
  island({"a",5300,4300, 0,2200,90,14,  500,-1500,2600,620, -2300,200,520,330, 11, 95},o);
  island({"b",4500,5000, -2500,2750,135,12, 700,-900,2700,1250, 0,0,0,0, 431, 110},o);
@@ -136,4 +163,4 @@ int main(int c,char**a){string o=c>1?a[1]:"baked";
  island({"d",5200,5000, 0,0,20,22,  2750,950,2300,1350, 0,0,0,0, 913, 120, 0, 0,0,0, -3000,-1050,2100,1500, 260,1500, .45f},o);
  //        the big one: a city on flat ground in the middle, three runways by the south beach, hills in the north
  {Isl e{"e",10200,9300, 0,6500,90,12,  -2600,-5600,3000,330, 0,-200,1750,1450, 2027, 70};e.nx=4300;e.nz=-5200;e.nr=2600;e.nh=270;e.hub=1;island(e,o);}
- if(only=="")sounds(o);}
+ if(only==""){sounds(o);voices(o);}}

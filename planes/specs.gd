@@ -5,7 +5,7 @@ class_name Specs
 # wave: transonic drag, wcap its limit, wfall how fast it fades again when supersonic. ram: thrust gained per Mach above 0.8. mne: highest Mach.
 const ALL := {
 	"b737": {
-		title = "Boeing 737", short = "737", kind = "Airliner", liv = true, blurb = "65 tonnes, two engines. Heavy and steady: plan ahead and use flaps.",
+		title = "Boeing 737", sound = "twin", short = "737", kind = "Airliner", liv = true, blurb = "65 tonnes, two engines. Heavy and steady: plan ahead and use flaps.",
 		mass = 65000.0, I = Vector3(3.8e6, 4.9e6, 1.25e6), S = 124.6, b = 34.3, c = 3.96,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.022, K = 0.042, flap_CL = 1.0, flap_CD = 0.055, gear_CD = 0.020,
 		brake_CD = 0.05, brake_CL = -0.35, mcrit = 0.78, wave = 12.0, CYb = 0.9,
@@ -19,7 +19,7 @@ const ALL := {
 		ap = {far = 13000.0, bank = 0.5, climb = 0.07, up = 0.105, dn = -0.075, alt = 2600.0, slow = 125.0, slow_d = 9000.0},
 	},
 	"f16": {
-		title = "F-16 style fighter", short = "Fighter", kind = "Jet fighter", blurb = "12 tonnes with afterburner. Fast, sharp and happy upside down.",
+		title = "F-16 style fighter", sound = "fighter", short = "Fighter", kind = "Jet fighter", blurb = "12 tonnes with afterburner. Fast, sharp and happy upside down.",
 		mass = 12000.0, I = Vector3(75700.0, 85500.0, 12900.0), S = 27.87, b = 9.14, c = 3.45,
 		CL0 = 0.05, CLa = 3.7, stall = 25.0, CD0 = 0.019, K = 0.125, flap_CL = 0.25, flap_CD = 0.03, gear_CD = 0.028,
 		brake_CD = 0.085, brake_CL = 0.0, mcrit = 0.9, wave = 1.6, CYb = 1.1,
@@ -33,7 +33,7 @@ const ALL := {
 		ap = {far = 10500.0, bank = 0.85, climb = 0.16, up = 0.22, dn = -0.075, alt = 3200.0, slow = 125.0, slow_d = 9000.0},
 	},
 	"f18": {
-		title = "F/A-18F Super Hornet", short = "Hornet", kind = "Jet fighter", seats = 2, blurb = "Two seats, two engines, a tail hook. Heavier than the F-16 but forgiving, and built for the carrier.",
+		title = "F/A-18F Super Hornet", sound = "fighter", short = "Hornet", kind = "Jet fighter", seats = 2, blurb = "Two seats, two engines, a tail hook. Heavier than the F-16 but forgiving, and built for the carrier.",
 		mass = 16500.0, I = Vector3(1.5e5, 1.75e5, 4.0e4), S = 46.45, b = 13.6, c = 4.0,
 		CL0 = 0.05, CLa = 3.9, stall = 27.0, CD0 = 0.021, K = 0.11, flap_CL = 0.3, flap_CD = 0.035, gear_CD = 0.03,
 		brake_CD = 0.085, brake_CL = 0.0, mcrit = 0.9, wave = 1.8, CYb = 1.1,
@@ -47,7 +47,7 @@ const ALL := {
 		ap = {far = 10500.0, bank = 0.85, climb = 0.16, up = 0.22, dn = -0.075, alt = 3200.0, slow = 125.0, slow_d = 9000.0},
 	},
 	"b747": {
-		title = "Boeing 747", short = "747", kind = "Airliner", liv = true, blurb = "290 tonnes, four engines. Enormous and slow to react: start every turn early.",
+		title = "Boeing 747", sound = "heavy", short = "747", kind = "Airliner", liv = true, blurb = "290 tonnes, four engines. Enormous and slow to react: start every turn early.",
 		mass = 290000.0, I = Vector3(4.5e7, 6.7e7, 2.5e7), S = 525.0, b = 64.4, c = 8.3,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.019, K = 0.045, flap_CL = 1.05, flap_CD = 0.055, gear_CD = 0.018,
 		brake_CD = 0.045, brake_CL = -0.35, mcrit = 0.84, wave = 12.0, CYb = 0.9,
@@ -61,7 +61,7 @@ const ALL := {
 		ap = {far = 14500.0, bank = 0.45, climb = 0.06, up = 0.09, dn = -0.07, alt = 2600.0, slow = 125.0, slow_d = 12000.0},
 	},
 	"a380": {
-		title = "Airbus A380", short = "A380", kind = "Airliner", liv = true, blurb = "500 tonnes, two full decks, four engines. The biggest airliner: very long runway, very early turns.",
+		title = "Airbus A380", sound = "heavy", short = "A380", kind = "Airliner", liv = true, blurb = "500 tonnes, two full decks, four engines. The biggest airliner: very long runway, very early turns.",
 		mass = 500000.0, I = Vector3(1.0e8, 1.5e8, 5.5e7), S = 845.0, b = 79.75, c = 10.6,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.026, K = 0.046, flap_CL = 1.05, flap_CD = 0.11, gear_CD = 0.04,
 		brake_CD = 0.045, brake_CL = -0.35, mcrit = 0.85, wave = 12.0, CYb = 0.9,
@@ -75,7 +75,7 @@ const ALL := {
 		ap = {far = 15500.0, bank = 0.42, climb = 0.055, up = 0.085, dn = -0.07, alt = 2600.0, slow = 125.0, slow_d = 13000.0},
 	},
 	"crj100": {
-		title = "Bombardier CRJ100", short = "CRJ100", kind = "Airliner", liv = true, blurb = "24 tonnes, two engines on the tail. Quick, light and twitchy: much livelier than the big jets.",
+		title = "Bombardier CRJ100", sound = "regional", short = "CRJ100", kind = "Airliner", liv = true, blurb = "24 tonnes, two engines on the tail. Quick, light and twitchy: much livelier than the big jets.",
 		mass = 22000.0, I = Vector3(6.0e5, 7.6e5, 1.7e5), S = 48.35, b = 21.21, c = 2.5,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.022, K = 0.044, flap_CL = 1.0, flap_CD = 0.06, gear_CD = 0.022,
 		brake_CD = 0.05, brake_CL = -0.35, mcrit = 0.78, wave = 12.0, CYb = 0.9,
@@ -90,7 +90,7 @@ const ALL := {
 		ap = {far = 11500.0, bank = 0.55, climb = 0.08, up = 0.12, dn = -0.075, alt = 2600.0, slow = 115.0, slow_d = 8000.0},
 	},
 	"e190": {
-		title = "Embraer E190", short = "E190", kind = "Airliner", liv = true, blurb = "47 tonnes, two engines under the wings. A modern regional jet: easy to fly and gentle to land.",
+		title = "Embraer E190", sound = "twin", short = "E190", kind = "Airliner", liv = true, blurb = "47 tonnes, two engines under the wings. A modern regional jet: easy to fly and gentle to land.",
 		mass = 47000.0, I = Vector3(2.3e6, 3.0e6, 6.3e5), S = 92.5, b = 28.72, c = 3.4,
 		CL0 = 0.25, CLa = 5.2, stall = 14.0, CD0 = 0.022, K = 0.043, flap_CL = 1.0, flap_CD = 0.058, gear_CD = 0.021,
 		brake_CD = 0.05, brake_CL = -0.35, mcrit = 0.78, wave = 12.0, CYb = 0.9,
@@ -105,7 +105,7 @@ const ALL := {
 		ap = {far = 12500.0, bank = 0.5, climb = 0.075, up = 0.11, dn = -0.075, alt = 2600.0, slow = 120.0, slow_d = 8500.0},
 	},
 	"b2": {
-		title = "Northrop B-2 Spirit", short = "B-2", kind = "Stealth bomber", nocabin = true, blurb = "A black flying wing: four engines buried in it, no tail, two crew side by side. Smooth and heavy.",
+		title = "Northrop B-2 Spirit", sound = "stealth", short = "B-2", kind = "Stealth bomber", nocabin = true, blurb = "A black flying wing: four engines buried in it, no tail, two crew side by side. Smooth and heavy.",
 		mass = 110000.0, I = Vector3(6.0e6, 1.4e7, 9.0e6), S = 460.0, b = 52.4, c = 9.0,
 		CL0 = 0.2, CLa = 4.2, stall = 16.0, CD0 = 0.022, K = 0.062, flap_CL = 0.5, flap_CD = 0.03, gear_CD = 0.02,
 		brake_CD = 0.06, brake_CL = -0.2, mcrit = 0.86, wave = 8.0, CYb = 0.7,
@@ -119,7 +119,7 @@ const ALL := {
 		ap = {far = 13000.0, bank = 0.45, climb = 0.07, up = 0.10, dn = -0.07, alt = 2600.0, slow = 125.0, slow_d = 9500.0},
 	},
 	"sr71": {
-		title = "Blackbird", short = "Blackbird", kind = "Spy plane", blurb = "Faster than Mach 3, but only above 60,000 ft. Turns need a lot of sky.",
+		title = "Blackbird", sound = "blackbird", short = "Blackbird", kind = "Spy plane", blurb = "Faster than Mach 3, but only above 60,000 ft. Turns need a lot of sky.",
 		mass = 45000.0, I = Vector3(2.4e6, 2.7e6, 3.5e5), S = 167.0, b = 16.9, c = 11.5,
 		CL0 = 0.02, CLa = 2.4, stall = 24.0, CD0 = 0.0095, K = 0.34, flap_CL = 0.0, flap_CD = 0.0, gear_CD = 0.012,
 		brake_CD = 0.03, brake_CL = 0.0, mcrit = 0.92, wave = 0.6, CYb = 0.7,
@@ -133,7 +133,7 @@ const ALL := {
 		ap = {far = 22000.0, bank = 0.6, climb = 0.16, up = 0.20, dn = -0.16, alt = 6000.0, slow = 135.0, slow_d = 26000.0},
 	},
 	"conc": {
-		title = "Concorde", short = "Concorde", kind = "Supersonic airliner", blurb = "Mach 2 with passengers on board. No flaps: it lands fast with the nose high.",
+		title = "Concorde", sound = "concorde", short = "Concorde", kind = "Supersonic airliner", blurb = "Mach 2 with passengers on board. No flaps: it lands fast with the nose high.",
 		mass = 105000.0, I = Vector3(1.7e7, 1.9e7, 2.6e6), S = 358.0, b = 25.6, c = 27.7,
 		CL0 = 0.04, CLa = 3.0, stall = 21.0, CD0 = 0.009, K = 0.30, flap_CL = 0.0, flap_CD = 0.0, gear_CD = 0.012,
 		brake_CD = 0.03, brake_CL = 0.0, mcrit = 0.93, wave = 0.35, CYb = 0.7,
@@ -150,7 +150,7 @@ const ALL := {
 	# (N per metre of depth), how many of them are hull (the rest only stop the wing tips), the keel and how deep it sits at rest.
 	# prop: a propeller pulls less the faster it flies: half as much at this speed, m/s.
 	"beaver": {
-		title = "DHC-2 Beaver", short = "Beaver", kind = "Seaplane", nocabin = true, blurb = "A bush plane on floats, one propeller. Slow and friendly: wheels down for the runway, wheels up for the water.",
+		title = "DHC-2 Beaver", sound = "radial", short = "Beaver", kind = "Seaplane", nocabin = true, blurb = "A bush plane on floats, one propeller. Slow and friendly: wheels down for the runway, wheels up for the water.",
 		mass = 2300.0, I = Vector3(8.0e3, 1.05e4, 6.5e3), S = 23.2, b = 14.6, c = 1.6,
 		CL0 = 0.38, CLa = 5.0, stall = 15.0, CD0 = 0.045, K = 0.055, flap_CL = 0.85, flap_CD = 0.07, gear_CD = 0.006,
 		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.7, wave = 12.0, CYb = 0.8,
@@ -165,7 +165,7 @@ const ALL := {
 		ap = {far = 8000.0, bank = 0.5, climb = 0.06, up = 0.085, speed_first = true, dn = -0.08, alt = 1500.0, slow = 52.0, slow_d = 4000.0, base = 0.72},
 	},
 	"mallard": {
-		title = "Grumman Mallard", short = "Mallard", kind = "Seaplane", nocabin = true, blurb = "A flying boat with two propellers: the hull itself floats. Wheels down for the runway, wheels up for the water.",
+		title = "Grumman Mallard", sound = "radials", short = "Mallard", kind = "Seaplane", nocabin = true, blurb = "A flying boat with two propellers: the hull itself floats. Wheels down for the runway, wheels up for the water.",
 		mass = 5700.0, I = Vector3(4.8e4, 6.4e4, 4.1e4), S = 41.25, b = 20.3, c = 2.1,
 		CL0 = 0.36, CLa = 5.1, stall = 15.0, CD0 = 0.029, K = 0.048, flap_CL = 0.95, flap_CD = 0.07, gear_CD = 0.022,
 		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.7, wave = 12.0, CYb = 0.8,

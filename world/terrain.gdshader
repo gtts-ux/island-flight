@@ -1,5 +1,7 @@
 shader_type spatial;
 // HUB is switched on by terrain.gd for the big island only: several runways, main roads, a round city. The others must not pay for that.
+// PLAIN is switched on for tiles with no airport, town or main road on them: most of the ground, and less than half the work.
+// FAR as well for tiles so far off that the finest grain is only its own average.
 render_mode diffuse_lambert, specular_disabled, cull_back;
 uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform sampler2D surf_map : filter_linear_mipmap, repeat_disable;
@@ -26,6 +28,7 @@ void vertex() {
 	wp = vec3(p.x, h, p.z);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
+#ifndef PLAIN
 float bx(vec2 p, vec2 c, vec2 hs, vec2 fw) { // anti-aliased box
 	vec2 d = hs - abs(p - c);
 	vec2 a = clamp(d / fw + 0.5, 0.0, 1.0) * min(vec2(1.0), 2.0 * hs / fw);
@@ -52,12 +55,20 @@ float letter(vec2 p, int k, vec2 fw) { // 0 L, 1 C, 2 R, as tall as the digits
 	return r;
 }
 #endif
+#endif
+#ifdef FAR
+uniform vec4 grain;          // the average of the detail picture
+#endif
 void fragment() {
 	vec2 uv = (wp.xz - origin) / size + 0.5 / 1536.0;
 	vec4 sf = texture(surf_map, uv);
 	float forest = texture(forest_map, uv).r;
 	vec3 n; n.xz = sf.rg * 2.0 - 1.0; n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
+#ifdef FAR
+	vec4 d1 = grain;
+#else
 	vec4 d1 = texture(detail, wp.xz / 9.0);
+#endif
 	vec4 d2 = texture(detail, wp.zx / 143.0);
 	vec4 dt = mix(vec4(1.0), d1 * d2 * 4.0, 0.7);
 	vec4 nz = texture(noise_tex, wp.xz / 2900.0);
@@ -85,8 +96,11 @@ void fragment() {
 	}
 	c *= mix(0.55, 1.0, smoothstep(-0.3, 1.3, h)); // wet edge
 	c *= mix(0.45, 1.0, sf.b);
+#ifndef PLAIN
 	vec3 emi = vec3(0.0);
+#endif
 
+#ifndef PLAIN
 #ifdef HUB
 	// main roads: two carriageways with a green strip between them
 	vec2 rm = road_n > 0 ? texelFetch(road_map, ivec2(uv * 256.0), 0).rg : vec2(0.0);
@@ -201,9 +215,13 @@ void fragment() {
 		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), max(rw, max(tx, ap))));
 		emi += vec3(1.0, 0.75, 0.45) * night * ap * 0.05;
 	}
+#endif
 	c *= 1.22;
 	// drifting cloud shade
 	c *= mix(0.66, 1.0, smoothstep(0.32, 0.60, texture(noise_tex, wp.xz / 9000.0 + TIME * 0.0006).r));
-	ALBEDO = c; EMISSION = emi * c * 6.0;
+	ALBEDO = c;
+#ifndef PLAIN
+	EMISSION = emi * c * 6.0;
+#endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

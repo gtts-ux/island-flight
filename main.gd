@@ -26,7 +26,7 @@ func _ready():
 	world = load("res://world/world.gd").new(); add_child(world); world.build()
 	sky = Weather.new(); add_child(sky); sky.setup(world); sky.thunder.connect(func(far: float): if state != MENU: snd.thunder(far, inside()))
 	others = TrafficView.new(); add_child(others); others.setup()
-	add_child(cam); cam.far = 400000; cam.near = 2.0; cam.fov = 60; cam.current = true
+	_view(); add_child(cam); cam.far = 400000; cam.near = 2.0; cam.fov = 60; cam.current = true
 	smoke = _particles(Color(0.8, 0.8, 0.8, 0.35), 24, 1.6, 2.5, 7.0); boom = _particles(Color(0.16, 0.15, 0.145, 0.28), 60, 6.0, 26.0, 20.0); fire = _particles(Color(1.0, 0.45, 0.1, 0.9), 30, 1.1, 22.0, 18.0, true)
 	for k in 2: var sp := _particles(Color(1, 1, 1, 0.55), 60, 0.9, 12.0, 1.6); sp.one_shot = false; sp.explosiveness = 0.0; sp.spread = 28.0; sp.gravity = Vector3(0, -9.0, 0); sp.damping_min = 0.0; sp.damping_max = 0.0; spray.append(sp)
 	splash_fx = _particles(Color(1, 1, 1, 0.7), 70, 1.8, 22.0, 5.0); splash_fx.gravity = Vector3(0, -9.0, 0); splash_fx.spread = 55.0; splash_fx.damping_min = 0.0; splash_fx.damping_max = 4.0
@@ -39,9 +39,9 @@ func _ready():
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
 	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
-	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); atc_btn.offset_top = 92; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 64; atc_btn.offset_right = -24; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
-	snd = load("res://audio/sound.gd").new(); add_child(snd)
+	snd = Sound.new(); add_child(snd)
 	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
 	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview); menu.main = self; Missions.load_saved()
 	for i in Map.LAND:      # parked traffic: [along the runway, plane, distance from it]
@@ -52,8 +52,9 @@ func _ready():
 		if i == Map.BIG: _park_hub(); continue
 		for k in lot: _park(k[1], Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], k[2])))
 	for k in [[-128.0, 27.0, 70.0], [-112.0, 27.0, 70.0], [-96.0, 27.0, 70.0], [-80.0, 27.0, 70.0]]: _park("f16", Map.ship_frame() * Transform3D(Basis(Vector3.UP, deg_to_rad(k[2])), Vector3(k[1], 0, -k[0])))
+	warm = Warm.new(); add_child(warm); warm.cam = cam
 	_cockpit(Settings.d.plane); _cockpits.call_deferred()          # the chosen plane's now, the others while the menu is up
-	Settings.changed.connect(apply); apply(); go_menu()
+	get_window().size_changed.connect(_scale); Settings.changed.connect(apply); apply(); go_menu(); _prepare()
 	var args := OS.get_cmdline_user_args()
 	if args.size() and args[0].begins_with("--") and ResourceLoader.exists("res://tests/harness.gd"):
 		var t = load("res://tests/harness.gd").new(); t.main = self; add_child(t)
@@ -83,16 +84,37 @@ func _cockpits():
 		await get_tree().process_frame; await get_tree().process_frame
 		while is_inside_tree() and (state != MENU or get_tree().paused): await get_tree().create_timer(1.0, true).timeout          # never while flying: building one takes most of a second
 		if is_inside_tree() and pits.size() < PITS: _cockpit(k)
-var stock := {}                  # one built copy of each parked plane, the rest share its meshes
+var warm: Warm
+## What a flight needs, the most likely first. See Warm.
+func _prepare():
+	warm.gather(pit); warm.gather(model)
+	for i in [Settings.d.airport, Map.BIG]:
+		var t = world.terrains[mini(i, Map.LAND - 1)]; for m in [t.plain_off, t.plain, t.mat, t.mat_off]: warm.add(m, t.mesh)
+		warm.add(t.bare, t.mesh, [], false)
+	for t in world.forests: for m in [t.mat, t.mat_off]: warm.add(m, t.meshes[0][1], [true, false])
+	warm.gather(world.airports[0]); warm.add(world.sea_mat, world.ocean.mesh); warm.gather(sky.drops); warm.gather(world.deck, false); warm.gather(isles.over[0].sheet, false); warm.gather(isles.over[0].shaft, false); warm.gather(isles.funnel, false)
+	for n in world.get_children(): if n is GeometryInstance3D: warm.gather(n)          # the city, its lamps and cars
+var stock := {}                  # for each kind of parked plane its meshes, one per material: [mesh, material]
 func _park(id: String, t: Transform3D):
-	if not stock.has(id):
-		stock[id] = PlaneModel.new().build(id); stock[id].parked(); stock[id].visible = false; add_child(stock[id])
-		for c in stock[id].find_children("*", "GeometryInstance3D", true, false): c.visibility_range_end = 5000 if id in ["b747", "a380", "conc"] else 2500
+	if not stock.has(id): stock[id] = _merged(id)
 	var n := Node3D.new(); add_child(n)
-	for c in stock[id].get_children():
-		if not c is Light3D: n.add_child(c.duplicate(0))
+	for k in stock[id]:
+		var c := MeshInstance3D.new(); c.mesh = k[0]; c.material_override = k[1]; c.visibility_range_end = 5000 if id in ["b747", "a380", "conc"] else 2500; n.add_child(c)
 	var s: Dictionary = Specs.ALL[id]; n.transform = t.translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
 	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
+## Nothing on a parked plane moves, so its 20 to 50 parts become one mesh per material: far fewer things to draw at a full airport.
+func _merged(id: String) -> Array:
+	var m := PlaneModel.new().build(id); m.parked(); var by := {}
+	for c in m.find_children("*", "MeshInstance3D", true, false):
+		var t: Transform3D = c.transform; var seen: bool = c.visible; var q = c.get_parent()
+		while q != m: t = q.transform * t; seen = seen and q.visible; q = q.get_parent()
+		if not seen or c.mesh == null: continue
+		for i in c.mesh.get_surface_count():
+			var mat: Material = c.material_override if c.material_override else c.mesh.surface_get_material(i)
+			if not by.has(mat): by[mat] = SurfaceTool.new()
+			by[mat].append_from(c.mesh, i, t)
+	var out := by.keys().map(func(k): return [by[k].commit(), k]); keep_stock.append(m); m.visible = false; add_child(m); return out
+var keep_stock := []             # the models they were made from: they own the materials
 
 func _particles(col: Color, n: int, life: float, speed: float, size: float, add := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 0.85; p.direction = Vector3.UP; p.spread = 80
@@ -111,16 +133,35 @@ func apply():
 	if DisplayServer.get_name() != "headless":
 		var want := Window.MODE_FULLSCREEN if d.fullscreen else Window.MODE_WINDOWED
 		if get_window().mode != want: get_window().mode = want
-	get_viewport().msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}.get(d.msaa, 0)
 	world.sun.shadow_enabled = d.shadows; world.clouds.visible = d.clouds
-	for t in world.terrains: t.split = d.detail; t.cam_at = Vector3.INF
-	for s in world.forests: s.reach = float(d.trees); s.visible = d.trees > 0
+	if weak < 0: weak = int("Intel" in RenderingServer.get_video_adapter_name())
+	eased = false; _smoothing(); _reach()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(d.volume, 0.0001)))
 	if set_tod != d.tod: set_tod = d.tod; world.set_time(Day.START[d.tod])
 	_lit()
 	if others.tr and not d.traffic: others.tr = null
 	if assist and assist.easy != d.easy and state == FLY: assist.easy = d.easy
-	scale_k = 1.0; _scale()
+	scale_k = 1.0; slow_n = 0; fast_n = 0; rest = 5; tried = 99; _scale()
+var weak := -1                   # 1: a small graphics chip, 0: not, -1: not asked yet
+var eased := false               # trees and ground detail drawn less far, because a smaller picture alone was not enough
+## The world is drawn into a picture of its own, as large as the speed allows, and one step puts it on the screen, smooths the edges and enlarges it.
+## The engine's own way (scaling_3d_scale) copies depth and colour once more for that, 4 to 6 ms a frame on a small graphics chip, and the graphics
+## driver prepares all its programs again when the size first drops below the window's: two seconds of standstill.
+var view := SubViewport.new(); var pic := TextureRect.new()
+func _view():
+	view.world_3d = get_world_3d(); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS; view.gui_disable_input = true; view.size = Vector2i(64, 40); add_child(view)
+	RenderingServer.viewport_attach_camera(view.get_viewport_rid(), cam.get_camera_rid()); get_viewport().disable_3d = true
+	var l := CanvasLayer.new(); l.layer = -5; add_child(l); pic.texture = view.get_texture(); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_SCALE; pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	pic.material = ShaderMaterial.new(); pic.material.shader = load("res://ui/smooth.gdshader"); l.add_child(pic)
+func _smoothing():
+	var m: int = Settings.d.msaa
+	if m > 1 and weak == 1 and Settings.d.auto_res: m = 1
+	var want: Viewport.MSAA = {2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}.get(m, Viewport.MSAA_DISABLED)
+	if view.msaa_3d != want: view.msaa_3d = want
+	pic.material.set_shader_parameter("smoothing", m == 1)
+func _reach():
+	for t in world.terrains: t.split = Settings.d.detail * (0.75 if eased else 1.0); t.cam_at = Vector3.INF
+	for s in world.forests: s.reach = Settings.d.trees * (0.65 if eased else 1.0); s.visible = Settings.d.trees > 0
 var roll := randi()              # this flight's luck with the weather: drawn in the menu, so what you see there is what you fly in
 var same := "Clear"; var same_wind := Vector3.ZERO          # the weather and its wind when it is the same everywhere
 ## The weather of a new flight that starts at place `at`.
@@ -143,7 +184,8 @@ func next_weather():
 	same = "Clear"; same_wind = Vector3.ZERO; var k := Weather.KIND.keys(); sky.choose(k[(k.find(sky.kind) + 1) % k.size()]); hud.say({"Clear": "The sky is clearing", "Rain": "Rain is coming", "Storm": "A storm is coming"}[sky.kind], 3)
 func _scale():
 	var s := clampf(Settings.d.height / float(maxi(get_window().size.y, 1)), 0.2, 1.0) * scale_k
-	if absf(get_viewport().scaling_3d_scale - s) > 0.004: get_viewport().scaling_3d_scale = s
+	var want := Vector2i((Vector2(get_window().size) * s).round()).max(Vector2i(16, 16))
+	if view.size != want: view.size = want; pic.material.set_shader_parameter("crisp", clampf((1.0 - s) * 0.4, 0.0, 0.14))
 
 func spawn():
 	Settings.route(); var d: Dictionary = Settings.d
@@ -217,7 +259,7 @@ func start():
 	if job: job = Missions.new(job.i)
 	free_land = null if job else Missions.free_flight()
 	if state != MENU: roll = randi()          # flying again: new weather
-	get_tree().paused = false; state = FLY; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
+	get_tree().paused = false; state = FLY; settle = 1.5; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
 	for m in [job, free_land]: if m: m.pax = pax; m.atc = atc; m.others = others.tr
 	if job: hud.say(job.def.text, 9)
 	elif pax.count > 0 and Settings.d.hints: hud.say("%d passengers on board, %.1f tonnes" % [pax.count, pax.weight() / 1000.0], 5)
@@ -750,11 +792,11 @@ func _process(dt: float):
 		since_crash += dt
 		if dmg.on: p0 = dmg.pos; p1 = p0; q0 = dmg.q; q1 = q0          # the body tumbles on
 		if since_crash > (5.0 if f.crashed != "" else 1.6) and menu.page == "": menu.show_page("crash", _why()); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# high up, only the plane stops casting: switching the light's shadow off would rebuild shaders mid-flight
-	model.cast(f.agl < (420.0 if model.casting else 380.0))
+	model.cast(Settings.d.shadows and f.agl < (420.0 if model.casting else 380.0))          # high up nobody can see its shadow
 	var beam := model.landing; world.sea_mat.set_shader_parameter("beam", beam.light_energy if beam.visible else 0.0)
 	if beam.visible: world.sea_mat.set_shader_parameter("beam_at", beam.global_position); world.sea_mat.set_shader_parameter("beam_dir", -beam.global_basis.z); world.sea_mat.set_shader_parameter("beam_cos", Vector2(cos(deg_to_rad(beam.spot_angle)), cos(deg_to_rad(beam.spot_angle * 0.6))))
 	if state == FLY and Settings.d.time_moves: world.time = fposmod(world.time + dt, Day.FULL)
+	if state == MENU: warm.step(dt)
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
@@ -769,10 +811,16 @@ func _process(dt: float):
 		if cabin: cabin.transform = Transform3D(pit.basis, cam.position - q * (f.s.eye + lean) * Cockpit.K); pit.visible = cabin.refresh(dt, f.s.eye + lean, Basis(q).inverse())
 		if pit.visible: pit.refresh(dt)
 	if state == FLY:
-		snd.update(f, c); snd.rain(sky.falling(), 2 if cabin else 1 if c else 0, f.V); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
+		_hear(dt); snd.rain(sky.falling(), 2 if cabin else 1 if c else 0, f.V); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
 		hud.clock = Day.text(world.time); hud.job = "" if job == null else "%s   %s" % [job.def.name, Missions.clock(job.left())]; hud.late = job != null and job.left() < 60.0; hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else _handover() if pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0 else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.ap_warn = pilot != null and pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0; hud.damage = f.damage_text(); hud.tick(dt)
+	elif state == REPLAY: _hear(dt * show_v if show_on else 0.0)
 	_pace(dt)
+## The engines: from the plane when we fly along, from the ground when the camera stands there.
+func _hear(dt: float):
+	var ground: bool = CAMS[cam_i] == "tower"
+	if state == REPLAY and (blown or not show_on): snd.quiet(); return
+	snd.update(f, inside(), dt, cam.global_position if ground else null, cam.global_basis.x)
 
 func _camera(dt: float, pos: Vector3, q: Quaternion):
 	var R: float = f.s.chase * zoom; var near := 2.0; var fov: float = 60.0 if state == MENU else Settings.d.fov_out; look_idle += dt
@@ -855,17 +903,26 @@ func _hints():
 	if pilot and f.s.pit == "airliner" and not walked and f.agl > 150.0 and not pilot.hands_over(): h = "Press %s to stand up and walk around the plane" % K.call("stand")
 	hud.hint = h if cabin == null else ""
 
-## Trades picture resolution for speed, between 60% and 100% of the chosen height.
+## Keeps the frame rate at 35 or more: trades picture height for speed, and when that is not enough, how far trees and ground detail reach.
+## Looks four times a second and aims for 40 to 43. One slow look can be a hiccup, two in a row (or one very slow) are answered by as much as it
+## takes. Sharper again when there is room; if that turns out too slow at once, the next try waits longer, so the picture does not pump.
+## The first moments of a flight and pauses of the graphics driver (over 0.2 s) say nothing about the speed and are left out.
+const LEAST := 0.62              # the smallest share of the chosen picture height
+var settle := 0.0; var rest := 5; var tried := 99      # seconds still to ignore; looks to wait before a sharper try; looks since the last try
 func _pace(dt: float):
-	ft += dt; ft_n += 1
-	if ft < 0.5: return
-	var avg := ft / ft_n; hud.fps = 1.0 / avg; ft = 0.0; ft_n = 0
-	if Settings.d.auto_res:
-		# change rarely: every change costs a small hitch
-		var goal := 1.0 / 30.0 if Settings.d.fps == 30 else 1.0 / 40.0
-		slow_n = slow_n + 1 if avg > goal * 1.06 else 0
-		fast_n = fast_n + 1 if avg < goal * 0.78 or (Settings.d.fps == 30 and avg < goal * 1.01) else 0
-		if slow_n >= 3: scale_k = maxf(scale_k - 0.1, 0.6); slow_n = 0
-		elif fast_n >= 12: scale_k = minf(scale_k + 0.1, 1.0); fast_n = 0
-	else: scale_k = 1.0
+	settle = maxf(settle - minf(dt, 0.2), 0.0)
+	if dt < 0.2: ft += dt; ft_n += 1
+	if ft < 0.25: return
+	var avg := ft / ft_n; ft = 0.0; ft_n = 0; hud.fps = lerpf(hud.fps, 1.0 / avg, 0.5) if hud.fps > 1.0 else 1.0 / avg
+	if not Settings.d.auto_res: scale_k = 1.0; _scale(); return
+	if settle > 0.0: return
+	var low: bool = Settings.d.fps == 30; var slow := 1.0 / (28.5 if low else 39.5); var quick := 1.0 / (29.8 if low else 43.5); tried += 1
+	slow_n = slow_n + 1 if avg > slow else 0
+	fast_n = fast_n + 1 if avg < quick else 0
+	if slow_n >= 2 and scale_k < 0.88 and not eased: eased = true; _reach(); slow_n = -4          # on a warm Mac the processor is the slow part: fewer things help it, a smaller picture does not
+	elif (slow_n >= 2 or avg > slow * 1.12) and scale_k > LEAST:
+		if tried < 8: rest = mini(rest * 2, 80)
+		scale_k = maxf(scale_k * clampf(1.0 - (1.0 - slow / avg) * 0.8, 0.86, 0.97), LEAST); fast_n = 0; slow_n = 0
+	elif eased and scale_k >= 1.0 and fast_n >= 60: eased = false; _reach(); fast_n = 0
+	elif fast_n >= (2 if avg < quick * 0.75 else rest) and scale_k < 1.0: scale_k = minf(scale_k + (0.08 if avg < quick * 0.75 else 0.04), 1.0); fast_n = 0; tried = 0
 	_scale()

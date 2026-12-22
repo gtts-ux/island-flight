@@ -54,6 +54,15 @@ func _ready():
 		if not a[0] in ["--pit", "--ring"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
 	elif a[0] == "--race": await race(a[1], int(a[2]), int(a[3]))
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
+	elif a[0] == "--pauses": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.run()
+	elif a[0] in ["--fps", "--parts", "--views", "--levels", "--edges", "--parked"]:
+		var t = load("res://tests/bench.gd").new(); t.main = main; add_child(t)
+		if a[0] == "--parts": await t.parts(a[1], a[2])
+		elif a[0] == "--levels": await t.levels(a[1])
+		elif a[0] == "--parked": await t.parked(a[1])
+		elif a[0] == "--edges": await t.edges(a[1], a[2])
+		elif a[0] == "--views": await t.views(a[1], a[2] if a.size() > 2 else "")
+		else: await t.run(a[1].split(","), a[2].split(",") if a.size() > 2 and a[2] != "all" else t.SCENES.keys(), float(a[3]) if a.size() > 3 else 12.0, "fixed" in a)
 	get_tree().quit()
 func snap(p: String):
 	await RenderingServer.frame_post_draw
@@ -429,7 +438,7 @@ func back(dir: String):
 ## Frame time at night in the 747, lights on and off, and while walking
 func ms(nm: String):
 	await wait(1.5); var a := Time.get_ticks_usec(); for k in 150: await get_tree().process_frame
-	print("%-34s %.1f ms  (%d px high)" % [nm, (Time.get_ticks_usec() - a) / 150000.0, int(get_viewport().scaling_3d_scale * get_window().size.y)])
+	print("%-34s %.1f ms  (%d px high)" % [nm, (Time.get_ticks_usec() - a) / 150000.0, main.view.size.y])
 ## What a change of light costs: the longest frames while the clock runs, for each way of updating the sky.
 func hitch():
 	fly_start("b737", "Runway"); Settings.d.merge(Settings.PRESETS.Medium, true); Settings.d.auto_res = false; Settings.d.fps = 999; Settings.d.fullscreen = true; main.apply(); await wait(2.0)
@@ -449,6 +458,7 @@ func jobs(dir: String):
 	main.go_menu(); await wait(0.2); ok(main.job == null and main.f.s.short == "Fighter" and Settings.d.plane == "f16" and Settings.d.airport == 3 and Settings.d.tod == "Sunset", "your own flight is untouched"); print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Replay after a landing, from the pause menu and after a crash: same places as before, and the flight goes on untouched.
 func replay(dir: String):
+	if "crash" in OS.get_cmdline_user_args(): fly_start("f16", "Air"); await wait(2.0); await _replay_crash(dir); print("FAILED %d" % bad if bad else "ALL PASSED"); return          # only the last part
 	fly_start("b737", "Approach"); main.others.tr.all[1].along = 3000.0; await wait(0.4); main.ap_land = true; main.toggle_ap(); var t := 0.0; var seen := []
 	while main.pilot and t < 150.0: await get_tree().physics_frame; t += 1.0 / 120.0; seen.append([main.f.pos, main.f.q, main.f.gear, main.f.flap])
 	await wait(0.5); var f = main.f; ok(f.contact > 0 and f.V < 2.0, "landed, recorded %.1f s" % main.film.length())
@@ -462,10 +472,11 @@ func replay(dir: String):
 	for c in 3: main.show_t = maxf(main.film.length() - 34.0, 1.0) + c * 1.5; main.show_on = true; main.show_v = 0.5; await wait(1.0); await snap("%s/r_%d.jpg" % [dir, c]); main.next_show_cam()
 	main.end_replay(); ok(main.state == main.FLY and main.f == f and was[0].distance_to(f.pos) < 0.05 and main.cam_i == was[5] and absf(main.world.time - was[4]) < 0.2, "back where we were"); await wait(0.5); ok(f.crashed == "" and f.V < 2.0, "and the plane still stands, %.1f m/s" % f.V)
 	fly_start("f16", "Air"); await wait(4.0); f = main.f; main.pause(true); was = [f.pos, f.q, f.vel]; main.replay(); await wait(1.5); ok(main.show_t > 1.0, "plays from the pause menu"); main.end_replay(); ok(f.pos == was[0] and f.q == was[1] and f.vel == was[2] and get_tree().paused and main.menu.page == "pause", "still paused at the same moment"); main.pause(false); await wait(1.0); ok(f.crashed == "" and f.pos.distance_to(was[0]) > 100.0, "flies on")
-	f.place(Vector3(0, 60, 9000), 90, 150.0); f.vel.y = -40.0; main.p0 = f.pos; main.p1 = f.pos
+	await _replay_crash(dir); print("FAILED %d" % bad if bad else "ALL PASSED")
+func _replay_crash(dir: String):
+	var f = main.f; f._crash("Hit the ground")          # not a dive into the sea: that is a wreck, and the plane stays in sight
 	while main.state == main.FLY: await wait(0.1)
-	await wait(2.0); ok(main.menu.page == "crash", "crashed: " + f.crashed); main.replay(); main.show_t = main.film.length() - 1.0; await wait(0.3); ok(main.model.visible and not main.blown, "the plane is back"); await wait(1.0); await snap(dir + "/r_crash.jpg"); ok(main.blown and not main.model.visible, "and crashes again"); main.end_replay(); await wait(0.3); ok(main.menu.page == "crash" and main.state == main.CRASHED, "back at the crash menu")
-	print("FAILED %d" % bad if bad else "ALL PASSED")
+	await wait(5.5); ok(main.menu.page == "crash", "crashed: " + f.crashed); main.replay(); main.show_t = main.film.length() - 1.0; await wait(0.3); ok(main.model.visible and not main.blown, "the plane is back"); await wait(1.0); await snap(dir + "/r_crash.jpg"); ok(main.blown and not main.model.visible, "and crashes again: %.2f of %.2f s, blown %s, plane visible %s" % [main.show_t, main.film.length(), main.blown, main.model.visible]); main.end_replay(); await wait(0.3); ok(main.menu.page == "crash" and main.state == main.CRASHED, "back at the crash menu")
 ## The plane has to be there again after a crash replay was closed at its very end, on every way out of the crash menu:
 ## godot --headless --path . -- --ghost
 func ghost():
@@ -606,7 +617,7 @@ func bench(mins: float, only: String):
 			var a := Time.get_ticks_usec(); await get_tree().process_frame; var d := (Time.get_ticks_usec() - a) / 1e6
 			if d > 0.05:
 				slow += 1; if d > 0.1: print("   hitch %.0f ms at %.1f s, %s, process %.0f ms, physics %.0f ms, tiles %d" % [d * 1000, t, main.pilot.phase if main.pilot else "-", Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, main.world.forests.reduce(func(n, x): return n + x.tiles.size(), 0)])
-			t += d; fr.append(d); sc += get_viewport().scaling_3d_scale * get_window().size.y
+			t += d; fr.append(d); sc += main.view.size.y
 			per += d; pn += 1
 			if per > 60.0: print("   %s minute %d: %.1f fps, phase %s" % [p, int(t / 60.0), pn / per, main.pilot.phase if main.pilot else "-"]); per = 0.0; pn = 0
 		fr.sort(); var n := fr.size(); var w := fr.slice(int(n * 0.99)); var s := 0.0
@@ -647,7 +658,7 @@ func keys(dir: String):
 		await tap("pause"); var h: Vector3 = f.pos; await wait(0.5); say(get_tree().paused and f.pos == h and main.menu.page == "pause", "pause freezes the flight"); await tap("pause"); await wait(0.2); say(not get_tree().paused, "resume")
 		key("pitch_down", true); t = 0.0
 		while f.crashed == "" and t < 60: await wait(0.2); t += 0.2
-		key("pitch_down", false); await wait(2.0); say(f.crashed != "" and main.menu.page == "crash", "dive ends in: " + f.crashed)
+		key("pitch_down", false); await wait(5.6); say(f.crashed != "" and main.menu.page == "crash", "dive ends in: " + f.crashed)
 		await tap("restart"); await wait(0.3); say(main.state == main.FLY and main.f.crashed == "" and main.f.contact > 0, "restart")
 	await carrier(dir)
 	var c := ConfigFile.new(); Settings.put("volume", 0.35); say(c.load(Settings.path) == OK and c.get_value("settings", "volume") == 0.35, "settings saved to disk")

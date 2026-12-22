@@ -33,4 +33,4 @@ func run():
 	await fr.call("- airports"); main.model.visible = false; await fr.call("- plane")
 	main.world.ocean.visible = false; await fr.call("- ocean")
 	for t in main.world.terrains: t.visible = false
-	await fr.call("- terrain"); get_viewport().scaling_3d_scale = 0.3; await fr.call("sky only, tiny")
+	await fr.call("- terrain"); main.view.size /= 3; await fr.call("sky only, tiny")

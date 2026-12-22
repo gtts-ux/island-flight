@@ -12,7 +12,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	f.place(Vector3(0, alt, 0), 90, v); f.gear_down = false; f.gear = 0.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 5.0
 	return [f, Assist.new()]
 func _ready():
-	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); get_tree().quit(1 if bad else 0); return
+	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); _motors(); get_tree().quit(1 if bad else 0); return
 	if "water" in OS.get_cmdline_user_args(): _water(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "damage" in OS.get_cmdline_user_args(): _damage(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "ship" in OS.get_cmdline_user_args(): _carrier(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
@@ -97,7 +97,7 @@ func _ready():
 	if one.size():          # on lines of their own: behind `if "conc" in one:` they ran for Concorde alone, and one plane's test went on to do all of them
 		if "conc" in one: _mach2()
 		print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
-	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _carrier(); _damage()
+	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _motors(); _carrier(); _damage()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -223,6 +223,32 @@ func _boom():
 		var a := Assist.new(); a.was_ground = false; b.reset(g); var c := 0; var m := 0.0
 		for i in 120 * 120: a.update(g, 0, 0, 0, DT); g.step(DT); c += int(b.update(g, null, DT) == "now"); m = maxf(m, g.mach)
 		ok(c == 1 and m > 1.1, "%s in level flight: %d bang, reaches Mach %.2f" % [id, c, m])
+## Every plane's own engine sound, and what a listener on the ground hears of a plane flying past.
+func _motors():
+	print("Engine sounds"); var kinds := {}; var full := {}
+	for id in Specs.ALL: kinds[Specs.ALL[id].get("sound", "")] = kinds.get(Specs.ALL[id].get("sound", ""), []) + [id]
+	ok(kinds.keys().all(func(k): return Sound.ENGINES.has(k)) and kinds.size() == 9, "every plane has a voice, %d different ones: %s" % [kinds.size(), kinds])
+	for k in Sound.ENGINES:
+		for l in Sound.ENGINES[k]: if Sound.stream(l).data.size() < 100000: ok(false, "loop %s is missing" % l)
+		full[k] = Sound.engine(k, 1.0, 1.0, 1.0); var idle := Sound.engine(k, 0.2, 0.0, 1.0); var off := Sound.engine(k, 0.0, 0.0, 0.0); var sum := func(e: Dictionary) -> float: return e.values().reduce(func(a, x): return a + x[0], 0.0)
+		if sum.call(full[k]) < sum.call(idle) * 1.8 or sum.call(off) > 0.001: ok(false, "%s: idle %.2f, full power %.2f, engines off %.2f" % [k, sum.call(idle), sum.call(full[k]), sum.call(off)])
+	ok(Sound.engine("heavy", 0.7, 0.0, 1.0).buzz[0] < 0.03 and full.heavy.buzz[0] > 0.3, "the 747 buzzes only near take-off power")
+	ok(Sound.engine("concorde", 1.0, 0.0, 1.0).crackle[0] == 0.0 and full.concorde.crackle[0] > full.fighter.crackle[0] and full.concorde.crackle[1] < full.fighter.crackle[1], "reheat crackles, Concorde's deeper and louder than a fighter's")
+	# a plane passes 100 m beside the listener at 150 m/s, then at 500 m/s
+	for v in [150.0, 500.0]:
+		var was := []; var t := 0.0; var first := -1.0; var got := []; var loud := []
+		while t < 24.0:
+			var x: float = -1800.0 + v * t; was.append([t, Vector3(x, 0, 0), Vector3(v, 0, 0), 1.0, 0.0, 1.0]); if was.size() > 1500: was.pop_front()
+			var h := Sound.heard(was, t, Vector3(0, 0, 100))
+			if h.size(): got.append([t, h[1], h[0], x]); if first < 0.0: first = x
+			t += 1.0 / 60.0
+		var near: Array = got.reduce(func(a, b): return b if b[2] < a[2] else a)
+		if v < 343.0: ok(got[0][1] > 1.6 and got[-1][1] < 0.72 and absf(near[1] - 1.0) < 0.05 and near[3] > 30.0, "passing at 150 m/s: pitch %.2f coming, %.2f going, %.2f when loudest, and then the plane is already %.0f m past" % [got[0][1], got[-1][1], near[1], near[3]])
+		else: ok(first > 0.0, "at Mach 1.5 nothing is heard until it is %.0f m past" % first)
+	var far := Sound.heard([[0.0, Vector3(686, 0, 0), Vector3.ZERO, 1.0, 0.0, 1.0], [1.9, Vector3(686, 0, 0), Vector3.ZERO, 0.5, 0.0, 1.0]], 2.05, Vector3.ZERO); ok(far.size() and far[2][3] == 1.0, "686 m away you still hear the power of two seconds ago")
+	var s := Sound.new(); add_child(s); var f := FlightModel.new(Specs.ALL.conc, func(_x, _z): return 0.0); f.place(Vector3(0, 300, 0), 90, 200.0); f.n1 = 1.0; f.ab = 1.0
+	s.update(f, false, 0.02); var a: float = s.mix.olympus; s.update(f, true, 0.02); ok(s.mix.crackle > 0.4 and s.mix.olympus < a and s.mix.prop == 0.0, "in the cockpit it is quieter"); s.quiet(); ok(Sound.LOOPS.all(func(l): return s.mix[l] == 0.0 and s.p[l].stream_paused), "quiet means quiet"); s.queue_free()
+
 ## Scripted descents and every warning, against what the voice really said.
 func _voice():
 	print("Voice"); var v := Voice.new(); add_child(v); var f := FlightModel.new(Specs.ALL.b737, func(_x, _z): return 0.0)

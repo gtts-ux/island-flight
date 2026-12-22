@@ -4,11 +4,13 @@ signal changed
 const PRESETS := {
 	"Low": {height = 600, auto_res = true, shadows = false, trees = 700, msaa = 0, detail = 1.2, clouds = true, traffic_range = 3000, damage = 0},
 	"Medium": {height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true, traffic_range = 5000, damage = 1},
-	"High": {height = 1080, auto_res = true, shadows = true, trees = 2000, msaa = 2, detail = 2.0, clouds = true, traffic_range = 8000, damage = 2},
-	"Ultra": {height = 2160, auto_res = false, shadows = true, trees = 2900, msaa = 4, detail = 2.8, clouds = true, traffic_range = 12000, damage = 3},
+	"High": {height = 1080, auto_res = true, shadows = true, trees = 2000, msaa = 1, detail = 1.8, clouds = true, traffic_range = 8000, damage = 2},
+	"Ultra": {height = 2160, auto_res = true, shadows = true, trees = 2900, msaa = 4, detail = 2.2, clouds = true, traffic_range = 12000, damage = 3},
 }
 # Every preset also sets traffic_range (metres: other planes farther away are not drawn, but still fly) and
 # damage (crash detail, see DamageLevel: 0 simple .. 3 full).
+# msaa: 0 off, 1 the game's own filter (ui/smooth.gdshader), 2 and 4 the graphics card's. With auto_res on, a small graphics chip
+# gets the filter instead of 2 and 4: there they cost up to 16 ms a frame. detail: ground triangles get no finer to the eye above 2.2.
 const GRAPHICS := ["height", "auto_res", "shadows", "trees", "msaa", "detail", "clouds", "traffic_range", "damage"]
 const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
@@ -50,6 +52,8 @@ func _ready():
 			if not keys.has(a): keys[a] = ACTIONS[a][1] if not ACTIONS[a][1] in keys.values() else 0
 	else:
 		for a in ACTIONS: keys[a] = ACTIONS[a][1]
+	if PRESETS.has(d.preset): d.merge(PRESETS[d.preset], true)          # an update may have changed a preset or added to it
+	else: d.detail = {2.0: 1.8, 2.8: 2.2}.get(d.detail, d.detail)
 	if not Specs.ALL.has(d.plane): d.plane = DEFAULTS.plane
 	if not Livery.ALL.has(d.livery): d.livery = DEFAULTS.livery
 	if not Day.START.has(d.tod): d.tod = DEFAULTS.tod

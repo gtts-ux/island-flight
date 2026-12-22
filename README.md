@@ -137,6 +137,15 @@ The voice calls your height above the ground or sea in feet (1000, 500, 400, 300
 A stall is a horn, overspeed is a clacker, and take-off speed, your landing, autopilot off and hook down are chimes.
 The WARNING button silences the current warning. Settings > Game turns the voice off or changes its volume. The horn, clacker and chimes stay on.
 
+## Engine sounds
+Every kind of plane has its own voice: a deep rumble and a buzz at take-off power for the 747 and A380, a howl for the fighters, a hard roar with crackling reheat for Concorde and the Blackbird, a soft whine for the smaller airliners, and propellers for the seaplanes.
+Press C for the ground view to hear a fly-by: the sound arrives late, rises as the plane comes, drops once it has passed, and moves from one side to the other. The replay has sound too, so you can fly past first and listen after.
+
+## Speed and picture quality
+Settings > Graphics. On High and Ultra the game keeps itself above 35 fps: when a scene is too much for the Mac it draws the picture a little smaller, and then trees and ground detail a little less far. "Lower it when fps drops" turns that off.
+"Smooth edges: Fast" is the game's own filter. 2x and 4x look a little better but cost a lot on small graphics chips, so with the automatic help on, Macs with Intel graphics use Fast instead.
+For the first 20 seconds or so after starting the game the menu can stutter: the graphics driver gets everything ready then, so it does not stop the picture in the air.
+
 ## Sonic boom
 The fighter and the Blackbird bang when they pass Mach 1, with a cloud around the plane. Inside it is a thump. In the ground view the bang arrives late.
 It can happen again after slowing down below Mach 0.95.
@@ -160,7 +169,7 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `world/city.gd` builds Meridian City, its street lamps and the cars on its roads
-- `tools/bake.cpp` makes the islands and sounds in `baked/`. `bake baked e` makes only the big island
+- `tools/bake.cpp` makes the islands and sounds in `baked/`. `bake baked e` makes only the big island, `bake baked voices` only the engine sounds
 - `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
 - `tools/bake_weather.py` makes the rain and thunder sounds
 - `tools/fg_voice.py` converts the voice recordings in `audio/flightgear/`
@@ -177,6 +186,10 @@ godot --path . -- --clicks      # uses every cockpit control
 godot --path . -- --mouse
 godot --path . -- --trip
 godot --path . -- --bench 1 Medium      # CHASE=1 flies it in 3rd person, HUB=1 over the city
+godot --path . -- --fps High,Ultra     # frame rate in ten fixed scenes: no half second may fall under 35. Also: --fps Ultra city,storm 6 fixed
+godot --path . -- --parts Ultra city   # what each part of that scene costs
+godot --path . -- --views /tmp     # a picture of every scene, to compare before and after a change
+godot --path . -- --pauses         # every step from the menu into flights, and how long the picture stops
 godot --path . -- --gui /tmp       # every menu page and the instruments in three window sizes
 godot --path . -- --cost city      # what each part of the picture costs
 godot --path . -- --sweep            # every plane started everywhere in every way

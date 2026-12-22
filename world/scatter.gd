@@ -6,19 +6,24 @@ var idx := 0
 var dens: PackedByteArray
 var palms := false; var snowy := false
 var gone := Vector2i(-999, 0); var tiles := {}            # tile -> its tree nodes, or [] while they are being planted
-var meshes := []
+var meshes := []                 # for each kind of tree: near, farther
+var far_mesh: ArrayMesh          # for both, far away
 var jobs := []
 var last := Vector3i(-999, 0, 0)
-var mat := ShaderMaterial.new()
+var mat := ShaderMaterial.new(); var mat_off := ShaderMaterial.new()          # mat_off: for trees too far away for the plane's shadow to fall on them
 var reach := 1200.0: set = _set_reach
-func _set_reach(v): reach = v; mat.set_shader_parameter("range_end", v)
+func _set_reach(v): reach = v; mat.set_shader_parameter("range_end", v); mat_off.set_shader_parameter("range_end", v)
 
+static var off: Shader
 func setup(i: int):
 	idx = i
 	dens = FileAccess.get_file_as_bytes("res://baked/%s_forest.bin" % Map.ISLANDS[i].id)
 	mat.shader = load("res://world/tree.gdshader"); mat.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
+	if off == null: off = Shader.new(); off.code = mat.shader.code.replace("render_mode ", "render_mode shadows_disabled, ")
+	mat_off.shader = off; mat_off.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	var m = Map.ISLANDS[i]; palms = m.has("palms"); snowy = m.has("snow")
-	meshes = [_palm(), _leafy()] if palms else [_leafy(), _conifer()]
+	meshes = [[_palm(), _palm(6, 2)], [_leafy(), _leafy_far(4)]] if palms else [[_leafy(), _leafy_far(4)], [_conifer(), _conifer_far(4)]]
+	far_mesh = _palm(4, 1) if palms else _conifer_far(3) if snowy else _leafy_far(3)
 
 func _mesh(v, n, c, ix) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
@@ -39,27 +44,33 @@ func _lathe(prof: Array, seg: int, wob: float) -> ArrayMesh:
 	return _mesh(v, n, c, ix)
 func _leafy() -> ArrayMesh: return _lathe([[0.04, 0.0, 0.0, 0.4], [0.05, 0.2, 0.0, 0.4], [0.42, 0.32, -0.6, 0.5], [0.5, 0.58, 0.1, 0.9], [0.33, 0.86, 0.8, 1.15], [0.02, 1.0, 2.0, 1.25]], 6, 0.16)
 func _conifer() -> ArrayMesh: return _lathe([[0.04, 0.0, 0.0, 0.35], [0.28, 0.14, -0.3, 0.5], [0.13, 0.5, 0.4, 0.85], [0.19, 0.5, 0.3, 0.7], [0.0, 1.0, 0.6, 1.15]], 6, 0.08)
+# From half a kilometre away a tree is a few pixels wide: fewer corners, a little wider so the forest looks as full.
+func _leafy_far(seg: int) -> ArrayMesh: var w := 1.06 if seg == 4 else 1.16; return _lathe([[0.05, 0.1, -0.2, 0.42], [0.50 * w, 0.52, 0.0, 0.84], [0.30 * w, 0.88, 0.9, 1.17]] + ([[0.0, 1.0, 2.0, 1.25]] if seg == 4 else [[0.0, 0.99, 2.0, 1.25]]), seg, 0.10)
+func _conifer_far(seg: int) -> ArrayMesh: var w := 1.06 if seg == 4 else 1.18; return _lathe([[0.27 * w, 0.12, 0.1, 0.55], [0.0, 1.0, 0.6, 1.15]], seg, 0.05)
 
 ## Bent-down leaves around the top of a thin trunk.
-func _palm() -> ArrayMesh:
+func _palm(leaves := 9, cuts := 3) -> ArrayMesh:
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
 	for j in 2:
 		for i in 5: var a := TAU * i / 5; var r := 0.030 - 0.012 * j; v.append(Vector3(cos(a) * r + 0.06 * j, 0.86 * j, sin(a) * r)); n.append(Vector3(cos(a), 0.2, sin(a)).normalized()); c.append(Color(1.5, 1.0, 1.2))
 	for i in 5: var b := (i + 1) % 5; ix.append_array([i, b, i + 5, b, b + 5, i + 5])
-	for k in 9:
-		var a := TAU * k / 9.0 + 0.3 * (k % 2); var d := Vector3(cos(a), 0, sin(a)); var s := Vector3(-sin(a), 0, cos(a)) * 0.075; var o := Vector3(0.06, 0.86, 0); var b := v.size()
+	for k in leaves:
+		var a := TAU * k / leaves + 0.3 * (k % 2); var d := Vector3(cos(a), 0, sin(a)); var s := Vector3(-sin(a), 0, cos(a)) * 0.075 * sqrt(9.0 / leaves); var o := Vector3(0.06, 0.86, 0); var b := v.size()
 		var up := 0.10 if k % 2 else 0.02
-		for p in [[0.0, 0.0, 0.3], [0.20, 0.07 + up, 1.0], [0.40, 0.01 + up, 0.8], [0.52, -0.16 + up, 0.1]]:
+		var line := [[0.0, 0.0, 0.3], [0.20, 0.07 + up, 1.0], [0.40, 0.01 + up, 0.8], [0.52, -0.16 + up, 0.1]]
+		for p in (line if cuts == 3 else [line[0], [0.24, 0.07 + up, 1.0], line[3]] if cuts == 2 else [[0.0, 0.02, 0.7], [0.50, -0.06 + up, 0.7]]):
 			for e in [-1.0, 1.0]: v.append(o + d * p[0] + Vector3(0, p[1], 0) + s * e * p[2]); n.append((Vector3.UP + d * 0.4).normalized()); c.append(Color.WHITE * (0.6 + p[0] * 1.3))
-		for q in 3: var m := b + q * 2; ix.append_array([m, m + 1, m + 2, m + 1, m + 3, m + 2, m, m + 2, m + 1, m + 1, m + 2, m + 3])
+		for q in cuts: var m := b + q * 2; ix.append_array([m, m + 1, m + 2, m + 1, m + 3, m + 2, m, m + 2, m + 1, m + 1, m + 2, m + 3])
 	return _mesh(v, n, c, ix)
 
 func update(cam: Vector3):
 	if not jobs.is_empty() and WorkerThreadPool.is_task_completed(jobs[0][0]):
-		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); if tiles.has(j[2]): tiles[j[2]] = _show(j[1])
+		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); if tiles.has(j[2]): tiles[j[2]] = _show(j[1], j[2])
 	var o := Map.origin(idx); var cx := floori((cam.x - o.x) / T); var cz := floori((cam.z - o.y) / T)
 	var r := ceili(reach / T); var top := int(Map.size(idx) / T) - 1
-	if Vector2i(cx, cz) != gone: gone = Vector2i(cx, cz); _forget(cx, cz, r)          # also when flying away from the island
+	if Vector2i(cx, cz) != gone:
+		gone = Vector2i(cx, cz); _forget(cx, cz, r)          # also when flying away from the island
+		for k in tiles: for n in tiles[k]: _simplify(n, k)
 	if cx < -r or cz < -r or cx > top + r or cz > top + r: return
 	if cx == last.x and cz == last.y and r == last.z: return
 	if reach <= 0.0 or cam.y > reach + 1500.0 or jobs.size() > 6: return
@@ -109,14 +120,23 @@ func _plant(tx: int, tz: int, o: Vector2, out: Array):
 			bufs[1 if con else 0].append_array(PackedFloat32Array([cs, 0, sn, wx, 0, s, 0, h - 0.6, -sn, 0, cs, wz, col.r * 1.35, col.g * 1.35, col.b * 1.35, 1]))
 	out[0] = bufs[0]; out[1] = bufs[1]
 
-func _show(out: Array) -> Array:
+## How far a tile is decides how its trees are drawn. Tiles are 384 m wide. Near ones have a group for each kind of tree, with a fine or a plain
+## mesh; from 1.5 km on both kinds are one group with one very plain mesh, which halves the number of things to draw.
+func _simplify(n: MultiMeshInstance3D, k: Vector2i):
+	var d := maxi(absi(k.x - gone.x), absi(k.y - gone.y)); var t: int = n.get_meta("tree"); n.visible = (d > 3) == (t == 2)
+	if t == 2: return
+	var m: ArrayMesh = meshes[t][0 if d <= 1 else 1]
+	if n.multimesh.mesh != m: n.multimesh.mesh = m
+	n.material_override = mat if d <= 1 else mat_off
+func _show(out: Array, k: Vector2i) -> Array:
 	var made := []
-	for m in 2:
+	out.append(out[0] + out[1])          # both kinds together, for far away
+	for m in 3:
 		if out[m].is_empty(): continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = meshes[m]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = meshes[m][1] if m < 2 else far_mesh
 		mm.instance_count = out[m].size() / 16; mm.buffer = out[m]
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat_off
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = 3000.0
+		mi.visibility_range_end = 3000.0; mi.set_meta("tree", m); _simplify(mi, k)
 		add_child(mi); made.append(mi)
 	return made

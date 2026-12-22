@@ -22,7 +22,8 @@ func setup(parent: Node3D, i: int, bmat: Material):
 			if d < 520.0: _centre(c, d)
 			elif d < 1050.0: _offices(c, d)
 			else: _homes(c, d)
-	for k in parts: var mi: MeshInstance3D = parts[k].build(bmat); mi.visibility_range_end = FAR; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+	var wall: ShaderMaterial = bmat.duplicate(); wall.shader = Shader.new(); wall.shader.code = (bmat as ShaderMaterial).shader.code.replace("render_mode ", "render_mode shadows_disabled, ")          # no plane's shadow is looked for on the houses
+	for k in parts: var mi: MeshInstance3D = parts[k].build(wall); mi.visibility_range_end = FAR; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
 	_roads(parent, i)
 
 ## Puts the builder on the ground at c, metres from the city centre. False on a main road or in the sea.
