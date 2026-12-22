@@ -4,7 +4,7 @@ extends Cockpit
 # The plane's skin is hidden from here, so the white nose in front and the back of the hull are drawn too.
 const CX := 0.42          # middle of the plane, seen from the pilot's head
 const WALL := Color(0.150, 0.190, 0.215, 0.9); const LINING := Color(0.235, 0.280, 0.300, 0.7); const PANEL := Color(0.092, 0.122, 0.145, 0.9); const FRAME := Color(0.105, 0.135, 0.155, 0.9)
-const PAD := Color(0.014, 0.014, 0.016, 0.7); const CREAM := Color(0.54, 0.46, 0.30, 0.7); const WOOD := Color(0.085, 0.035, 0.012, 0.4); const CURTAIN := Color(0.035, 0.060, 0.115, 0.6)
+const PAD := Color(0.014, 0.014, 0.016, 0.7); const CREAM := Color(0.44, 0.36, 0.22, 0.7); const WOOD := Color(0.085, 0.035, 0.012, 0.4); const CURTAIN := Color(0.035, 0.060, 0.115, 0.6)
 const HULL := Color(0.56, 0.56, 0.55, 0.9); const NAVY := Color(0.010, 0.045, 0.13, 0.9); const STRIPE := Color(0.50, 0.035, 0.02, 0.9)
 const FLOOR := -1.20; const DOORZ := 0.82; const BACK := 2.75
 
@@ -21,7 +21,7 @@ func _side(s: float, x: float, y: float, z: float) -> Vector3: return Vector3(CX
 ## Windscreen in two panes leaning back, a sliding window beside each pilot, a small one over the shoulder, the arched roof.
 func _shell():
 	var W := {col = FRAME, w = 0.019, r = 0.055, d = 0.011}
-	var mid0 := Vector3(CX, -0.150, -0.86); var mid1 := Vector3(CX, 0.350, -0.56)
+	var mid0 := Vector3(CX, -0.172, -0.86); var mid1 := Vector3(CX, 0.350, -0.56)
 	for s in [1.0, -1.0]:
 		var base := _side(s, -0.355, -0.205, -0.70); var top := _side(s, -0.290, 0.265, -0.44)
 		var slide_top := _side(s, -0.325, 0.275, 0.36); var slide_low := _side(s, -0.395, -0.255, 0.36)
@@ -45,12 +45,12 @@ func _shell():
 	# roof: it starts at the windscreen's upper edge and arches over to the doorway
 	var n := 14; var rows := [[]]
 	for i in n + 1: var t := 2.0 * i / n; rows[0].append(_side(1.0, -0.290, 0.265, -0.44).lerp(mid1, t) if t <= 1.0 else mid1.lerp(_side(-1.0, -0.290, 0.265, -0.44), t - 1.0))
-	rows.append(_arch(-0.10, -0.315, 0.272)); for z in [0.36, DOORZ]: rows.append(_arch(z, -0.325, 0.275))
+	rows.append(_arch(-0.10, -0.315, 0.266)); for z in [0.36, DOORZ]: rows.append(_arch(z, -0.325, 0.266))
 	sheet(rows, LINING, Vector3.DOWN); post(mid0, mid1, 0.010, FRAME)
 	for z in [-0.10, 0.40]: var a := _arch(z, -0.315, 0.264); tube(st, a, 0.010, FRAME, 8)
 	# the compass on the middle post
 	var c := Vector3(CX, 0.270, -0.590); st.pillow(Transform3D(Basis(), c), Vector3(0.085, 0.066, 0.055), BLACK, 0.55); plate(panel(c + Vector3(0, 0, 0.028), 0), 0, 0, 0.055, 0.028, IVORY, 0.001, 0.002); word(panel(c + Vector3(0, 0, 0.030), 0), 0, 0, "W  30  33", 0.011, Color(0.02, 0.02, 0.02))
-	st.quad([Vector3(-0.46, FLOOR, -0.90), Vector3(1.30, FLOOR, -0.90), Vector3(1.30, FLOOR, BACK), Vector3(-0.46, FLOOR, BACK)], Color(0.035, 0.040, 0.055, 0.5), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.76, -0.86)), Vector3(1.66, 0.94, 0.02), DARK)
+	st.quad([Vector3(-0.46, FLOOR, -0.90), Vector3(1.30, FLOOR, -0.90), Vector3(1.30, FLOOR, BACK), Vector3(-0.46, FLOOR, BACK)], Color(0.035, 0.040, 0.055, 0.5), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.76, -0.85)), Vector3(1.80, 0.96, 0.02), DARK)
 	walls = [[Vector3(-0.30, 0.30, -0.40), Vector3(1.14, 0.7, BACK)], [Vector3(-2, -2, -0.9), Vector3(-0.39, -0.27, BACK)], [Vector3(1.23, -2, -0.9), Vector3(3, -0.27, BACK)], [Vector3(-0.38, -0.34, -0.90), Vector3(1.22, -0.22, -0.66)], [Vector3(-2, -2, BACK - 0.03), Vector3(3, -0.05, BACK + 0.3)]]
 func _arch(z: float, x0: float, y0: float) -> Array:
 	return range(15).map(func(i): var t: float = i / 7.0 - 1.0; return Vector3(CX + t * (CX - x0), y0 + 0.165 * sqrt(maxf(1.0 - t * t * 0.96, 0.0)) - 0.03, z))
@@ -64,10 +64,11 @@ func _outside():
 		return Vector3(CX + signf(cs) * pow(absf(cs), e) * (q[2] + out), q[1] + signf(sn) * pow(absf(sn), e) * (q[3] + out) - eye.y, q[0] - eye.z)
 	var band := func(secs: Array, a0: float, a1: float, col: Color, out: float):
 		var rows := []
-		for q in secs: rows.append(range(9).map(func(i): return at.call(q, lerpf(a0, a1, i / 8.0), out)))
+		for q in secs: rows.append(range(17).map(func(i): return at.call(q, lerpf(a0, a1, i / 16.0), out)))
 		sheet(rows, col, Vector3.UP)
-	var nose := [[-4.10, -0.155, 0.87, 1.05, 2.45], [-4.40, -0.18, 0.84, 0.98, 2.4], [-4.90, -0.14, 0.73, 0.85, 2.3], [-5.40, -0.10, 0.62, 0.72, 2.2], [-5.80, -0.05, 0.48, 0.55, 2.15], [-6.10, 0.0, 0.32, 0.36, 2.1], [-6.35, 0.02, 0.001, 0.001, 2.0]]
-	band.call(nose, 0.0, PI, HULL, 0.0); band.call(nose.slice(0, 5), 1.34, PI - 1.34, Color(0.012, 0.014, 0.020, 0.9), 0.004)
+	# (the top is drawn flatter than the loft near the glass: with the real curve nothing of the nose would show over the panel)
+	var nose := []; for q in [[-0.86, -0.182, 0.865, 1.04, 2.44], [-1.10, -0.197, 0.83, 0.97, 2.4], [-1.60, -0.232, 0.73, 0.85, 2.3], [-2.10, -0.272, 0.62, 0.72, 2.2], [-2.50, -0.315, 0.48, 0.55, 2.15], [-2.80, -0.365, 0.32, 0.36, 2.1], [-3.05, -0.43, 0.001, 0.001, 2.0]]: nose.append([q[0] + eye.z, q[1] - q[3] + eye.y, q[2], q[3], q[4]])
+	band.call(nose, 0.0, PI, HULL, 0.0); band.call(nose.slice(0, 5), 1.34, PI - 1.34, Color(0.010, 0.012, 0.018, 1.0), 0.008)
 	for k in [0.0, PI]: var d := 1.0 if k == 0.0 else -1.0; band.call(nose.slice(0, 6), k + d * 0.20, k + d * 0.34, STRIPE, 0.004)
 	# the mooring hatch and cleat on the bow
 	var h: Vector3 = at.call(nose[3], PI * 0.5, 0.008); st.box(Transform3D(Basis(Vector3.RIGHT, -0.16), h), Vector3(0.20, 0.004, 0.26), NAVY); pipe([h + Vector3(-0.06, -0.06, -0.30), h + Vector3(-0.03, -0.03, -0.30), h + Vector3(0.03, -0.03, -0.30), h + Vector3(0.06, -0.06, -0.30)], 0.010, STEEL)
@@ -82,14 +83,14 @@ func _panel():
 	cutout(p, pts, PANEL, 0.02)
 	tube(st, range(17).map(func(i): var x: float = -0.79 + 1.58 * i / 16.0; return p * Vector3(x, arch.call(x) + 0.004, 0.020)), 0.026, PAD, 12)
 	for x in [-0.58, -0.40, -0.22, 0.22, 0.40, 0.58]: pipe([p * Vector3(x, arch.call(x) + 0.026, 0.021), p * Vector3(x, arch.call(x) - 0.020, 0.040)], 0.0016, Color(0.05, 0.05, 0.055, 0.7), 6)          # stitches
-	var rows := [[], []]; var front := [Vector3(-0.355, -0.205, -0.70), Vector3(CX, -0.150, -0.86), Vector3(2.0 * CX + 0.355, -0.205, -0.70)]
+	var rows := [[], []]; var front := [Vector3(-0.355, -0.205, -0.70), Vector3(CX, -0.172, -0.86), Vector3(2.0 * CX + 0.355, -0.205, -0.70)]
 	for i in 19: var t := i / 18.0; var x := -0.79 + 1.58 * t; rows[0].append(p * Vector3(x, arch.call(x) + 0.004, -0.004)); rows[1].append(front[0].lerp(front[1], t * 2.0) if t <= 0.5 else front[1].lerp(front[2], t * 2.0 - 1.0))
 	sheet(rows, PAD, Vector3.UP)
 	# the six flight instruments of each pilot, on a black plate with rounded corners
 	for side in [-CX, CX]:
-		cutout(p, rounded(side, -0.140, 0.300, 0.215, 0.028), BLACK, 0.004, 0.004)
+		cutout(p, rounded(side, -0.140, 0.300, 0.215, 0.028), BLACK, 0.002, 0.0015)
 		for i in 6: gauge(p, side + 0.094 * (i % 3 - 1), -0.092 - 0.096 * (i / 3), 0.038, ["spd", "hor", "alt", "turn", "hdg", "vs"][i], {col = Color(0.035, 0.038, 0.042, 0.8)})
-		for k in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: screw(p, side + k[0] * 0.138, -0.140 + k[1] * 0.095, 0.004)
+		for k in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: screw(p, side + k[0] * 0.138, -0.140 + k[1] * 0.095, 0.0015)
 		put_word(p, side, -0.270, "NO INTENTIONAL SPINS" if side < 0.0 else "MAX GEAR DOWN 165 KT")
 	# under the captain: warning light, clock, fuel. Under the copilot: flaps and fuel gauges
 	cap_h = 0.010
@@ -105,7 +106,7 @@ func _panel():
 	for i in 8: gauge(p, -0.036 if i % 2 == 0 else 0.036, -0.186 - 0.052 * (i / 2), 0.0225, "%s %d" % [["mp", "rpm", "oil", "cht"][i / 2], i % 2])
 	# the square map, its knobs at the sides
 	screen(p, 0, -0.437, 0.094, 0.094, _src("map"))
-	put("bright", "knob", p, -0.094, -0.425, {r = 0.010, caph = 0.009}); put("map", "knob", p, 0.094, -0.425, {r = 0.010, caph = 0.009}); put("units", "button", p, 0.098, -0.475, {w = 0.030, h = 0.014, caph = 0.008, capy = -0.016})
+	put("bright", "knob", p, -0.094, -0.440, {r = 0.010, caph = 0.009}); put("map", "knob", p, 0.094, -0.440, {r = 0.010, caph = 0.009}); put("units", "button", p, 0.094, -0.385, {w = 0.030, h = 0.014, caph = 0.008, capy = 0.014})
 	cap_h = 0.013
 	vent(p, -0.690, -0.150); vent(p, 0.690, -0.150); breakers(p, -0.66, -0.30, 4, 3); breakers(p, 0.66, -0.30, 4, 3)
 
@@ -127,7 +128,14 @@ func _overhead():
 	for k in [[-0.080, "PROP"], [0.0, "THROTTLE"], [0.080, "MIXT"]]: word(q, k[0], 0.080, k[1], 0.0095)
 	# trim: a wheel lying flat under the roof
 	var o := panel(Vector3(CX, 0.352, -0.155), 90); st.rod(Vector3(CX, 0.420, -0.155), Vector3(CX, 0.352, -0.155), 0.018, 12, STEEL)
-	put("trim", "wheel", o, 0, 0, {r = 0.072, w = 0.018, axis = Vector3.BACK}); word(o, 0, 0.096, "ELEV TRIM", 0.011)
+	var t := Shape.new(); tube(t, range(25).map(func(i): var a: float = TAU * i / 24.0; return Vector3(cos(a) * 0.070, sin(a) * 0.070, 0.016)), 0.0095, BLACK, 8, false)
+	for i in 3: var a := TAU * i / 3.0; t.rod(Vector3(0, 0, 0.012), Vector3(cos(a) * 0.066, sin(a) * 0.066, 0.016), 0.0050, 8, STEEL)
+	t.rod(Vector3(0, 0, -0.005), Vector3(0, 0, 0.022), 0.016, 14, STEEL); t.pillow(Transform3D(Basis(), Vector3(0, 0.070, 0.028)), Vector3(0.018, 0.018, 0.026), IVORY, 0.8)
+	put("trim", "wheel", o, 0, 0, {sh = t, axis = Vector3.BACK}); word(o, 0, -0.098, "ELEV TRIM", 0.011)
+	# a fuse box and a small reading lamp on each side of the roof
+	for k in [-1.0, 1.0]:
+		var f := panel(Vector3(CX + k * 0.34, 0.382, -0.02), 90, 0); module(f, 0, 0, 0.13, 0.17, PANEL); breakers(f, 0, -0.01, 4, 5, 0.026, 0.028)
+		st.rod(Vector3(CX + k * 0.50, 0.37, -0.22), Vector3(CX + k * 0.50, 0.34, -0.22), 0.030, 16, STEEL); st.pillow(Transform3D(Basis(), Vector3(CX + k * 0.50, 0.335, -0.22)), Vector3(0.050, 0.022, 0.050), IVORY, 0.9)
 
 ## Low and narrow between the seats: wheels, flaps, parking brake and two rows of old switches.
 func _pedestal():
@@ -188,7 +196,7 @@ func _cabin():
 		sheet([[P.call(0.225, DOORZ), P.call(0.225, BACK)], [P.call(0.275, DOORZ), P.call(0.275, BACK)]], LINING, Vector3(s, 0, 0))
 		var rows := []; for q in [[-0.395, -0.255], [-0.420, -0.50], [-0.425, -0.85], [-0.400, FLOOR]]: rows.append([DOORZ, 1.80, BACK].map(func(z): return _side(s, q[0], q[1], z)))
 		sheet(rows, WALL, Vector3(s, 0, 0)); pipe([P.call(-0.29, DOORZ + 0.01) + Vector3(s * 0.01, 0, 0), P.call(-0.29, BACK - 0.01) + Vector3(s * 0.01, 0, 0)], 0.016, WOOD)          # wooden rail under the windows
-	sheet([_arch(DOORZ, -0.325, 0.275), _arch(1.75, -0.325, 0.275), _arch(BACK, -0.325, 0.275)], LINING, Vector3.DOWN)
+	sheet([_arch(DOORZ, -0.338, 0.266), _arch(1.75, -0.338, 0.266), _arch(BACK, -0.338, 0.266)], LINING, Vector3.DOWN)
 	for z in [1.75, 2.25]: st.pillow(Transform3D(Basis(), Vector3(CX, 0.400, z)), Vector3(0.11, 0.035, 0.11), IVORY, 0.8)
 	for x in [CX - 0.54, CX + 0.54]:
 		_chair(x, 1.06, 1.0); _chair(x, 2.40, -1.0)
