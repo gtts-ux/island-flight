@@ -46,8 +46,9 @@ func _light_setup():
 const VOL := Vector3i(48, 32, 48)
 ## Window glass: a faint tint with a bright edge, dust that catches the sun, and the rain on it.
 func _panes():
-	for q in glass: var k := pane_v.size(); var N: Vector3 = (q[1] - q[0]).cross(q[2] - q[0]) + (q[2] - q[0]).cross(q[3] - q[0]); N = N.normalized() * (1.0 if N.dot(q[0] + q[1] + q[2] + q[3]) < 0.0 else -1.0); pane_v.append_array(q); for i in 4: pane_n.append(N); pane_uv.append(Vector2(1.0, panes))
+	for q in glass: var k := pane_v.size(); var N: Vector3 = (q[1] - q[0]).cross(q[2] - q[0]) + (q[2] - q[0]).cross(q[3] - q[0]); N = N.normalized() * (1.0 if N.dot(q[0] + q[1] + q[2] + q[3]) < 0.0 else -1.0); pane_v.append_array(q); for i in 4: pane_n.append(N); pane_uv.append(Vector2(1.0, panes + pane_v.size() / 4 - glass.size()))
 	for i in glass.size(): var k := pane_v.size() - 4 * (glass.size() - i); pane_ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	panes += glass.size()
 	if pane_v.is_empty(): return
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pane_v; a[Mesh.ARRAY_NORMAL] = pane_n; a[Mesh.ARRAY_TEX_UV] = pane_uv; a[Mesh.ARRAY_INDEX] = pane_ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.set_shader_parameter("mid_x", eyes.reduce(func(t, e): return t + e.x, 0.0) / eyes.size()); gmat.render_priority = -1; pane = MeshInstance3D.new(); pane.mesh = me; pane.material_override = gmat; add_child(pane)
@@ -57,12 +58,13 @@ var drip := 0.0; var run := 0.0; var gmat: ShaderMaterial; var pane: MeshInstanc
 ## 0 while rain only falls, 1 when the wind has taken it over. V in m/s.
 static func windblown(speed: float) -> float: return smoothstep(12.0, 55.0, speed)
 ## Where a place on the glass stands in the rain pattern: x the way round from the nose (m, to the left is negative), y the way down. mid: the middle of the cockpit.
-static func chart(p: Vector3, mid := 0.0) -> Vector2: return Vector2(atan2(p.x - mid, -p.z) * 0.75, -p.y)
+## Behind the pilots it is simply the way back, so that drops there go to the tail even where the canopy narrows.
+static func chart(p: Vector3, mid := 0.0) -> Vector2: var x := p.x - mid; return Vector2(atan2(x, -p.z) * 0.75 if p.z < 0.0 else (PI * 0.375 + p.z) * (-1.0 if x < 0.0 else 1.0), -p.y)
 ## The way a drop moves on a pane, in cockpit axes and in the pane's own plane. normal: of the pane. at: the place from the middle of the
 ## cockpit; left out, the pane is taken to stand where a flat canopy would have it, opposite its normal. It never points up.
 static func flow(normal: Vector3, speed: float, at := Vector3.ZERO) -> Vector3:
 	var nn := normal.normalized(); if at == Vector3.ZERO: at = -nn
-	var side := -1.0 if at.x < 0.0 else 1.0; var out := Vector3(-at.z * side, 0.0, absf(at.x))          # the way round, away from the nose
+	var side := -1.0 if at.x < 0.0 else 1.0; var out := Vector3(-at.z * side, 0.0, absf(at.x)) if at.z < 0.0 else Vector3.BACK          # the way round, away from the nose
 	var fall := Vector3.DOWN + nn * nn.y; var along := nn.cross(Vector3.UP)
 	if along.length() < 0.05: along = out - nn * out.dot(nn)          # a pane lying flat: nothing runs, the wind still pushes
 	if along.dot(out) < 0.0: along = -along

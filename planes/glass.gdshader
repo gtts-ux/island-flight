@@ -63,11 +63,11 @@ void fragment() {
 		c += sun_col * sun_up * (s4 * s4 * s4 * (0.035 * w.g + 0.12 * max(w.a - 0.45, 0.0)) + s4 * s4 * 0.016 * (0.2 + w.g) + line * s4 * 0.06);
 	}
 	if (wet > 0.0) {
-		float az = atan(cp.x - mid_x, -cp.z); vec2 at = vec2(az * 0.75, -cp.y);          // round the pilots and down
+		float x = cp.x - mid_x; vec2 at = vec2(cp.z < 0.0 ? atan(x, -cp.z) * 0.75 : (1.178 + cp.z) * (x < 0.0 ? -1.0 : 1.0), -cp.y);          // round the pilots and down (Cockpit.chart)
 		vec2 o = vec2(0.0);
 		if (fast < 1.0) o = (beads(at, 0.0135, wet * 0.30) + runners(at, 0.038, wet * 0.8) + runners(at + vec2(0.019, 0.21), 0.061, wet * 0.45)) * (1.0 - fast);
 		if (fast > 0.0) {
-			float side = az < 0.0 ? 17.0 : 0.0; vec2 w = vec2(abs(at.x), at.y - 0.18 * abs(at.x));
+			float side = x < 0.0 ? 17.0 : 0.0; vec2 w = vec2(abs(at.x), at.y - 0.18 * abs(at.x));
 			o += (driven(w, 0.017, wet * 0.75, 0.0031, 31.0 + side) + driven(w + vec2(0.13, 0.008), 0.031, wet * 0.55, 0.0050, 57.0 + side) + beads(at, 0.0095, wet * 0.12)) * fast;
 		}
 		float near = smoothstep(0.004, 0.012, UV.x); o *= near;
