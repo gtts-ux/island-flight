@@ -11,10 +11,13 @@ var m; var id := ""; var ctl := []; var hover = null
 var mat: ShaderMaterial; var smat: ShaderMaterial; var lmat: ShaderMaterial
 var st := Shape.new(); var words := []; var scr := []; var stat: MeshInstance3D; var solid: TriangleMesh
 var door: Node3D; var yokes := []; var pedals := []; var lamps := []; var vh := 480.0
+var pane_v := PackedVector3Array(); var pane_n := PackedVector3Array(); var pane_uv := PackedVector2Array(); var pane_ix := PackedInt32Array(); var panes := 0      # the window glass
+var dials: Gauges = Gauges.new(self)
 # What a cockpit says about itself, set in its _init()
 var eyes := [Vector3.ZERO]                        # where the pilots' heads are; the first is yours
 var leans := [Vector3.ZERO, Vector3.ZERO]         # how far the head moves when you turn round to the left and to the right
 var lo := Vector3(-0.75, -1.25, -1.30); var hi := Vector3(1.8, 0.55, 1.0)      # the room, for the light coming in through the windows
+var pages := []; var old_dials := false; var screen_look := ""      # more pages for the screens, see _place(); how the screens are drawn, see ui/displays.gd
 var wear := 0.7; var under := Vector3(0.42, 0.42, 0.41)      # how used it looks, and what shows under chipped paint
 
 # ---- decoration. None of this is in `ctl`, so it never lights up under the pointer
@@ -111,7 +114,191 @@ static func stalk(h: float, grip: Vector3, col: Color, arm := Color(0.30, 0.31, 
 func lamp(t: Transform3D, x: float, y: float, w: float, h: float, on: Callable, col: Color):
 	var s := Shape.new(); s.box(Transform3D(Basis(), Vector3.ZERO), Vector3(w, h, 0.006), Color(0.03, 0.03, 0.03)); var n := s.node(mat); n.transform = t * Transform3D(Basis(), Vector3(x, y, 0.002)); add_child(n); lamps.append([n, on, col])
 
-# ---- shared groups
+# ---- every control by what it does. put("flaps", "lever", panel, x, y, {cap = "FLAPS", sh = my_shape}): what it does and says comes from here,
+# where it stands and what it looks like is up to the cockpit.
+# what: throttle 0..3, gear, flaps, airbrake, park, reverse, burner, hook, trim, battery, engine 0..3, light landing|nav|strobe|beacon|cabin,
+#       ap, route, hold, land, dest, sel spd|hdg|alt, bright, map, units, warning, stand, chute, launch
+# look: toggle, rocker, button, round, pull, lever, knob, wheel
+# o:    cap words on the panel ("" for none), capy where, caph how tall, capc their colour; col colour; w, h size of a button; r radius of a knob, round button or wheel;
+#       sh a Shape of your own for the moving part; a = [back, forward] angles of a lever; slot false for no slot plate; flip true if on is the other way;
+#       off false for no OFF under a toggle; axis for a wheel; pose a Callable(value 0..1) -> Transform3D of your own; name for the tip
+func _job(what: String) -> Dictionary:
+	var w := what.split(" "); var i := int(w[1]) if w.size() > 1 else 0; var jet: bool = Specs.ALL[id].pit == "fighter"
+	var flag := func(nm: String, cap: String, on: Callable, set_: Callable, text: Callable, fwd := false, col := PALE) -> Dictionary: return {name = nm, cap = cap, on = on, set = set_, text = text, fwd = fwd, col = col, kind = "flag"}
+	var press := func(nm: String, cap: String, text: Callable, go: Callable, lit = null, col := MID) -> Dictionary: return {name = nm, cap = cap, text = text, go = go, lit = lit, col = col, kind = "press"}
+	var turn_ := func(nm: String, cap: String, text: Callable, step_: Callable, ang: Callable) -> Dictionary: return {name = nm, cap = cap, text = text, step = step_, ang = ang, kind = "turn"}
+	match w[0]:
+		"throttle":
+			var ab: bool = Specs.ALL[id].ab > 0.0; var several: bool = Specs.ALL[id].engines.size() > 1
+			return {name = "Throttle %d" % (i + 1) if several else "Throttle", cap = "", kind = "slide", steps = 0, col = IVORY, read = (func(): return m.f.thr[mini(i, m.f.thr.size() - 1)] * 0.88 + (0.12 if m.f.burner else 0.0)) if ab else func(): return m.f.thr[mini(i, m.f.thr.size() - 1)], write = func(v): m.set_throttle(i, v), text = func(): return "AFTERBURNER" if m.f.burner else "%d%%" % roundi(m.f.thr[i] * 100)}
+		"flaps": var n: int = maxi(Specs.ALL[id].flaps.size() - 1, 1); return {name = "Flaps", cap = "FLAPS", kind = "slide", steps = n, col = IVORY, read = func(): return 1.0 - m.f.flap_i / float(n), write = func(v): m.set_flaps(roundi((1.0 - v) * n)), text = func(): return "JAMMED" if m.f.flaps_broken else m.f.s.flap_names[m.f.flap_i]}
+		"gear": return flag.call("Landing gear", "GEAR", func(): return m.f.gear_down, func(v): m.set_gear(v), func(): return "JAMMED" if m.f.gear_broken else "DOWN" if m.f.gear > 0.98 else "UP" if m.f.gear < 0.02 else "moving")
+		"airbrake": return flag.call("Airbrake" if jet else "Speedbrake", "BRAKE", func(): return m.f.airbrake, func(v): m.f.airbrake = v, func(): return "OUT" if m.f.airbrake else "in")
+		"park": return flag.call("Parking brake", "PARK", func(): return m.f.parking, func(v): m.f.parking = v, func(): return "SET" if m.f.parking else "released", false, RED)
+		"reverse": return flag.call("Reverse thrust", "REVERSE", func(): return m.f.rev_lever, func(v): m.set_reverse(v), func(): return "ON" if m.f.rev_lever else "off", false, YEL)
+		"burner": return flag.call("Afterburner", "REHEAT", func(): return m.f.burner, func(v): m.set_burner(v), func(): return "ON" if m.f.burner else "off", true, YEL)
+		"hook": return flag.call("Carrier hook", "HOOK", func(): return m.f.hook, func(v): m.set_hook(v), func(): return "DOWN" if m.f.hook else "up", false, YEL)
+		"battery": return flag.call("Battery", "BATT", func(): return m.f.battery, func(v): m.f.battery = v, func(): return "ON" if m.f.battery else "OFF", true, YEL)
+		"engine":
+			var n: int = Specs.ALL[id].engines.size()
+			return flag.call("Engine %d" % (i + 1) if n > 1 else "Engine", "ENG %d" % (i + 1) if n > 1 else "ENGINE", func(): return m.f.run[i] if i < m.f.run.size() else true, func(v): m.f.run[i] = v, func(): return "running" if m.f.lit(i) else "needs the battery" if m.f.run[i] and not m.f.battery else "starting" if m.f.run[i] else "off", true, RED)
+		"light": var l: Array = {landing = ["LAND", "Landing lights"], nav = ["NAV", "Wingtip lights"], strobe = ["STROBE", "Strobe lights"], beacon = ["BEACON", "Red beacon"], cabin = ["PANEL", "Cockpit light"]}[w[1]]; var k := w[1]; return flag.call(l[1], l[0], func(): return m.lights[k], func(v): m.lights[k] = v, func(): return "ON" if m.lights[k] else "OFF", true)
+		"trim": return turn_.call("Trim wheel", "TRIM", func(): return "%+d" % roundi(m.assist.trim * 100) + ("" if not m.assist.easy else " (Easy trims for you)"), func(n): m.turn_trim(n), func(): return -m.assist.trim * 14.0)
+		"sel": var k := w[1]; return turn_.call({spd = "Speed", hdg = "Heading", alt = "Height"}[k] + " for HOLD", {spd = "SPD", hdg = "HDG", alt = "ALT"}[k], func(): return m.sel_text(k), func(n): m.turn_sel(k, n), func(): return m.sel_angle(k))
+		"bright": return turn_.call("Screen brightness", "BRIGHT", func(): return "%d%%" % roundi(m.bright * 100), func(n): m.bright = clampf(m.bright + n * 0.1, 0.1, 1.5), func(): return (m.bright - 0.8) * 3.0)
+		"map": return turn_.call("Map range", "MAP", func(): return "%d km" % int(m.map_range / 1000), func(n): m.map_range = clampf(m.map_range * pow(1.5, -n), 4000, 90000), func(): return -log(m.map_range / 14000.0) * 1.2)
+		"ap": return press.call("Autopilot", "AP", func(): return "ON" if m.pilot else "OFF", func(): m.toggle_ap(), func(): return m.pilot != null)
+		"route": return press.call("Fly to the destination", "ROUTE", func(): return Map.ISLANDS[m.hud.dest].name + (", selected" if m.ap_mode == "route" else ""), func(): m.ap_select("route"), func(): return m.ap_mode == "route")
+		"hold": return press.call("Hold heading, height, speed", "HOLD", func(): return "selected" if m.ap_mode == "hold" else "off", func(): m.ap_select("hold"), func(): return m.ap_mode == "hold")
+		"land": return press.call("Autoland", "LAND", func(): return "lands by itself" if m.ap_land else "you land", func(): m.toggle_land(), func(): return m.ap_land)
+		"dest": return press.call("Next destination", "DEST", func(): return Map.ISLANDS[m.hud.dest].name, func(): m.next_dest())
+		"units": return press.call("Units", "UNITS", func(): return "km/h, metres" if Settings.d.metric else "knots, feet", func(): Settings.put("metric", not Settings.d.metric))
+		"warning": return press.call("Warning light", "WARNING", func(): return m.warning() + ", click to silence" if m.warn_on() else "no warnings", func(): m.mute_warning(), null, Color(0.16, 0.03, 0.02))
+		"stand": return press.call("Stand up", "STAND UP", func(): return "walk around the plane", func(): m.stand(), null, YEL)
+		"chute": return press.call("Drag parachute", "CHUTE", func(): return "OUT" if m.f.chute else "packed", func(): m.set_chute(not m.f.chute), func(): return m.f.chute, YEL)
+		"launch": return press.call("Catapult launch", "LAUNCH", func(): return "ready" if m.f.cat == 1 else "not on the catapult", func(): m.launch(), func(): return m.f.cat == 1, YEL)
+	push_error("no control does " + what); return {}
+## Everything a cockpit of this plane has to have.
+static func needs(which: String) -> Array:
+	var s: Dictionary = Specs.ALL[which]; var l := ["gear", "park", "battery", "ap", "route", "hold", "land", "dest", "sel spd", "sel hdg", "sel alt", "bright", "map", "units", "warning"]
+	for k in ["landing", "nav", "strobe", "beacon", "cabin"]: l.append("light " + k)
+	for i in s.engines.size(): l.append("throttle %d" % i); l.append("engine %d" % i)
+	if s.flaps.size() > 1: l.append("flaps")
+	if s.brake_CD > 0.0: l.append("airbrake")
+	if not s.fbw and s.flaps.size() > 1: l.append("trim")
+	if s.pit == "airliner" and s.reverse > 0.0: l.append("reverse")
+	if s.pit == "airliner" and not s.get("nocabin", false): l.append("stand")
+	if s.pit == "airliner" and s.ab > 0.0: l.append("burner")
+	if s.has("hook"): l.append_array(["hook", "launch"])
+	if s.has("chute"): l.append("chute")
+	return l
+func put(what: String, look: String, t: Transform3D, x: float, y: float, o := {}) -> Dictionary:
+	var j := _job(what); if j.is_empty(): return {}
+	var nm: String = o.get("name", j.name); var cap: String = o.get("cap", j.cap); var col: Color = o.get("col", j.col if j.has("col") else DARK); var ch: float = o.get("caph", cap_h); var cc: Color = o.get("capc", Color(0.86, 0.88, 0.88)); var c := {}; var s: Shape = o.get("sh")
+	var flag: bool = j.kind == "flag"; var flip: bool = o.get("flip", false); var here := t * Transform3D(Basis(), Vector3(x, y, 0))
+	var on := func() -> float: return float(bool(j.on.call()) != flip) if flag else 1.0 if j.get("lit") != null and j.lit.call() else 0.0
+	var go := func(v): if flag: j.set.call((v > 0.5) != flip) else: j.go.call()
+	match look:
+		"toggle", "rocker":
+			if look == "toggle":
+				if s == null: s = Shape.new(); s.rod(Vector3.ZERO, Vector3(0, 0, 0.030), 0.0038, 8, PALE, 0.0055); s.rod(Vector3(0, 0, 0.026), Vector3(0, 0, 0.034), 0.0068, 8, col)
+				st.rod(t * Vector3(x, y, -0.002), t * Vector3(x, y, 0.004), 0.011, 12, DARK)
+			else:
+				var w: float = o.get("w", 0.016); var h: float = o.get("h", 0.030); plate(t, x, y, w + 0.007, h + 0.007, BLACK, 0.002, 0.003)
+				if s == null: s = Shape.new(); s.box(Transform3D(Basis(), Vector3(0, 0, 0.004)), Vector3(w, h, 0.010), col); s.box(Transform3D(Basis(), Vector3(0, h * 0.32, 0.0095)), Vector3(w * 0.5, 0.0022, 0.001), Color(0.9, 0.9, 0.86, 0.4))
+			var lean_ := 0.5 if look == "toggle" else 0.20
+			c = _add(nm, "switch", here * Transform3D(Basis(), Vector3(0, 0, 0.002)), s, o.get("pose", func(v): return Transform3D(Basis(Vector3.RIGHT, lerpf(lean_, -lean_, v)), Vector3.ZERO)), on, go, j.text)
+			word(t, x, y + o.get("capy", 0.032), cap, ch, cc); if o.get("off", look == "toggle"): word(t, x, y - 0.029, "OFF", 0.010, Color(0.55, 0.57, 0.58))
+		"button", "round":
+			var w: float = o.get("w", 0.044); var h: float = o.get("h", 0.026); var r: float = o.get("r", 0.011)
+			if s == null:
+				s = Shape.new()
+				if look == "button": s.box(Transform3D(Basis(), Vector3(0, 0, 0.005)), Vector3(w, h, 0.012), col)
+				else: s.lathe(Vector3.ZERO, [[0.0, 0.012], [r * 0.80, 0.012], [r, 0.009], [r, 0.0]], 20, col); st.lathe(Vector3.ZERO, [[0.001, 0.0]], 3, DARK); st.rod(t * Vector3(x, y, -0.002), t * Vector3(x, y, 0.004), r * 1.35, 20, STEEL)
+			c = _add(nm, "switch" if flag else "push", here, s, o.get("pose", func(v): return Transform3D(Basis(), Vector3(0, 0, -0.004 * v))), on, go, j.text, 1, on if flag else j.get("lit")); if flag: c.lit = func(): return on.call() > 0.5
+			word(t, x, y + o.get("capy", (h * 0.5 if look == "button" else r) + 0.011), cap, ch, cc)
+			if what == "warning": c.alarm = true
+		"pull":          # a knob on a rod: out is on
+			var r: float = o.get("r", 0.013); if s == null: s = Shape.new(); s.rod(Vector3(0, 0, -0.03), Vector3(0, 0, 0.018), 0.0045, 10, STEEL); s.lathe(Vector3.ZERO, [[0.0, 0.036], [r * 0.75, 0.035], [r, 0.029], [r, 0.022], [r * 0.6, 0.016], [0.0046, 0.015]], 20, col)
+			st.rod(t * Vector3(x, y, -0.002), t * Vector3(x, y, 0.005), 0.009, 12, STEEL)
+			c = _add(nm, "switch", here, s, o.get("pose", func(v): return Transform3D(Basis(), Vector3(0, 0, 0.030 * v))), on, go, j.text); word(t, x, y + o.get("capy", -r - 0.014), cap, ch, cc)
+		"lever":
+			if s == null: s = stalk(0.070, Vector3(0.020, 0.018, 0.022), col)
+			var a: Array = o.get("a", [30, -30]); var fwd: bool = j.get("fwd", true)
+			var rd: Callable = j.read if j.kind == "slide" else func(): return on.call() if fwd else 1.0 - on.call()
+			var wr: Callable = j.write if j.kind == "slide" else func(v): go.call(v if fwd else 1.0 - v)
+			if flip and j.kind == "slide": rd = func(): return 1.0 - j.read.call(); wr = func(v): j.write.call(1.0 - v)
+			c = _add(nm, "lever", here * Transform3D(Basis(), Vector3(0, 0, o.get("deep", -0.02))), s, o.get("pose", func(v): return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lerpf(a[0], a[1], v))), Vector3.ZERO)), rd, wr, j.text, j.get("steps", 1))
+			if o.get("slot", true): plate(t, x, y, 0.019, 0.122, STEEL.darkened(0.45), 0.0024, 0.003); plate(t, x, y, 0.011, 0.112, BLACK, 0.0032, 0.003)
+			word(t, x, y + o.get("capy", -0.072), cap, ch, cc)
+		"knob", "wheel":
+			var r: float = o.get("r", 0.013 if look == "knob" else 0.068); var ax: Vector3 = o.get("axis", Vector3.RIGHT); var w: float = o.get("w", 0.018)
+			if s == null:
+				s = Shape.new()
+				if look == "knob": s.lathe(Vector3.ZERO, [[0.0, 0.026], [r * 0.82, 0.026], [r, 0.022], [r, 0.004], [r * 1.25, 0.0]], 18, DARK.lightened(0.02)); s.box(Transform3D(Basis(), Vector3(0, r * 0.55, 0.0265)), Vector3(0.0022, r * 0.8, 0.002), Color(0.9, 0.9, 0.9))
+				else:
+					var up := Vector3.BACK if absf(ax.z) < 0.9 else Vector3.UP; s.rod(ax * w * -0.5, ax * w * 0.5, r, 30, DARK)
+					for q in 3: var b := Basis(ax, TAU * q / 3.0) * Basis(ax, up, ax.cross(up)); s.box(Transform3D(b, b.y * (r - 0.004)), Vector3(w + 0.0015, 0.012, 0.014), Color(0.85, 0.85, 0.85))
+			c = _add(nm, "knob", here, s, o.get("pose", func(v): return Transform3D(Basis(Vector3.BACK, -v), Vector3.ZERO) if look == "knob" else Transform3D(Basis(ax, v), Vector3.ZERO)), j.ang, func(n): j.step.call(n), j.text, 0)
+			word(t, x, y + o.get("capy", r + 0.016 if look == "knob" else 0.0), cap if look == "knob" else o.get("cap", ""), ch, cc)
+	if c.is_empty(): push_error("no control looks like " + look); return c
+	c.what = what; return c
+## The three lamps of the landing gear. at: their places round x, y.
+func gear_lamps(t: Transform3D, x: float, y: float, at := [Vector2(0, 0.020), Vector2(-0.016, 0), Vector2(0.016, 0)], size := 0.013):
+	for q in at: lamp(t, x + q.x, y + q.y, size, size, func(): return m.f.gear > 0.02, Color(0.02, 0.75, 0.08))
+## The little window with the speed, heading or height chosen for HOLD. i: 0, 1, 2. w: its width; it is 0.38 as high.
+func ap_window(t: Transform3D, x: float, y: float, i: int, w := 0.075):
+	plate(t, x, y, w + 0.010, w * 0.376 + 0.010, BLACK, 0.003, 0.006); scr.append([t * Transform3D(Basis(), Vector3(x, y, 0.0045)), Vector2(w, w * 0.376), Rect2(i * 170.0 / 1104.0, 408.0 / vh, 170.0 / 1104.0, 64.0 / vh)])
+
+# ---- bigger parts
+## A window with round corners, see planes/window.gd. Its frame closes the outline exactly, so neighbours share corners.
+func window(line: Array, o := {}): PitWindow.add(self, line, o)
+## A line that throws a shadow into the cockpit: a post between two windows, already drawn by their frames. At most 10 with post().
+func shade(a: Vector3, b: Vector3, rad: float): posts.append([a, b, rad])
+## A bent sheet through rows of points: ceilings, sills, side walls. to: the side it is seen from.
+func sheet(rows: Array, col: Color, to: Vector3): st.grid(rows, false, col, to)
+## A flat panel of any outline, x and y in the panel's own plane, with its edge going back by d. The front is at z.
+func cutout(t: Transform3D, pts: Array, col: Color, d := 0.012, z := 0.0):
+	var P := PackedVector2Array(pts); var ix := Geometry2D.triangulate_polygon(P); var N := t.basis.z.normalized()
+	for i in range(0, ix.size(), 3): var a := [P[ix[i]], P[ix[i + 1]], P[ix[i + 2]]]; st.quad([t * Vector3(a[0].x, a[0].y, z), t * Vector3(a[1].x, a[1].y, z), t * Vector3(a[2].x, a[2].y, z), t * Vector3(a[2].x, a[2].y, z)], col, N)
+	var mid := Vector2.ZERO; for q in P: mid += q / P.size()
+	for i in P.size():
+		var a := P[i]; var b := P[(i + 1) % P.size()]; if d > 0.0 and a.distance_to(b) > 1e-5: var o2 := Vector2(b.y - a.y, a.x - b.x) * (1.0 if not Geometry2D.is_polygon_clockwise(P) else -1.0); st.quad([t * Vector3(a.x, a.y, z), t * Vector3(b.x, b.y, z), t * Vector3(b.x, b.y, z - d), t * Vector3(a.x, a.y, z - d)], col, t.basis * Vector3(o2.x, o2.y, 0))
+## Corner points of a rectangle with round corners, for cutout().
+static func rounded(x: float, y: float, w: float, h: float, r: float, n := 5) -> Array:
+	var l := []
+	for q in [[1, 1, 0.0], [-1, 1, 0.25], [-1, -1, 0.5], [1, -1, 0.75]]:
+		for i in n: l.append(Vector2(x + q[0] * (w * 0.5 - r), y + q[1] * (h * 0.5 - r)) + Vector2.from_angle(TAU * (q[2] + 0.25 * i / (n - 1))) * r)
+	return l
+## A smooth bent tube in any Shape: yokes, handles, hoses. rad: one radius, or one for each point.
+static func tube(s: Shape, pts: Array, rad, col: Color, seg := 12, ends := true):
+	var c := Curve3D.new(); for i in pts.size(): var d: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) / 6.0; c.add_point(pts[i], -d, d)
+	var fine := []; var rr := []; var each := 6
+	for i in pts.size() - 1: for j in each: fine.append(c.sample(i, j / float(each))); rr.append(lerpf(rad[i], rad[i + 1], j / float(each)) if rad is Array else rad)
+	fine.append(pts[-1]); rr.append(rad[-1] if rad is Array else rad); var rows := []; var x := Vector3.ZERO
+	for i in fine.size():
+		var d: Vector3 = (fine[mini(i + 1, fine.size() - 1)] - fine[maxi(i - 1, 0)]).normalized()
+		x = (x - d * x.dot(d)).normalized() if x != Vector3.ZERO else d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized(); var y := d.cross(x); var row := []
+		for j in seg: row.append(fine[i] + (x * cos(TAU * j / seg) + y * sin(TAU * j / seg)) * rr[i])
+		rows.append(row)
+	s.grid(rows, true, col)
+	if ends: for e in [0, -1]: s.pillow(Transform3D(Basis(), fine[e]), Vector3.ONE * rr[e] * 2.0, col, 1.0, 5, seg)
+## A yoke, wheel or stick that moves with the controls. sh turns with roll round o; column, if any, only goes to and fro. A stick (no column) leans both ways.
+func yoke(o: Vector3, sh: Shape, column: Shape = null):
+	var n := sh.node(mat); n.position = o; add_child(n); var cn = null
+	if column: cn = column.node(mat); cn.position = o; add_child(cn)
+	yokes.append([n, o, cn])
+## A round instrument that works: spd, alt, vs, mach, hdg, hor, turn, n1 0, rpm 0, mp 0, egt 0, cht 0, ff 0, oil 0, noz 0, spike 0, skin, flap, g, aoa, trim, clock, "still HYD 0.7".
+## r: radius of the glass. o: rim "round", "square" (a face plate with screws) or "none"; col of the rim
+func gauge(t: Transform3D, x: float, y: float, r: float, what: String, o := {}):
+	dials.add(t, x, y, r, what); var rim: String = o.get("rim", "round"); var col: Color = o.get("col", DARK.lightened(0.04))
+	if rim == "square": module(t, x, y, r * 2.32, r * 2.32, o.get("plate", BLACK))
+	if rim == "none": return
+	var rows := []
+	for p in [[0.95, 0.002], [0.97, 0.0075], [1.07, 0.0085], [1.13, 0.0060], [1.15, 0.000]]:
+		var row := []; for j in 26: row.append(t * Vector3(x + cos(TAU * j / 26) * r * p[0], y + sin(TAU * j / 26) * r * p[0], p[1]))
+		rows.append(row)
+	st.grid(rows, true, col, t.basis.z)
+## An ejection seat: cushions, belts, headrest and the striped handle. o: middle of the front of the cushion.
+func eject(o: Vector3, col: Color, shell: Color, lean_ := 0.45):
+	seat(o.x, o.y, o.z, col, 0.44, Color(0.085, 0.085, 0.070, 0.6), false)
+	st.box(Transform3D(Basis(Vector3.RIGHT, lean_), o + Vector3(0, 0.32, 0.66)), Vector3(0.42, 0.95, 0.08), shell); st.pillow(Transform3D(Basis(Vector3.RIGHT, lean_), o + Vector3(0, 0.32, 0.60)), Vector3(0.36, 0.80, 0.12), col, 0.3); st.pillow(Transform3D(Basis(Vector3.RIGHT, lean_ * 0.67), o + Vector3(0, 0.68, 0.65)), Vector3(0.26, 0.22, 0.12), Color(0.04, 0.04, 0.042, 0.7), 0.3)
+	for k in [-1.0, 1.0]:
+		var hp := [Vector3(0.045 * k, -0.04, -0.035), Vector3(0.050 * k, 0.035, -0.050), Vector3(0.030 * k, 0.070, -0.055), Vector3(0, 0.075, -0.056)]
+		for i in 3: for j in 4: st.rod(o + hp[i].lerp(hp[i + 1], j / 4.0), o + hp[i].lerp(hp[i + 1], (j + 1) / 4.0), 0.0085, 8, Color(0.78, 0.55, 0.03, 0.4) if (i * 4 + j) % 2 == 0 else BLACK)
+		st.box(Transform3D(Basis(Vector3.RIGHT, 0.1), o + Vector3(0.235 * k, -0.02, 0.22)), Vector3(0.035, 0.10, 0.40), shell)
+## The wall behind the pilots with the door into the cabin. The door and the wall have to stay where they are: the cabin joins on there.
+## cx: middle of the plane. half: how far the wall reaches to each side. top: how high.
+func back_wall(cx: float, half: float, top: float, col: Color, door_col: Color):
+	for k in [-1.0, 1.0]: st.box(Transform3D(Basis(), Vector3(cx + (0.31 + half) * 0.5 * k, (top - 1.35) * 0.5, 0.96)), Vector3(half - 0.31, top + 1.35, 0.02), col); st.box(Transform3D(Basis(), Vector3(cx + 0.318 * k, -0.435, 0.955)), Vector3(0.022, 1.54, 0.05), STEEL)
+	st.box(Transform3D(Basis(), Vector3(cx, (top + 0.33) * 0.5, 0.96)), Vector3(0.62, top - 0.33, 0.02), col); st.box(Transform3D(Basis(), Vector3(cx, 0.334, 0.955)), Vector3(0.64, 0.022, 0.05), STEEL)
+	var keep := st; st = Shape.new(); var dr := panel(Vector3(-0.31, 0.75, -0.012), 0, 180); st.box(Transform3D(Basis(), Vector3(-0.31, 0.75, 0.005)), Vector3(0.615, 1.495, 0.03), door_col)
+	for k in [0, 1]:
+		var t := dr if k == 0 else panel(Vector3(-0.31, 0.75, 0.0215), 0); var x := 0.25 if k == 0 else -0.25
+		module(t.translated_local(Vector3(0, 0, 0.001)), 0, 0.30, 0.46, 0.50, door_col.darkened(0.06)); st.rod(t * Vector3(x, -0.03, 0), t * Vector3(x, -0.03, 0.05), 0.012, 12, STEEL); st.rod(t * Vector3(x, -0.03, 0.05), t * Vector3(x * 0.6, -0.03, 0.055), 0.010, 12, STEEL)
+	door = st.node(mat); door.position = Vector3(cx + 0.31, -1.18, 0.95); add_child(door); st = keep
+
+# ---- shared groups of the old rooms
 func _ap_panel(t: Transform3D, w: float):
 	# w: spacing of the three windows
 	for i in 3:
@@ -148,7 +335,9 @@ func _engine(t: Transform3D, x: float, y: float, dx: float):
 		toggle(t, x + dx * (i + 1), y, "Engine %d" % (i + 1) if n > 1 else "Engine", "ENG %d" % (i + 1) if n > 1 else "ENGINE", func(): return m.f.run[i] if i < m.f.run.size() else true, func(v): m.f.run[i] = v, RED)
 		ctl[-1].text = func(): return "running" if m.f.lit(i) else "needs the battery" if m.f.run[i] and not m.f.battery else "starting" if m.f.run[i] else "off"
 
-func _src(k: String) -> Rect2: return {"pfd": Rect2(0, 0, 400.0 / 1104, 400.0 / vh), "map": Rect2(400.0 / 1104, 0, 400.0 / 1104, 400.0 / vh), "eng": Rect2(800.0 / 1104, 0, 304.0 / 1104, 400.0 / vh)}[k]
+## Where a page stands on the picture all screens share. pfd, map and eng are always there; sys (gear, flaps, brakes, lights as a drawing of the plane) and cdu (lines of green text about the route) only when asked for in `pages`.
+func _place(k: String) -> Rect2: return {"pfd": Rect2(0, 0, 400, 400), "map": Rect2(400, 0, 400, 400), "eng": Rect2(800, 0, 304, 400), "sys": Rect2(0, 480, 400, 400), "cdu": Rect2(400, 480, 400, 400)}[k]
+func _src(k: String) -> Rect2: var r := _place(k); return Rect2(r.position / Vector2(1104, vh), r.size / Vector2(1104, vh))
 
 func _yoke(o: Vector3):
 	var s := Shape.new(); var d := Color(0.045, 0.046, 0.05)
@@ -159,8 +348,9 @@ func _yoke(o: Vector3):
 		for i in [1, 2, 3]: s.pillow(Transform3D(Basis(), pts[i] * Vector3(k, 1, 1)), Vector3.ONE * [0, 0.028, 0.034, 0.032][i], d, 1.0, 7, 12)
 	var n := s.node(mat); n.position = o; add_child(n)
 	var c := Shape.new(); c.rod(Vector3(0, 0, -0.01), Vector3(0, -0.12, -0.16), 0.020, 10, GREY); c.rod(Vector3(0, -0.12, -0.16), Vector3(0, -0.72, -0.20), 0.030, 10, GREY); var cn := c.node(mat); cn.position = o; add_child(cn); yokes.append([n, o, cn])
-func _pedal(x: float):
+## Two rudder pedals in front of a seat.
+func _pedal(x: float, y := -0.98, z := -0.86, apart := 0.10):
 	for k in [-1.0, 1.0]:
 		var s := Shape.new(); s.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3.ZERO), Vector3(0.095, 0.13, 0.02), STEEL)
 		for j in 4: s.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3.ZERO) * Transform3D(Basis(), Vector3(0, -0.045 + j * 0.03, 0.011)), Vector3(0.080, 0.010, 0.004), BLACK)
-		var n := s.node(mat); n.position = Vector3(x + 0.10 * k, -0.98, -0.86); add_child(n); pedals.append([n, n.position, k])
+		var n := s.node(mat); n.position = Vector3(x + apart * k, y, z); add_child(n); pedals.append([n, n.position, k])

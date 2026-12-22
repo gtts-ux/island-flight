@@ -3,7 +3,7 @@ extends PitParts
 # First-person cockpit: what all of them share. Light, letters, screens, and using the controls. The layout of each one is in planes/pits.
 # Every clickable part is one entry in `ctl`, made by _add(). An entry needs read, write and text, so nothing can be clickable without doing something.
 static var layers: Texture2DArray
-var vp: SubViewport; var disp := []; var tick := 0.0; var turn := 0; var power := 1.0
+var vp: SubViewport; var disp := []; var word_end := 0.0; var late := 0; var tick := 0.0; var turn := 0; var power := 1.0
 
 static func make(main, which: String) -> Cockpit: return load("res://planes/pits/%s.gd" % which).new().build(main, which)
 func layout(): pass          # each cockpit puts its parts together here
@@ -17,7 +17,7 @@ func build(main, which: String) -> Cockpit:
 	_screens()
 	layout()
 	Shape.detail = false; stat = st.node(mat); add_child(stat); solid = stat.mesh.generate_triangle_mesh()
-	_quads(scr, smat); _print_words(); _light_setup(); _panes()
+	_quads(scr, smat); _print_words(); _light_setup(); _panes(); var g := dials.build(); if g: add_child(g)
 	for n in find_children("*", "GeometryInstance3D", true, false): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return self
 
@@ -46,10 +46,11 @@ func _light_setup():
 const VOL := Vector3i(48, 32, 48)
 ## Window glass: hardly there, until dust and scratches catch the sun.
 func _panes():
-	if glass.is_empty(): return
-	var g := Shape.new()
-	for q in glass: g.quad(q, Color.WHITE, (q[0] + q[1] + q[2] + q[3]) * -0.25)
-	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.render_priority = -1; pane = g.node(gmat); add_child(pane)
+	for q in glass: var k := pane_v.size(); var N: Vector3 = (q[1] - q[0]).cross(q[2] - q[0]) + (q[2] - q[0]).cross(q[3] - q[0]); N = N.normalized() * (1.0 if N.dot(q[0] + q[1] + q[2] + q[3]) < 0.0 else -1.0); pane_v.append_array(q); for i in 4: pane_n.append(N); pane_uv.append(Vector2(1.0, panes))
+	for i in glass.size(): var k := pane_v.size() - 4 * (glass.size() - i); pane_ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	if pane_v.is_empty(): return
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pane_v; a[Mesh.ARRAY_NORMAL] = pane_n; a[Mesh.ARRAY_TEX_UV] = pane_uv; a[Mesh.ARRAY_INDEX] = pane_ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.render_priority = -1; pane = MeshInstance3D.new(); pane.mesh = me; pane.material_override = gmat; add_child(pane)
 var drip := 0.0; var gmat: ShaderMaterial; var pane: MeshInstance3D
 
 func _quads(list: Array, mt: Material):
@@ -62,9 +63,9 @@ func _quads(list: Array, mt: Material):
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = mt; add_child(mi)
 
 func _screens():
-	vh = 680.0 if id in ["sr71", "conc"] else 480.0; vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
-	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + ([["dials", 0, 480, 800, 200]] if vh > 500.0 else []):
-		var d = load("res://ui/displays.gd").new(); d.kind = r[0]; d.m = m; d.position = Vector2(r[1], r[2]); d.size = Vector2(r[3], r[4]); vp.add_child(d); disp.append(d)
+	vh = 480.0 + (200.0 if old_dials else 0.0) + (400.0 if pages.size() else 0.0); vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
+	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + ([["dials", 0, 480, 800, 200]] if old_dials else []) + pages.map(func(k): var q := _place(k); return [k, q.position.x, q.position.y, q.size.x, q.size.y]):
+		var d = load("res://ui/displays.gd").new(); d.kind = r[0]; d.m = m; d.look = screen_look; d.position = Vector2(r[1], r[2]); d.size = Vector2(r[3], r[4]); vp.add_child(d); disp.append(d)
 	smat.set_shader_parameter("tex", vp.get_texture())
 
 ## Panel lettering: drawn once into a texture, then copied with smaller versions for clean distance reading.
@@ -75,7 +76,7 @@ func _print_words():
 		var wd := fo.get_string_size(w[0], 0, -1, 26).x + 6
 		if x + wd > 1020: x = 4.0; y += H
 		items.append([w[0], Vector2(x + 3, y + 26), w[3]]); q.append([w[1], Vector2(w[2] * wd / 24.0, w[2] * H / 24.0), Rect2(x / 1024, y / 512, wd / 1024, H / 512)]); x += wd + 4
-	_quads(q, lmat)
+	_quads(q, lmat); word_end = y + H
 	if DisplayServer.get_name() == "headless": return
 	var v := SubViewport.new(); v.size = Vector2i(2048, 1024); v.transparent_bg = true; v.disable_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v)
 	var c := Control.new(); c.size = Vector2(1024, 512); c.scale = Vector2(2, 2); v.add_child(c)
@@ -152,11 +153,11 @@ func refresh(dt: float):
 		else: y[0].transform = Transform3D(Basis(Vector3.RIGHT, s.x * 0.17) * Basis(Vector3.BACK, -s.y * 0.17), y[1])
 	for p in pedals: p[0].position = p[1] + Vector3(0, 0, -s.z * p[2] * 0.05)
 	var on: bool = f.battery; power = move_toward(power, m.bright if on else 0.0, dt * 3.0); var nt: float = get_meta("night", 0.0)
-	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 0.62, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
+	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); dials.refresh(dt, lerpf(0.85, 0.20, nt) + (0.55 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 0.62, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
 	# one screen is redrawn at a time, so no single frame pays for all of them
 	tick += dt
 	if tick > 0.042 and on: tick = 0.0; turn = (turn + 1) % 4; disp[[0, 1, 0, 2][turn]].queue_redraw()
 	if tick == 0.0 and on:
 		if turn == 3: disp[3].queue_redraw()
-		if disp.size() > 4 and turn % 2 == 1: disp[4].queue_redraw()
+		if disp.size() > 4 and turn % 2 == 1: late = (late + 1) % 4; disp[4 if old_dials else 4 + late % pages.size()].queue_redraw()          # the slow pages, about three times a second
 	if tick == 0.0: vp.render_target_update_mode = SubViewport.UPDATE_ONCE

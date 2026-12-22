@@ -199,9 +199,7 @@ func spawn():
 		if not bodies.has(d.plane): 
 			bodies[d.plane] = PlaneModel.new().build(d.plane); add_child(bodies[d.plane])
 			for n in bodies[d.plane].find_children("*", "VisualInstance3D", true, false):
-				# layer 2 is hidden from the cockpit camera; in the small planes you can look back at your own plane
-				# layer 3 (value 4): wings, engines and tail of the airliners, seen through the cabin windows
-				if n is GeometryInstance3D: n.layers = 2 if bodies[d.plane].near_eye.has(n) else 1 if Specs.ALL[d.plane].pit != "airliner" else 2 if n.material_override == bodies[d.plane].body_mat or bodies[d.plane].titles.has(n) else 4
+				if n is GeometryInstance3D: n.layers = bodies[d.plane].layer(n)
 		model = bodies[d.plane]; model.lights = lights
 	if s.get("liv", false): model.set_livery(d.livery)
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; f.gusts = Gusts.new(randi()); hud.dest = to; home = i
@@ -885,7 +883,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 				var v := (mp / get_viewport().get_visible_rect().size - Vector2(0.5, 0.5)) * 2.0
 				look -= Vector2(signf(v.x) * maxf(absf(v.x) - 0.75, 0.0), signf(v.y) * maxf(absf(v.y) - 0.75, 0.0)) * dt * 7.0; _limit()
 			# turning round you lean to that side, so you can see past the seat
-			var turn := smoothstep(1.5, 2.6, absf(look.x)) * float(f.s.pit != "airliner"); lean = Vector3(-signf(look.x) * 0.26, 0.07, -0.10) * turn if cabin == null else cabin.head(dt) - f.s.eye
+			lean = pit.leans[0 if look.x > 0.0 else 1] * smoothstep(1.5, 2.6, absf(look.x)) if cabin == null else cabin.head(dt) - f.s.eye
 			eye = pos + q * (f.s.eye + lean); var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.0 if cabin else 0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.8; fov = Settings.d.fov_in * cz
 		"orbit":
 			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - (0.42 if state == CRASHED and f.crashed != "" else 0.2)); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))

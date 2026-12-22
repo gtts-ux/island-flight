@@ -21,6 +21,13 @@ var logos := []                       # the airline's badge on both sides of the
 var logo_on := false
 
 var near_eye := []                # parts around the pilot's head, never drawn in the cockpit view
+## Which cameras see a part. Layer 2 is hidden from the pilot's and the passengers' eyes: the skin they sit in. Layer 3 (value 4) is hidden from the pilot only.
+## A plane with `see` in its specs shows its wings, engines and tail to the pilot too, as the fighters always do.
+func layer(n: GeometryInstance3D) -> int:
+	if near_eye.has(n): return 2
+	var s: Dictionary = Specs.ALL[id]
+	if s.pit == "fighter": return 1
+	return 2 if n.material_override == body_mat or titles.has(n) else 1 if s.has("see") else 4
 var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
 var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
 # Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.

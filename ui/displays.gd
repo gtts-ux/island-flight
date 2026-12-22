@@ -1,6 +1,6 @@
 extends "res://ui/hud.gd"
-# One screen. Four of these share a single texture in every cockpit, and three stand in frames in the outside views. kind: pfd, map, eng, ap, dials
-var kind := "pfd"
+# One screen. Four or more of these share a single texture in every cockpit, and three stand in frames in the outside views. kind: pfd, map, eng, ap, sys, cdu, dials
+var kind := "pfd"; var look := ""          # look: which plane's screens these are, "" for the outside views
 static var land := []
 func _ready(): clip_contents = true; shade = false; font = Kit.font(); bold = Kit.font(true)
 static func coast() -> Array:     # small land pictures for the maps
@@ -25,6 +25,26 @@ func _draw():
 		"eng": _eng()
 		"ap": _ap()
 		"dials": _dials()
+		"sys": _sys()
+		"cdu": _cdu()
+## The plane from above with what moves on it: wheels, flaps, airbrakes, lights.
+func _sys():
+	var c := Vector2(size.x * 0.5, 196); var G := Kit.GREEN; var dim := Color(1, 1, 1, 0.55); draw_rect(Rect2(Vector2.ZERO, size), Color(0.010, 0.014, 0.020)); txt(Vector2(c.x, 28), "SYSTEMS", 20, Kit.INK, 1, true); draw_line(Vector2(12, 40), Vector2(size.x - 12, 40), Color(1, 1, 1, 0.3), 1.0)
+	for q in [[0, -120, 14, -90], [14, -90, 14, 80], [14, -30, 130, 30], [130, 30, 130, 46], [130, 46, 14, 22], [14, 80, 46, 104], [46, 104, 46, 114], [46, 114, 0, 104]]:
+		for k in [-1.0, 1.0]: draw_line(c + Vector2(q[0] * k, q[1]), c + Vector2(q[2] * k, q[3]), dim, 2.0)
+	var gs := G if f.gear > 0.98 else Kit.AMBER if f.gear > 0.02 else Color(1, 1, 1, 0.22)
+	for p in [Vector2(0, -78), Vector2(-24, 14), Vector2(24, 14)]: draw_rect(Rect2(c + p - Vector2(8, 8), Vector2(16, 16)), gs, f.gear > 0.98, -1.0 if f.gear > 0.98 else 2.0)
+	for k in [-1.0, 1.0]:
+		draw_line(c + Vector2(24 * k, 28 + 12 * f.flap), c + Vector2(76 * k, 38 + 12 * f.flap), G if f.flap > 0.01 else dim, 5.0); draw_line(c + Vector2(40 * k, 4), c + Vector2(80 * k, 16), Kit.AMBER if f.spoil > 0.1 else dim, 4.0)
+		draw_circle(c + Vector2(130 * k, 30), 5.0, (Kit.RED if k < 0 else G) if m.lights.nav else Color(1, 1, 1, 0.2))
+	var rows := [["WHEELS", "JAMMED" if f.gear_broken else "DOWN" if f.gear > 0.98 else "UP" if f.gear < 0.02 else "MOVING"], ["FLAPS", f.s.flap_names[f.flap_i] if f.s.flaps.size() > 1 else "NONE"], ["BRAKES", "PARKED" if f.parking else "ON" if f.brake > 0.1 else "OFF"], ["ELECTRICS", "ON" if f.battery else "OFF"]]
+	for i in 4: var x := 14.0 + 194.0 * (i % 2); var y := 346.0 + 30.0 * (i / 2); txt(Vector2(x, y), rows[i][0], 17, Kit.DIM); txt(Vector2(x + 178, y), rows[i][1], 18, Kit.INK, 2, true)
+## Lines of text about the flight, as on a flight computer.
+func _cdu():
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.006, 0.012, 0.010)); var met: bool = Settings.d.metric; var G := Color(0.45, 0.95, 0.55); var t := _target(); var far := Vector2(f.pos.x - t.x, f.pos.z - t.z).length(); var gs := Vector2(f.vel.x, f.vel.z).length()
+	var l := [["FROM", Map.ISLANDS[Map.place_at(f.pos.x, f.pos.z)].code], ["TO", Map.ISLANDS[dest].code], ["TO GO", "%.1f km" % (far / 1000.0) if met else "%.1f nm" % (far / 1852.0)], ["TIME", "%d:%02d" % [int(far / gs) / 60, int(far / gs) % 60] if gs > 40.0 else "--:--"], ["GROUND SPEED", str(roundi(gs * (3.6 if met else 1.9438)))], ["HEADING", "%03d" % (roundi(f.heading()) % 360)], ["CLOCK", Day.text(m.world.time)]]
+	txt(Vector2(size.x * 0.5, 32), "FLIGHT PLAN", 24, G, 1, true)
+	for i in l.size(): txt(Vector2(16, 78 + i * 46), l[i][0], 20, Color(G, 0.7)); txt(Vector2(size.x - 16, 78 + i * 46), l[i][1], 26, G, 2, true)
 ## Round gauges: one needle each, all real values.
 func _dials():
 	var met: bool = Settings.d.metric; var slow: bool = f.s.get("mne", 3.0) < 2.5
