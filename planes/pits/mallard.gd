@@ -137,8 +137,16 @@ func _overhead():
 	put("trim", "wheel", o, 0, 0, {sh = t, axis = Vector3.BACK}); word(o, 0, -0.098, "ELEV TRIM", 0.011)
 	# a fuse box and a small reading lamp on each side of the roof
 	for k in [-1.0, 1.0]:
-		var f := panel(Vector3(CX + k * 0.34, 0.382, -0.02), 90, 0); module(f, 0, 0, 0.13, 0.17, PANEL); breakers(f, 0, -0.01, 4, 5, 0.026, 0.028)
+		var f := panel(Vector3(CX + k * 0.34, 0.360, -0.02), 90); f.basis = Basis(Vector3.BACK, -k * 0.11) * f.basis          # tipped to follow the arch of the roof
+		plate(f, 0, 0, 0.13, 0.17, PANEL.darkened(0.3), 0.0, 0.05); module(f, 0, 0, 0.13, 0.17, PANEL); breakers(f, 0, -0.01, 4, 5, 0.026, 0.028)
 		st.rod(Vector3(CX + k * 0.50, 0.37, -0.22), Vector3(CX + k * 0.50, 0.34, -0.22), 0.030, 16, STEEL); st.pillow(Transform3D(Basis(), Vector3(CX + k * 0.50, 0.335, -0.22)), Vector3(0.050, 0.022, 0.050), IVORY, 0.9)
+
+	# two ribs across the lining and the outline of the roof hatch with its latch
+	var up := func(x: float, z: float) -> Vector3: var u := x / 0.745; return Vector3(CX + x, 0.266 + 0.165 * sqrt(1.0 - u * u * 0.96) - 0.037, z)
+	var ring := []; for p2 in rounded(0.0, 0.37, 0.40, 0.46, 0.09): ring.append(up.call(p2.x, p2.y))
+	for i in ring.size(): st.rod(ring[i], ring[(i + 1) % ring.size()], 0.0055, 8, FRAME.darkened(0.35))
+	tube(st, [up.call(-0.05, 0.19), up.call(-0.04, 0.19) + Vector3(0, -0.022, 0), up.call(0.04, 0.19) + Vector3(0, -0.022, 0), up.call(0.05, 0.19)], 0.007, RED, 8)
+	for z in [0.105, 0.68]: tube(st, range(-6, 7).map(func(i): return up.call(0.108 * i, z)), 0.009, FRAME.darkened(0.2), 8)
 
 ## Low and narrow between the seats: wheels, flaps, parking brake and two rows of old switches.
 func _pedestal():
@@ -185,8 +193,8 @@ func _cabin():
 		st.box(Transform3D(Basis(), Vector3((x0 + x1) * 0.5, 0.33, DOORZ)), Vector3(absf(x1 - x0), 0.20, 0.025), LINING)
 	st.box(Transform3D(Basis(), Vector3(CX, 0.39, DOORZ)), Vector3(0.62, 0.16, 0.025), LINING)
 	pipe([Vector3(CX - 0.30, FLOOR, DOORZ - 0.016), Vector3(CX - 0.30, 0.20, DOORZ - 0.016), Vector3(CX - 0.24, 0.30, DOORZ - 0.016), Vector3(CX + 0.24, 0.30, DOORZ - 0.016), Vector3(CX + 0.30, 0.20, DOORZ - 0.016), Vector3(CX + 0.30, FLOOR, DOORZ - 0.016)], 0.018, WOOD, 10)
-	module(panel(Vector3(CX - 0.52, -0.05, DOORZ - 0.014), 0), 0, 0, 0.20, 0.26, WALL); breakers(panel(Vector3(CX - 0.52, -0.05, DOORZ - 0.013), 0), 0, 0, 6, 7, 0.028, 0.030)
-	var ex := panel(Vector3(CX + 0.52, -0.08, DOORZ - 0.014), 0); module(ex, 0, 0, 0.08, 0.26, DARK); st.rod(ex * Vector3(0, -0.07, 0.03), ex * Vector3(0, 0.07, 0.03), 0.035, 16, Color(0.45, 0.02, 0.02, 0.4)); st.rod(ex * Vector3(0, 0.07, 0.03), ex * Vector3(0, 0.12, 0.03), 0.012, 10, STEEL)
+	var fb := panel(Vector3(CX - 0.52, -0.05, DOORZ - 0.030), 0, 180); plate(fb, 0, 0, 0.20, 0.26, WALL.darkened(0.3), 0.0, 0.03); module(fb, 0, 0, 0.20, 0.26, WALL); breakers(fb, 0, 0, 6, 7, 0.028, 0.030)
+	var ex := panel(Vector3(CX + 0.52, -0.08, DOORZ - 0.030), 0, 180); plate(ex, 0, 0, 0.08, 0.26, DARK, 0.0, 0.03); module(ex, 0, 0, 0.08, 0.26, DARK); st.rod(ex * Vector3(0, -0.07, 0.03), ex * Vector3(0, 0.07, 0.03), 0.035, 16, Color(0.45, 0.02, 0.02, 0.4)); st.rod(ex * Vector3(0, 0.07, 0.03), ex * Vector3(0, 0.12, 0.03), 0.012, 10, STEEL)
 	for s in [1.0, -1.0]:
 		var zz := [DOORZ, 1.10, 1.62, 1.92, 2.44, BACK]
 		var P := func(y: float, z: float) -> Vector3: return _side(s, -0.395 + 0.062 * clampf((y + 0.255) / 0.53, 0.0, 1.0), y, z)
