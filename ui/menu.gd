@@ -151,7 +151,7 @@ var mode_tab := 0
 func _modes():
 	var v := _col(820); v.add_child(Kit.label("Modes", 36, Kit.INK, true)); var all := Modes.all(); mode_tab = clampi(mode_tab, 0, maxi(all.size() - 1, 0)); var go: Button = null
 	if all.size() > 1: v.add_child(Kit.choice(range(all.size()), mode_tab, func(x): mode_tab = x; show_page("modes"), all.map(func(k): return k.tab())))
-	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 420; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 484; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
 	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 5); sc.add_child(b)
 	for m in (all[mode_tab].list() if all.size() else []):
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); var rc := Kit.recess(Vector2(14, 8)); rc.add_child(h); b.add_child(rc)

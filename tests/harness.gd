@@ -16,6 +16,7 @@ func _ready():
 	elif a[0] == "--spray": await spray(a[1], a[2])
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
+	elif a[0] == "--modes": await modes(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--icemenu": await icemenu(a[1])
 	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
@@ -173,6 +174,23 @@ func menupics(dir: String):
 	for at in [0, Map.BIG]:
 		for id in Specs.ALL:
 			Settings.d.plane = id; Settings.d.airport = at; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5); await snap("%s/m_%s_%d.jpg" % [dir, id, at])
+
+## Every mode started in the real game, flown by the autopilot for a few seconds, with pictures: -- --modes <dir> [part of the id]
+func modes(dir: String, only: String):
+	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.start = "Air"; Settings.d.plane = "b737"; Settings.d.cockpit = false; Activity.path = "user://activities_test.cfg"
+	for K in Modes.all():
+		main.go_menu(); main.menu.mode_tab = Modes.all().find(K); main.menu.show_page("modes"); await wait(0.5)
+		if only == "" or only == "menu": await snap("%s/menu_%s.jpg" % [dir, K.tab().replace(" ", "_")])
+		for m in K.list():
+			if only != "" and not only in m.id: continue
+			for q in m.get("buttons", [["Fly", ""]]):
+				main.play(K, m.id, q[1]); await wait(0.3); var f = main.f; var a: Activity = main.act; ok(main.state == main.FLY and a.id == m.id and is_equal_approx(main.p1.x, f.pos.x), "%s %s starts" % [m.id, q[1]])
+				if K == Emergency: a.wait = 1.0; main.toggle_ap()
+				await wait(3.5); await snap("%s/%s%s.jpg" % [dir, m.id, "_" + q[1] if q[1] != "" else ""]); print("  %s | %s | button '%s' | %s" % [m.id, a.line(), a.prompt(), f.crashed + f.wreck])
+				if a.prompt() != "": var e := InputEventKey.new(); e.physical_keycode = Settings.keys.special; e.pressed = true; Input.parse_input_event(e); await wait(0.3); ok(a.prompt() == "", "the button works with its key: " + a.line())
+				main.start(); await wait(0.3); ok(main.act != a and main.act.id == m.id and main.act.t < 1.0, "once more starts it afresh")
+				main.pause(true); main.replay(); await wait(0.2); main.end_replay(); main.pause(false)
+	main.go_menu(); await wait(0.2); ok(main.act == null and not is_instance_valid(main.act_view), "the menu ends a mode"); print("FAILED %d" % bad if bad else "ALL PASSED")
 
 ## The main menu with the ice island as the goal, for a plane that can stop there and one that cannot, and the modes
 func icemenu(dir: String):

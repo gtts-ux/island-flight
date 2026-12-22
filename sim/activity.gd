@@ -19,6 +19,8 @@ static func list() -> Array: return []
 func wants() -> Dictionary: return {}
 ## False: none of the usual other planes; tr.all starts empty and belongs to this mode.
 func usual_traffic() -> bool: return true
+## False: no tips about gear, flaps and landing, and no tower. For races and flying in formation.
+func usual_help() -> bool: return true
 ## The plane stands or flies where wants() said. Here a mode sets up its own things. Always call super.
 func begin(f_: FlightModel, tr_: Traffic, seed_: int): f = f_; tr = tr_; rng.seed = seed_
 ## One physics step. True in the step that ends it. A crash ends it; everything else is run().

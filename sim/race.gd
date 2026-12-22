@@ -37,6 +37,7 @@ static func course(k: String) -> Dictionary:
 	return COURSES[0]
 func wants() -> Dictionary: var k := course(id); return {plane = k.plane, airport = k.place, to = k.place, start = "Air", tod = k.tod, weather = "Clear"}
 func usual_traffic() -> bool: return false
+func usual_help() -> bool: return false
 
 ## Puts the rings of course `id` into the world and works out which way each one faces.
 func layout():
@@ -154,7 +155,7 @@ func along(s: float) -> Vector3:
 
 # ---- rivals
 # off: how far to the right of the way and above it each one flies (a course can have its own); pace: its time as a share of the two-star time
-const AHEAD := 70.0          # they start this far in front of the player, so nobody starts inside anybody
+const AHEAD := 260.0         # they start this far in front of the player: nobody starts inside anybody, and you see whom you have to catch
 const RIVALS := [{off = Vector2(-34, 4), pace = 1.07}, {off = Vector2(34, 10), pace = 1.0}, {off = Vector2(0, 28), pace = 0.95}]
 func _make_rivals():
 	rivals = []; var other := "f16" if c.plane == "f18" else "f18"

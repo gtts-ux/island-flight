@@ -44,10 +44,10 @@ func _ready():
 			q.flap_i = s.flaps.size() - 1; q.flap = 1.0; q.throttle = 0.5; q.n1 = 0.5; q.vel.y = -4.0; q.air_time = 9.0; q.step(DT)
 			var qp := Autopilot.new(q, qa, Map, dest, true); var qt := 0.0
 			while qt < 400.0 * slow and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
-			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 * slow and (qp.phase == "done" or dest == Map.SHIP and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
+			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 * slow and (qp.phase == "done" or Map.by_hand(dest) and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
 		# the same in a storm: it has to get down in one piece every time
 		for wind in [14.0, -14.0]:          # strong wind straight across the runway: it has to land in the middle all the same (up to 1.12 it came down 65 m beside it)
-			if not mine() or "near" in OS.get_cmdline_user_args(): continue
+			if not mine(): continue
 			var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); q.ship = Map; q.gusts = Gusts.new(5); q.gusts.power = 0.45; var h := deg_to_rad(Map.ISLANDS[1].hdg); var w: float = signf(wind) * minf(absf(wind), s.vref * 0.22); q.gusts.steady = Vector3(cos(h), 0, sin(h)) * w
 			q.place(Map.to_world(1, -12000, 400, 640), Map.ISLANDS[1].hdg, minf(115.0, s.cruise)); q.gear_down = false; q.gear = 0.0; q.throttle = 0.5; q.n1 = 0.5; q.air_time = 9.0; qa.was_ground = false
 			var qp := Autopilot.new(q, qa, Map, 1); var wt := 0.0; var wide := 0.0

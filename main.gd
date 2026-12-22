@@ -262,7 +262,7 @@ func _act_begin():
 func _act_events():
 	for e in act.events:
 		match e.t:
-			"say": hud.say(e.text, e.get("secs", 5.0))
+			"say": hud.say(e.text, e.get("secs", 5.0), true)
 			"sound": snd.one(e.n, e.get("db", 0.0), e.get("pitch", 1.0))
 			"shake": shake = maxf(shake, e.k)
 	act.events.clear()
@@ -286,7 +286,7 @@ func start():
 	if act: act = act.again()
 	free_land = null if job or act else Missions.free_flight()
 	if state != MENU: roll = randi()          # flying again: new weather
-	get_tree().paused = false; state = FLY; settle = 1.5; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
+	get_tree().paused = false; state = FLY; settle = 1.5; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; hud.lock = 0.0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
 	for m in [job, free_land]: if m: m.pax = pax; m.atc = atc; m.others = others.tr
 	hud.act = act; _act_begin()
 	if act: pass
@@ -637,7 +637,7 @@ func _physics_process(dt: float):
 	var held_by := f.wire > 0.0; var rest := f.cat
 	_weather(dt); _tornado(dt)
 	f.step(dt); pax.update(f, dt, f.gusts.power)
-	var tower_says := atc.update(f, others.tr, dt)
+	var tower_says := atc.update(f, others.tr, dt) if act == null or act.usual_help() else ""
 	if tower_says != "": hud.say(tower_says, 5)
 	if others.tr: _midair()          # on a line of its own: behind the "if" above it would only run when the tower speaks
 	if not f.events.is_empty(): _hurt()
@@ -837,8 +837,9 @@ func _process(dt: float):
 	_others_down()
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	if act and state == FLY: act.picture(dt, cam.position)
+	if is_instance_valid(act_view): act_view.visible = state == FLY          # neither in a replay nor after a crash
 	act_btn.visible = state == FLY and act != null and act.prompt() != "" and menu.page == ""; if act_btn.visible: act_btn.text = "%s  (%s)" % [act.prompt(), Settings.key_name("special")]
-	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and menu.page == ""
+	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and (act == null or act.usual_help()) and menu.page == ""
 	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
 	var c := inside(); pit.visible = c
 	if c != was_in: was_in = c; model.body_mat.set_shader_parameter("cut", f.s.eye.z if c else -1e9)
@@ -904,6 +905,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	cam.near = near; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 6.0)) if c != "tower" else fov
 
 func _hints():
+	if act and not act.usual_help(): hud.hint = ""; return
 	var K := func(a): return Settings.key_name(a)
 	var s := f.s; var h := ""
 	var sea: bool = Map.is_ship(hud.dest)
@@ -938,7 +940,7 @@ func _hints():
 		if here != home: hud.dest = home       # back where we came from
 		home = here
 	if pilot: helped = true
-	if pilot and f.s.pit == "airliner" and not walked and f.agl > 150.0 and not pilot.hands_over(): h = "Press %s to stand up and walk around the plane" % K.call("stand")
+	if pilot and act == null and f.s.pit == "airliner" and not walked and f.agl > 150.0 and not pilot.hands_over(): h = "Press %s to stand up and walk around the plane" % K.call("stand")
 	hud.hint = h if cabin == null else ""
 
 ## Keeps the frame rate at 35 or more: trades picture height for speed, and when that is not enough, how far trees and ground detail reach.

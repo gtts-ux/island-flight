@@ -22,12 +22,15 @@ var pics: Array[SubViewport] = []
 func _screens():
 	var k := clampf(size.x / 1280.0, 0.62, 1.0) * TALL / 400.0; var y := size.y - GAP - 400.0 * k; var x := size.x - GAP - 400.0 * k
 	for i in 3: var r := Rect2([GAP, x - 34.0 - 304.0 * k, x][i], y, screens[i].size.x * k, 400.0 * k); draw_texture_rect(pics[i].get_texture(), r.grow(EDGE * k), false)
-func say(s: String, t := 4.0): msg = s; msg_t = t
+var lock := 0.0                  # seconds in which only another important message may take the place of this one
+func say(s: String, t := 4.0, important := false):
+	if lock > 0.0 and not important: return
+	msg = s; msg_t = t; lock = minf(t, 5.0) if important else 0.0
 static func speed(v: float) -> String: return "%d km/h" % roundi(v * 3.6) if Settings.d.metric else "%d kt" % roundi(v * 1.9438)
 var since := 0.0; var shown := false; var last_f: FlightModel
 var widths := {}
 func tick(dt: float):
-	msg_t = maxf(msg_t - dt, 0.0); since += dt
+	msg_t = maxf(msg_t - dt, 0.0); lock = maxf(lock - dt, 0.0); since += dt
 	if full and (not shown or f != last_f):          # screens coming into view, or a new flight: all three at once, not the last flight's
 		shown = true; last_f = f
 		for i in 3: screens[i].m = m; screens[i].queue_redraw(); pics[i].render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -51,7 +51,7 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		var top := lerpf(deg_to_rad(-9.0), lim, clampf((m - 1.04) / (1.1 if s.fbw and s.b < 20.0 else 0.45), 0.0, 1.0))
 		gamma_cmd = clampf(gamma_cmd, -lim, maxf(top, gam - 0.14 * 2.0))
 		var gc := gamma_cmd
-		if (f.gear > 0.9 or f.amph) and f.agl < 22.0 and f.vel.y < 0.0 and pitch > -0.5 and not f.hook:   # soft flare
+		if (f.gear > 0.9 or f.amph or f.gear_broken) and f.agl < 22.0 and f.vel.y < 0.0 and pitch > -0.5 and not f.hook:   # soft flare
 			gc = maxf(gc, -asin(clampf((0.9 + maxf(f.agl, 0.0) * 0.16) / V, 0, 1)))
 		ncmd = cos(gam) + V / f.G * 1.1 * (gc - gam)
 		ncmd = clampf(ncmd, s.nmin, s.nmax) / maxf(cos(bank), 0.36)
