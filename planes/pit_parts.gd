@@ -34,7 +34,7 @@ func breakers(t: Transform3D, x: float, y: float, cols: int, rows: int, dx := 0.
 		for i in cols:
 			if (i * 7 + j * 5) % 11 == 3: continue
 			var o := Vector3(x + (i - (cols - 1) * 0.5) * dx, y + (j - (rows - 1) * 0.5) * dy, 0)
-			st.rod(t * o, t * (o + Vector3(0, 0, 0.003)), 0.0062, 6, STEEL); st.rod(t * (o + Vector3(0, 0, 0.003)), t * (o + Vector3(0, 0, 0.011)), 0.0042, 6, BLACK); st.rod(t * (o + Vector3(0, 0, 0.011)), t * (o + Vector3(0, 0, 0.0125)), 0.0030, 6, IVORY)
+			st.rod(t * o, t * (o + Vector3(0, 0, 0.003)), 0.0062, 6, STEEL); st.rod(t * (o + Vector3(0, 0, 0.003)), t * (o + Vector3(0, 0, 0.011)), 0.0042, 6, BLACK); st.rod(t * (o + Vector3(0, 0, 0.011)), t * (o + Vector3(0, 0, 0.0125)), 0.0026, 6, Color(0.34, 0.33, 0.30, 0.4))
 func pipe(pts: Array, rad: float, col: Color, seg := 8):
 	if rad >= 0.010:          # hoses and handles bend smoothly
 		var c := Curve3D.new(); var fine := []
