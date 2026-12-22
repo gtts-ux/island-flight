@@ -96,7 +96,7 @@ func _gear():
 
 ## The big airport has to be flat and paved, and nothing may stand in the way.
 func _island():
-	var B := Map.BIG; var e: float = Map.ISLANDS[B].elev; var worst := 0.0; var gaps := 0; var hits := 0; City.new().setup(load("res://tests/stub.gd").new(), B, null)
+	var B := Map.BIG; var e: float = Map.ISLANDS[B].elev; var worst := 0.0; var gaps := 0; var hits := 0; var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader"); City.new().setup(load("res://tests/stub.gd").new(), B, paint)
 	for k in Map.lanes(B):
 		for u in range(-1500, 1501, 20):
 			for v in [-22.0, 0.0, 22.0]: var p := Map.to_world(B, u, k * Map.LANE + v); worst = maxf(worst, absf(Map.height(p.x, p.z) - e)); gaps += int(not Map.on_pavement(p.x, p.z)); hits += int(Map.hits_building(p + Vector3(0, 4, 0)))

@@ -17,7 +17,7 @@ var dials: Gauges = Gauges.new(self)
 var eyes := [Vector3.ZERO]                        # where the pilots' heads are; the first is yours
 var leans := [Vector3.ZERO, Vector3.ZERO]         # how far the head moves when you turn round to the left and to the right
 var lo := Vector3(-0.75, -1.25, -1.30); var hi := Vector3(1.8, 0.55, 1.0)      # the room, for the light coming in through the windows
-var pages := []; var old_dials := false; var screen_look := ""      # more pages for the screens, see _place(); how the screens are drawn, see ui/displays.gd
+var pages := []; var screen_look := ""      # more pages for the screens, see _place(); how the screens are drawn, see ui/displays.gd
 var wear := 0.7; var under := Vector3(0.42, 0.42, 0.41)      # how used it looks, and what shows under chipped paint
 
 # ---- decoration. None of this is in `ctl`, so it never lights up under the pointer
@@ -59,16 +59,6 @@ func seat(x: float, y: float, z: float, col: Color, w := 0.50, belts := Color(0.
 	if back:
 		P.call(Vector3(0, 0.30, 0.49), Vector3(w * 0.76, 0.68, 0.12), col, 0.16); P.call(Vector3(0, 0.74, 0.55), Vector3(w * 0.52, 0.20, 0.11), col, 0.16); st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x, y + 0.30, z + 0.56)), Vector3(w * 0.92, 0.80, 0.05), GREY)
 		for k in [-1.0, 1.0]: P.call(Vector3(w * 0.42 * k, 0.30, 0.48), Vector3(0.10, 0.62, 0.15), col.darkened(0.12), 0.16); st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x + 0.09 * k, y + 0.34, z + 0.42)), Vector3(0.045, 0.56, 0.004), belts)
-## Round dial from the shared screen picture, on a square instrument face.
-func dial(t: Transform3D, x: float, y: float, rad: float, i: int):
-	module(t, x, y, rad * 2.35, rad * 2.35, BLACK); scr.append([t * Transform3D(Basis(), Vector3(x, y, 0.003)), Vector2.ONE * rad * 1.9, Rect2(i * 200.0 / 1104, 480.0 / vh, 200.0 / 1104, 200.0 / vh)])
-	var rows := []
-	for p in [[0.93, 0.002], [0.95, 0.008], [1.06, 0.008], [1.10, 0.001]]:
-		var row := []
-		for j in 28: row.append(t * Vector3(x + cos(TAU * j / 28) * rad * p[0], y + sin(TAU * j / 28) * rad * p[0], p[1]))
-		rows.append(row)
-	st.grid(rows, true, DARK.lightened(0.06), t.basis.z)
-
 func vent(t: Transform3D, x: float, y: float):
 	_flat("vent", t, x, y, 0.036, 0.036)
 	var rows := []

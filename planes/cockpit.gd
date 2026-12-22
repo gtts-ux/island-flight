@@ -84,8 +84,8 @@ func _quads(list: Array, mt: Material):
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = mt; add_child(mi)
 
 func _screens():
-	vh = 480.0 + (200.0 if old_dials else 0.0) + (400.0 if pages.size() else 0.0); vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
-	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + ([["dials", 0, 480, 800, 200]] if old_dials else []) + pages.map(func(k): var q := _place(k); return [k, q.position.x, q.position.y, q.size.x, q.size.y]):
+	vh = 480.0 + (400.0 if pages.size() else 0.0); vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
+	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + pages.map(func(k): var q := _place(k); return [k, q.position.x, q.position.y, q.size.x, q.size.y]):
 		var d = load("res://ui/displays.gd").new(); d.kind = r[0]; d.m = m; d.look = screen_look; d.position = Vector2(r[1], r[2]); d.size = Vector2(r[3], r[4]); vp.add_child(d); disp.append(d)
 	smat.set_shader_parameter("tex", vp.get_texture())
 
@@ -174,11 +174,11 @@ func refresh(dt: float):
 		else: y[0].transform = Transform3D(Basis(Vector3.RIGHT, s.x * 0.17) * Basis(Vector3.BACK, -s.y * 0.17), y[1])
 	for p in pedals: p[0].position = p[1] + Vector3(0, 0, -s.z * p[2] * 0.05)
 	var on: bool = f.battery; power = move_toward(power, m.bright if on else 0.0, dt * 3.0); var nt: float = get_meta("night", 0.0)
-	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); dials.refresh(dt, lerpf(0.85, 0.20, nt) + (0.55 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 0.95, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
+	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); dials.refresh(dt, lerpf(0.85, 0.20, nt) + (0.55 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 1.35, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
 	# one screen is redrawn at a time, so no single frame pays for all of them
 	tick += dt
 	if tick > 0.042 and on: tick = 0.0; turn = (turn + 1) % 4; disp[[0, 1, 0, 2][turn]].queue_redraw()
 	if tick == 0.0 and on:
 		if turn == 3: disp[3].queue_redraw()
-		if disp.size() > 4 and turn % 2 == 1: late = (late + 1) % 4; disp[4 if old_dials else 4 + late % pages.size()].queue_redraw()          # the slow pages, about three times a second
+		if disp.size() > 4 and turn % 2 == 1: late = (late + 1) % 4; disp[4 + late % pages.size()].queue_redraw()          # the slow pages, about three times a second
 	if tick == 0.0: vp.render_target_update_mode = SubViewport.UPDATE_ONCE

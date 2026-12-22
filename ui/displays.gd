@@ -52,7 +52,6 @@ func _draw():
 		"map": _map()
 		"eng": _eng()
 		"ap": _ap()
-		"dials": _dials()
 		"sys": _sys()
 		"cdu": _cdu()
 ## The plane from above with what moves on it: wheels, flaps, airbrakes, lights.
@@ -75,16 +74,6 @@ func _cdu():
 	var l := [["FROM", Map.ISLANDS[Map.place_at(f.pos.x, f.pos.z)].code], ["TO", Map.ISLANDS[dest].code], ["TO GO", "%.1f km" % (far / 1000.0) if met else "%.1f nm" % (far / 1852.0)], ["TIME", "%d:%02d" % [int(far / gs) / 60, int(far / gs) % 60] if gs > 40.0 else "--:--"], ["GROUND SPEED", str(roundi(gs * (3.6 if met else 1.9438)))], ["HEADING", "%03d" % (roundi(f.heading()) % 360)], ["CLOCK", Day.text(m.world.time)]]
 	txt(Vector2(size.x * 0.5, 32), "FLIGHT PLAN", 24, G, 1, true)
 	for i in l.size(): txt(Vector2(16, 78 + i * 46), l[i][0], 20, Color(G, 0.7)); txt(Vector2(size.x - 16, 78 + i * 46), l[i][1], 26, G, 2, true)
-## Round gauges: one needle each, all real values.
-func _dials():
-	var met: bool = Settings.d.metric; var slow: bool = f.s.get("mne", 3.0) < 2.5
-	for i in 4:
-		var g: Array = [["MACH", f.mach + f.jolt * 0.08 * sin(f.jolt * 22.0), 0.0, 2.5 if slow else 3.5, 0.5, "%.1f"], ["KM" if met else "FT x1000", f.pos.y / (1000.0 if met else 304.8), 0.0, (20.0 if met else 70.0) if slow else 30.0 if met else 90.0, 5.0 if met else 10.0, "%d"], ["CLIMB m/s" if met else "CLIMB x1000", f.vel.y * (1.0 if met else 0.19685), -60.0 if met else -12.0, 60.0 if met else 12.0, 20.0 if met else 4.0, "%d"], ["G", f.nz, -3.0, 9.0, 3.0, "%d"]][i]
-		var c := Vector2(100 + 200 * i, 100); draw_circle(c, 98, Color(0.010, 0.011, 0.013)); var n := roundi((g[3] - g[2]) / g[4])
-		for k in n * 5 + 1:
-			var d := Vector2.from_angle(PI * (0.75 + 1.5 * k / (n * 5.0))); draw_line(c + d * (78 if k % 5 == 0 else 84), c + d * 92, Color(0.9, 0.9, 0.84), 3.5 if k % 5 == 0 else 1.6)
-			if k % 5 == 0: txt(c + d * 60 + Vector2(0, 8), g[5] % (g[2] + g[4] * k / 5), 21, Color(0.9, 0.9, 0.84), 1, true)
-		txt(c + Vector2(0, 62), g[0], 17, Kit.DIM, 1, true); var v := Vector2.from_angle(PI * (0.75 + 1.5 * clampf((g[1] - g[2]) / (g[3] - g[2]), -0.02, 1.02))); draw_line(c - v * 18, c + v * 74, Color(1, 0.55, 0.15) if i == 0 and f.mach >= 1.0 else Color(0.95, 0.95, 0.9), 5.0); draw_circle(c, 11, Color(0.16, 0.165, 0.17))
 
 # ---- flight display. The picture in the middle, then black round it, then the scales
 const PIC := Rect2(86, 40, 214, 268)

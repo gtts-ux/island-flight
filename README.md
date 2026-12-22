@@ -79,7 +79,7 @@ Rain runs down the glass while you are slow, and is blown sideways and back when
 An engine that is off needs the battery to start again.
 
 ## Walking around
-In the airliners (737, 747, A380, CRJ100, E190) and Concorde press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
+In the airliners (737, 747, A380, CRJ100, E190) and Concorde press T, or click STAND UP on the middle console. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
 In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
 The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
