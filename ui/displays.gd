@@ -89,7 +89,7 @@ const PIC := Rect2(86, 40, 214, 268)
 func _pfd():
 	var met: bool = Settings.d.metric; var c := PIC.get_center(); var k := 6.6; var b := f.bank(); var p := rad_to_deg(f.pitch())
 	var up := Vector2(0, -1).rotated(-b); var rt := Vector2(1, 0).rotated(-b); var o := c - up * clampf(p, -60, 60) * k
-	draw_rect(PIC, Color(0.085, 0.345, 0.640)); shape([o - rt * 900, o + rt * 900, o + rt * 900 + up * 26, o - rt * 900 + up * 26], Color(0.19, 0.46, 0.73))      # paler near the horizon
+	draw_rect(Rect2(0, PIC.position.y, size.x, PIC.size.y) if look == "embraer" else PIC, Color(0.085, 0.345, 0.640)); shape([o - rt * 900, o + rt * 900, o + rt * 900 + up * 26, o - rt * 900 + up * 26], Color(0.19, 0.46, 0.73))      # paler near the horizon
 	shape([o - rt * 900, o + rt * 900, o + rt * 900 - up * 1600, o - rt * 900 - up * 1600], Color(0.30, 0.185, 0.085)); draw_line(o - rt * 900, o + rt * 900, Color.WHITE, 2.5)
 	var ln := PackedVector2Array()
 	for i in range(-16, 17):          # pitch lines every 2.5 degrees
