@@ -16,12 +16,10 @@ static func grip(c) -> Vector3:
 	var b: AABB = c.box; return c.node.transform * (b.get_center() if c.kind != "lever" else Vector3(b.get_center().x, b.get_center().y, b.end.z - 0.018))
 func _one(id: String):
 	var s: Dictionary = Specs.ALL[id]; var main := Node.new(); var c := Cockpit.make(main, id); print(s.title); var tris: int = c.solid.get_faces().size() / 3
-	var old: bool = "old_" in str(c.get_script().get_base_script().resource_path)
 	# what is there
-	if not old:
-		var have := c.ctl.map(func(q): return q.get("what", "?")); var miss := PitParts.needs(id).filter(func(q): return not q in have); var extra := []
-		for q in have: if not q in PitParts.needs(id) or have.count(q) > 1 and q != "trim": if not q in extra and q != "trim": extra.append(q)
-		ok(miss.is_empty() and extra.is_empty(), "every control is there once%s%s" % ["" if miss.is_empty() else ", MISSING: " + ", ".join(miss), "" if extra.is_empty() else ", TOO MANY: " + ", ".join(extra)])
+	var have := c.ctl.map(func(q): return q.get("what", "?")); var miss := PitParts.needs(id).filter(func(q): return not q in have); var extra := []
+	for q in have: if not q in PitParts.needs(id) or have.count(q) > 1 and q != "trim": if not q in extra and q != "trim": extra.append(q)
+	ok(miss.is_empty() and extra.is_empty(), "every control is there once%s%s" % ["" if miss.is_empty() else ", MISSING: " + ", ".join(miss), "" if extra.is_empty() else ", TOO MANY: " + ", ".join(extra)])
 	ok(c.ctl.size() <= 48 and tris <= 110000 and c.posts.size() <= 10 and c.walls.size() <= 8 and c.word_end <= 512.0 and c.dials.list.size() <= Gauges.MAX, "not too much: %d controls (48), %d triangles (110000), %d shadow posts (10), %d shadow boxes (8), lettering %d of 512, %d round instruments (48)" % [c.ctl.size(), tris, c.posts.size(), c.walls.size(), int(c.word_end), c.dials.list.size()])
 	# in reach: seen from the pilot's head, nothing in front, not taken for another
 	var lost := []
@@ -45,7 +43,7 @@ func _one(id: String):
 		if cut.size(): sunk.append("%s at %s, %.2f x %.2f: %s" % [q[0], (q[1] * Vector3((q[2][0].x + q[2][2].x) * 0.5, (q[2][0].y + q[2][2].y) * 0.5, 0)).snapped(Vector3.ONE * 0.01), q[2][2].x - q[2][0].x, q[2][2].y - q[2][0].y, cut])
 	ok(sunk.is_empty(), "no plate is cut by a wall%s" % ("" if sunk.is_empty() else ":\n      " + "\n      ".join(sunk)))
 	_holes(c, id, s)
-	if s.has("see") and not old:
+	if s.has("see"):
 		for k in ([0, 1] if s.see == "all" else [0]):
 			var tip: Vector3 = s.body.filter(func(p): return absf(absf(p.x) - s.b * 0.5) < 1.0)[0]; tip.x = absf(tip.x) * (-1.0 if k == 0 else 1.0); var best := 0
 			for z in 5:          # some part of the outer wing, from tip to half way in

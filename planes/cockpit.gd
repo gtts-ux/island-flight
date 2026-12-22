@@ -84,8 +84,8 @@ func _quads(list: Array, mt: Material):
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = mt; add_child(mi)
 
 func _screens():
-	vh = 480.0 + (200.0 if old_dials else 0.0) + (400.0 if pages.size() else 0.0); vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
-	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + ([["dials", 0, 480, 800, 200]] if old_dials else []) + pages.map(func(k): var q := _place(k); return [k, q.position.x, q.position.y, q.size.x, q.size.y]):
+	vh = 480.0 + (400.0 if pages.size() else 0.0); vp = SubViewport.new(); vp.size = Vector2i(1104, int(vh)); vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
+	for r in [["pfd", 0, 0, 400, 400], ["map", 400, 0, 400, 400], ["eng", 800, 0, 304, 400], ["ap", 0, 408, 510, 64]] + pages.map(func(k): var q := _place(k); return [k, q.position.x, q.position.y, q.size.x, q.size.y]):
 		var d = load("res://ui/displays.gd").new(); d.kind = r[0]; d.m = m; d.look = screen_look; d.position = Vector2(r[1], r[2]); d.size = Vector2(r[3], r[4]); vp.add_child(d); disp.append(d)
 	smat.set_shader_parameter("tex", vp.get_texture())
 
@@ -180,5 +180,5 @@ func refresh(dt: float):
 	if tick > 0.042 and on: tick = 0.0; turn = (turn + 1) % 4; disp[[0, 1, 0, 2][turn]].queue_redraw()
 	if tick == 0.0 and on:
 		if turn == 3: disp[3].queue_redraw()
-		if disp.size() > 4 and turn % 2 == 1: late = (late + 1) % 4; disp[4 if old_dials else 4 + late % pages.size()].queue_redraw()          # the slow pages, about three times a second
+		if disp.size() > 4 and turn % 2 == 1: late = (late + 1) % 4; disp[4 + late % pages.size()].queue_redraw()          # the slow pages, about three times a second
 	if tick == 0.0: vp.render_target_update_mode = SubViewport.UPDATE_ONCE
