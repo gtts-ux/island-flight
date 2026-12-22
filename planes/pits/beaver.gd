@@ -54,7 +54,7 @@ func _panel():
 	# in front of the pilot: the six flight instruments on their own plate, a clock and the warning light beside them
 	module(p, -0.330, -0.158, 0.300, 0.212, PANEL.lightened(0.05))
 	for i in 6: gauge(p, -0.426 + 0.096 * (i % 3), -0.108 - 0.100 * (i / 3), 0.0385, ["spd", "hor", "alt", "turn", "hdg", "vs"][i])
-	gauge(p, -0.535, -0.200, 0.026, "clock"); put("warning", "round", p, -0.535, -0.128, {cap = "WARN", r = 0.013, caph = 0.010})
+	gauge(p, -0.535, -0.200, 0.026, "clock"); put("warning", "round", p, -0.535, -0.128, {cap = "WARN", r = 0.013, caph = 0.010, capc = BLACK})
 	# engine instruments: two columns right of the pilot
 	module(p, -0.075, -0.178, 0.150, 0.262, PANEL.darkened(0.10))
 	for i in 6: gauge(p, -0.110 + 0.071 * (i % 2), -0.090 - 0.086 * (i / 2), 0.0285, ["mp 0", "rpm 0", "oil 0", "cht 0", "flap", "still FUEL 0.75"][i])
@@ -72,7 +72,7 @@ func _panel():
 
 func _controls():
 	# engine levers on top of the panel in the middle: throttle, and beside it propeller and mixture, which the engine sets by itself
-	var q := panel(Vector3(CX, -0.128, -0.590), -34); st.box(q * Transform3D(Basis(), Vector3(-0.003, 0, -0.018)), Vector3(0.150, 0.088, 0.040), PANEL.darkened(0.15)); word(q, -0.045, -0.036, "THROTTLE", 0.0085)
+	var q := panel(Vector3(CX, -0.128, -0.590), -34); st.box(q * Transform3D(Basis(), Vector3(-0.003, 0, -0.018)), Vector3(0.150, 0.088, 0.040), PANEL.darkened(0.15)); word(q, -0.045, -0.036, "THROTTLE", 0.0095, BLACK)
 	var h := Shape.new(); h.rod(Vector3.ZERO, Vector3(0, 0, 0.075), 0.0045, 10, STEEL); h.pillow(Transform3D(Basis(), Vector3(0, 0, 0.085)), Vector3(0.034, 0.034, 0.030), BLACK, 0.9)
 	put("throttle 0", "lever", q, -0.045, 0.004, {sh = h, a = [32, -32], deep = -0.012, slot = false})
 	for k in [[0.0, Color(0.03, 0.10, 0.28, 0.4)], [0.045, RED]]: st.rod(q * Vector3(k[0], 0.018, -0.01), q * Vector3(k[0], 0.040, 0.060), 0.004, 8, STEEL); st.pillow(q * Transform3D(Basis(), Vector3(k[0], 0.043, 0.066)), Vector3(0.024, 0.024, 0.022), k[1], 0.9)
@@ -80,10 +80,10 @@ func _controls():
 	# between the seats: wheels up and down, flaps, parking brake
 	var c := panel(Vector3(CX, -0.640, -0.270), -76); st.box(Transform3D(Basis(), Vector3(CX, -0.93, -0.24)), Vector3(0.150, 0.54, 0.30), PANEL.darkened(0.2)); plate(c, 0, 0, 0.156, 0.310, PANEL, 0.0, 0.02); module(c, 0, 0.060, 0.146, 0.170, PANEL.lightened(0.04)); module(c, 0, -0.090, 0.146, 0.110, PANEL.lightened(0.04))
 	var g := stalk(0.095, Vector3(0.004, 0.004, 0.004), STEEL); g.rod(Vector3(-0.012, 0, 0.098), Vector3(0.012, 0, 0.098), 0.017, 16, IVORY)
-	put("gear", "lever", c, -0.036, 0.070, {sh = g, cap = "WHEELS", a = [28, -28]}); put("flaps", "lever", c, 0.036, 0.070, {a = [30, -30], sh = stalk(0.095, Vector3(0.026, 0.012, 0.024), RED)})
-	gear_lamps(c, 0.0, 0.118); put("park", "pull", c, 0.0, -0.090, {r = 0.015})
+	put("gear", "lever", c, -0.036, 0.070, {sh = g, cap = "WHEELS", a = [28, -28], capc = BLACK}); put("flaps", "lever", c, 0.036, 0.070, {a = [30, -30], sh = stalk(0.095, Vector3(0.026, 0.012, 0.024), RED), capc = BLACK})
+	gear_lamps(c, 0.0, 0.118); put("park", "pull", c, 0.0, -0.090, {r = 0.015, capc = BLACK})
 	# trim wheel in the ceiling
-	var o := panel(Vector3(CX, 0.318, -0.20), 90); st.box(Transform3D(Basis(), Vector3(CX, 0.335, -0.20)), Vector3(0.10, 0.04, 0.24), PANEL); put("trim", "wheel", o, 0, 0, {r = 0.062, w = 0.022}); word(o, 0, 0.085, "TRIM", 0.013)
+	var o := panel(Vector3(CX, 0.318, -0.20), 90); st.box(Transform3D(Basis(), Vector3(CX, 0.335, -0.20)), Vector3(0.10, 0.04, 0.24), PANEL); put("trim", "wheel", o, 0, 0, {r = 0.062, w = 0.022}); word(o, 0, 0.085, "TRIM", 0.013, BLACK)
 	# the wheel on its arm, which could be swung over to the other seat
 	var w := Shape.new(); var d := Color(0.028, 0.028, 0.030, 0.4); w.rod(Vector3(0, 0, -0.045), Vector3(0, 0, 0.016), 0.030, 22, PALE.darkened(0.35)); w.rod(Vector3(0, 0, 0.016), Vector3(0, 0, 0.020), 0.020, 20, Color(0.45, 0.02, 0.02, 0.4))
 	for k in [-1.0, 1.0]: tube(w, [Vector3(0.018 * k, 0, 0), Vector3(0.085 * k, -0.020, 0.002), Vector3(0.140 * k, 0.000, 0.004), Vector3(0.158 * k, 0.055, 0.008), Vector3(0.140 * k, 0.108, 0.012)], [0.012, 0.012, 0.014, 0.0165, 0.0150], d, 12)
