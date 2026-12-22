@@ -8,7 +8,7 @@ var roof := []
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.40, 0.03, -0.35), Vector3(2.0 * CX + 0.40, 0.03, -0.35)]
-	lo = Vector3(-0.72, -1.25, -1.12); hi = Vector3(1.56, 0.52, 1.0); wear = 0.35; pages = ["sys", "cdu"]
+	lo = Vector3(-0.72, -1.25, -1.12); hi = Vector3(1.56, 0.52, 1.0); wear = 0.35; screen_look = "boeing"; pages = ["sys", "cdu"]
 
 func layout():
 	_shell(); _coaming(); _panel(); _mcp(); _pedestal(); _overhead(); _ceiling(); _sides(); _seats()

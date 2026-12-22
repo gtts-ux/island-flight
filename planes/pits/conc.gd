@@ -11,7 +11,7 @@ const C := Vector3(-0.445, -0.146, -0.455); const D := Vector3(-0.368, 0.205, -0
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.10, 0.02, -0.05), Vector3(0.14, 0.02, -0.05)]
-	lo = Vector3(-0.58, -1.25, -1.00); hi = Vector3(1.42, 0.52, 1.0); wear = 0.9
+	lo = Vector3(-0.58, -1.25, -1.00); hi = Vector3(1.42, 0.52, 1.0); wear = 0.9; screen_look = "old"
 
 func layout():
 	_shell(); _coaming(); _panel(); _pedestal(); _overhead(); _engineer(); _columns()
