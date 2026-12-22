@@ -16,6 +16,9 @@ const ALL := {
 	lot = {name = "LOT Polish Airlines", top = Color(0.58, 0.58, 0.58), belly = Color(0.38, 0.39, 0.41), tail = Color(0.008, 0.045, 0.155), stripe = Color(0.60, 0.030, 0.035),
 		text = "LOT", font = ["Arial Rounded MT Bold", "Avenir Next", "Helvetica Neue"], weight = 800, track = 4, r = 1.6, ink = Color(0.008, 0.045, 0.155),
 		extra = {text = "POLISH AIRLINES", font = ["Avenir Next", "Helvetica Neue"], weight = 600, track = 3, k = 0.42, r = 6.6, dy = -0.2, ink = Color(0.60, 0.030, 0.035)}, mark = {k = 1.3, r = -0.5}},
+	# the president's plane in Modes: a scheme of our own, not in ORDER, so it is not offered in the menu
+	president = {name = "Island One", top = Color(0.58, 0.58, 0.58), belly = Color(0.20, 0.36, 0.52), tail = Color(0.16, 0.32, 0.50), stripe = Color(0.55, 0.38, 0.07),
+		text = "ISLAND ONE", font = ["Avenir Next", "Helvetica Neue"], weight = 600, track = 4, r = 0.5, ink = Color(0.012, 0.050, 0.170)},
 }
 static var _fonts := {}
 ## A named system font with a bit of letter spacing, made once.
