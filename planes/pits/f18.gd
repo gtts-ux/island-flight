@@ -8,7 +8,7 @@ const FLOOR := -1.12; const AFT := 1.55; const END := 2.50          # how far be
 const BUBBLE := [[-1.20, 0.08, -0.195, 0.04], [-0.95, 0.31, -0.205, 0.28], [-0.55, 0.435, -0.212, 0.56], [-0.05, 0.475, -0.200, 0.63], [0.62, 0.485, -0.188, 0.62], [1.32, 0.475, -0.182, 0.61], [1.92, 0.455, -0.178, 0.53], [2.34, 0.425, -0.172, 0.43]]
 const BOW := 2          # the station where the windscreen ends
 
-func _init(): lo = Vector3(-0.55, -1.18, -1.24); hi = Vector3(0.55, 0.48, END + 0.05); wear = 0.6; leans = [Vector3(-0.30, 0.17, -0.06), Vector3(0.30, 0.17, -0.06)]
+func _init(): lo = Vector3(-0.55, -1.18, -1.24); hi = Vector3(0.55, 0.48, END + 0.05); wear = 0.5; screen_look = "hornet"; leans = [Vector3(-0.30, 0.17, -0.06), Vector3(0.30, 0.17, -0.06)]
 
 func layout():
 	_canopy(); _tub(); _panel(); _hud(); _left(); _right(); _front_seat(); _back_cockpit()

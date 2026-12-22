@@ -5,7 +5,7 @@ const WALL := Color(0.085, 0.120, 0.165, 0.9); const TI := Color(0.105, 0.105, 0
 const COAM := Color(0.010, 0.010, 0.011, 0.7); const ROOF := Color(0.040, 0.050, 0.064, 0.9); const CUSH := Color(0.200, 0.012, 0.010, 0.6); const SILVER := Color(0.200, 0.210, 0.220, 0.8); const GRIP := Color(0.018, 0.019, 0.021, 0.4); const AMBER := Color(0.90, 0.30, 0.008, 0.4)
 const FLOOR := -1.12; const END := 1.10
 
-func _init(): lo = Vector3(-0.50, -1.18, -1.20); hi = Vector3(0.50, 0.48, END + 0.05); wear = 1.1; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]; under = Vector3(0.40, 0.385, 0.35)
+func _init(): lo = Vector3(-0.50, -1.18, -1.20); hi = Vector3(0.50, 0.48, END + 0.05); wear = 0.8; screen_look = "old"; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]; under = Vector3(0.40, 0.385, 0.35)
 
 func layout():
 	_canopy(); _tub(); _panel(); _left(); _right(); _stick(); _seating()

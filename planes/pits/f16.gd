@@ -7,7 +7,7 @@ const FLOOR := -1.10
 # the bubble: z, half width at the sill, sill height, height of the glass over the sill
 const BUBBLE := [[-1.18, 0.05, -0.200, 0.02], [-0.98, 0.28, -0.205, 0.22], [-0.62, 0.40, -0.212, 0.42], [-0.20, 0.445, -0.205, 0.53], [0.18, 0.448, -0.190, 0.52], [0.43, 0.440, -0.178, 0.45]]
 
-func _init(): lo = Vector3(-0.50, -1.15, -1.22); hi = Vector3(0.50, 0.40, 1.15); wear = 0.95; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]
+func _init(): lo = Vector3(-0.50, -1.15, -1.22); hi = Vector3(0.50, 0.40, 1.15); wear = 0.6; screen_look = "viper"; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]
 
 func layout():
 	_canopy(); _tub(); _panel(); _hud(); _left(); _right(); _seating(); _walls()
