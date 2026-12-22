@@ -8,7 +8,7 @@ const FLOOR := -1.12; const AFT := 1.55; const END := 2.50          # how far be
 const BUBBLE := [[-1.20, 0.08, -0.195, 0.04], [-0.95, 0.31, -0.205, 0.28], [-0.55, 0.435, -0.212, 0.56], [-0.05, 0.475, -0.200, 0.63], [0.62, 0.485, -0.188, 0.62], [1.32, 0.475, -0.182, 0.61], [1.92, 0.455, -0.178, 0.53], [2.34, 0.425, -0.172, 0.43]]
 const BOW := 2          # the station where the windscreen ends
 
-func _init(): lo = Vector3(-0.55, -1.18, -1.24); hi = Vector3(0.55, 0.48, END + 0.05); wear = 0.6; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]
+func _init(): lo = Vector3(-0.55, -1.18, -1.24); hi = Vector3(0.55, 0.48, END + 0.05); wear = 0.6; leans = [Vector3(-0.30, 0.17, -0.06), Vector3(0.30, 0.17, -0.06)]
 
 func layout():
 	_canopy(); _tub(); _panel(); _hud(); _left(); _right(); _front_seat(); _back_cockpit()
@@ -28,9 +28,13 @@ func _canopy():
 		var t := Transform3D(Basis(Vector3.BACK, a - PI * 0.5) * Basis(Vector3.RIGHT, 0.30), p + Vector3(0, 0, 0.040))
 		st.pillow(t, Vector3(0.098, 0.050, 0.022), FRAME, 0.35); st.box(t * Transform3D(Basis(), Vector3(0, 0, 0.0122)), Vector3(0.078, 0.032, 0.002), Color(0.55, 0.62, 0.70, 0.8)); st.rod(p, t.origin, 0.006, 8, FRAME)
 	tube(st, _arch(BUBBLE.size() - 1), 0.028, FRAME, 10)
+	# one sill bar all the way round: down the left side, round the nose under the coaming, back along the right
+	var rail := []; var seam := []
+	for i in BUBBLE.size(): var k := BUBBLE.size() - 1 - i; rail.append(_on(k, PI)); seam.append(_on(k, PI) + Vector3(0.022, -0.018, 0))
+	for x in [-0.05, 0.0, 0.05]: var q := Vector3(x, BUBBLE[0][2], BUBBLE[0][0] - 0.022 * (1.0 - absf(x) * 10.0)); rail.append(q); seam.append(q + Vector3(0, -0.018, 0.022))
+	for i in BUBBLE.size(): rail.append(_on(i, 0.0)); seam.append(_on(i, 0.0) + Vector3(-0.022, -0.018, 0))
+	tube(st, rail, 0.022, RAIL, 10); tube(st, seam, 0.008, BLACK, 6)
 	for s in [-1.0, 1.0]:
-		var rail := []; for i in BUBBLE.size(): rail.append(_on(i, 0.0 if s > 0 else PI))
-		tube(st, rail, 0.022, RAIL, 10); tube(st, rail.map(func(p): return p + Vector3(-0.022 * s, -0.018, 0)), 0.008, BLACK, 6)
 		for z in [-0.30, 0.08, 0.46, 1.10, 1.70]: st.box(Transform3D(Basis(), Vector3(0.458 * s, -0.196, z)), Vector3(0.022, 0.016, 0.060), STEEL.darkened(0.2))
 
 func _tub():
@@ -48,7 +52,11 @@ func _tub():
 	# the deck behind the back seat, and the shelves beside both seats
 	st.quad([Vector3(-0.45, -0.185, 2.16), Vector3(0.45, -0.185, 2.16), Vector3(0.45, -0.175, END), Vector3(-0.45, -0.175, END)], BODY, Vector3.UP)
 	for s in [-1.0, 1.0]:
-		for z in [[0.40, 0.90], [1.90, 2.17]]: st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.485 * s, -0.215, z[0]), Vector3(0.480 * s, -0.200, z[1]), Vector3(0.245 * s, -0.200, z[1])], BODY.darkened(0.15), Vector3.UP); st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.245 * s, -0.200, z[1]), Vector3(0.245 * s, -0.50, z[1]), Vector3(0.245 * s, -0.50, z[0])], BODY.darkened(0.3), Vector3(-s, 0, 0))
+		for z in [[0.40, 0.90], [1.90, 2.17]]: st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.485 * s, -0.215, z[0]), Vector3(0.480 * s, -0.200, z[1]), Vector3(0.245 * s, -0.200, z[1])], PANEL, Vector3.UP); st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.245 * s, -0.200, z[1]), Vector3(0.245 * s, -0.50, z[1]), Vector3(0.245 * s, -0.50, z[0])], BODY.darkened(0.3), Vector3(-s, 0, 0))
+	for s in [-1.0, 1.0]:          # the boxes on the shelves between the two seats
+		var q := panel(Vector3(0.362 * s, -0.210, 0.66), -89); module(q, 0, 0.03, 0.17, 0.20, FACE.darkened(0.2)); module(q, 0, -0.14, 0.17, 0.10, FACE.darkened(0.4)); breakers(q, 0, -0.14, 6, 2)
+		for k in 2: st.rod(q * Vector3(-0.04 + 0.08 * k, 0.05, 0.0), q * Vector3(-0.04 + 0.08 * k, 0.05, 0.016), 0.014, 14, GRIP)
+		pipe([Vector3(0.43 * s, -0.20, 0.45), Vector3(0.40 * s, -0.18, 0.60), Vector3(0.42 * s, -0.20, 0.88)], 0.012, BLACK, 8)
 	walls = [[Vector3(-2, -2, -1.2), Vector3(-0.482, -0.20, END)], [Vector3(0.482, -2, -1.2), Vector3(2, -0.20, END)], [Vector3(-0.34, -0.48, -1.2), Vector3(0.34, -0.175, -0.64)], [Vector3(-0.34, -0.48, 0.90), Vector3(0.34, -0.175, 1.00)], [Vector3(-1, -2, END), Vector3(1, -0.18, END + 0.2)]]
 
 ## The keys round one of the screens.
@@ -159,16 +167,28 @@ static func _stick() -> Shape:
 	k.rod(Vector3(-0.014, 0.355, -0.004), Vector3(-0.018, 0.368, 0.000), 0.007, 10, RED); k.pillow(Transform3D(Basis(), Vector3(0.012, 0.362, -0.010)), Vector3(0.018, 0.012, 0.018), PALE, 0.7); k.box(Transform3D(Basis(), Vector3(0, 0.290, -0.034)), Vector3(0.012, 0.036, 0.014), STEEL)
 	return k
 
-## The Martin-Baker seat: grey-blue cushions, a squared head box and the leg straps.
+## The Martin-Baker seat: grey-blue cushions, a narrow squared head box and the leg straps. Narrow at the shoulders, so you can look past it.
 func _seat(dz: float):
-	var shell := Color(0.060, 0.065, 0.072, 0.9)
-	eject(Vector3(0, -0.64, -0.21 + dz), CUSH, shell, 0.42)
-	st.box(Transform3D(Basis(Vector3.RIGHT, 0.36), Vector3(0, 0.020, 0.585 + dz)), Vector3(0.26, 0.17, 0.11), shell); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.36), Vector3(0, 0.115, 0.618 + dz)), Vector3(0.20, 0.06, 0.09), FRAME, 0.3)
+	var shell := Color(0.060, 0.065, 0.072, 0.9); var strap := Color(0.10, 0.11, 0.09, 0.6); var lean := Basis(Vector3.RIGHT, 0.42)
+	seat(0.0, -0.64, -0.21 + dz, CUSH, 0.44, Color(0.085, 0.085, 0.070, 0.6), false)
+	var at := func(x: float, t: float, f := 0.0) -> Transform3D: return Transform3D(lean, Vector3(x, -0.32, 0.45 + dz) + lean * Vector3(0, t, -f))
+	st.box(at.call(0.0, -0.14), Vector3(0.40, 0.60, 0.07), shell); st.pillow(at.call(0.0, -0.14, 0.06), Vector3(0.34, 0.56, 0.11), CUSH, 0.3)
+	st.box(at.call(0.0, 0.245), Vector3(0.25, 0.17, 0.07), shell); st.pillow(at.call(0.0, 0.225, 0.05), Vector3(0.21, 0.15, 0.08), CUSH, 0.3)
+	st.box(at.call(0.0, 0.405, 0.01), Vector3(0.17, 0.15, 0.11), shell); st.pillow(at.call(0.0, 0.395, 0.075), Vector3(0.13, 0.11, 0.05), FRAME, 0.35)
 	for s in [-1.0, 1.0]:
-		st.box(Transform3D(Basis(Vector3.RIGHT, 0.36), Vector3(0.155 * s, 0.000, 0.580 + dz)), Vector3(0.040, 0.21, 0.13), BLACK)
-		tube(st, [Vector3(0.11 * s, 0.05, 0.54 + dz), Vector3(0.115 * s, -0.10, 0.44 + dz), Vector3(0.10 * s, -0.30, 0.37 + dz), Vector3(0.07 * s, -0.48, 0.28 + dz)], 0.013, Color(0.10, 0.11, 0.09, 0.6), 8)
-		tube(st, [Vector3(0.10 * s, -0.63, -0.17 + dz), Vector3(0.14 * s, -0.66, -0.25 + dz), Vector3(0.13 * s, -0.80, -0.22 + dz)], 0.012, Color(0.10, 0.11, 0.09, 0.6), 8)          # leg straps
-		st.rod(Vector3(0.205 * s, -0.55, 0.50 + dz), Vector3(0.205 * s, 0.07, 0.74 + dz), 0.020, 10, STEEL.darkened(0.3))
+		tube(st, [Vector3(0.09 * s, -0.04, 0.52 + dz), Vector3(0.11 * s, -0.14, 0.43 + dz), Vector3(0.10 * s, -0.30, 0.37 + dz), Vector3(0.07 * s, -0.48, 0.28 + dz)], 0.013, strap, 8)
+		tube(st, [Vector3(0.10 * s, -0.63, -0.17 + dz), Vector3(0.14 * s, -0.66, -0.25 + dz), Vector3(0.13 * s, -0.80, -0.22 + dz)], 0.012, strap, 8)          # leg straps
+		st.rod(Vector3(0.14 * s, -0.62, 0.45 + dz), Vector3(0.14 * s, -0.04, 0.70 + dz), 0.018, 10, shell)
+		st.box(Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0.235 * s, -0.66, 0.01 + dz)), Vector3(0.035, 0.10, 0.40), shell)
+		st.rod(at.call(0.06 * s, 0.47).origin, at.call(0.06 * s, 0.515).origin, 0.009, 8, STEEL)          # canopy breakers
+	_stripes([Vector3(-0.045, -0.68, -0.245), Vector3(-0.050, -0.605, -0.260), Vector3(-0.030, -0.57, -0.265), Vector3(0, -0.565, -0.266), Vector3(0.030, -0.57, -0.265), Vector3(0.050, -0.605, -0.260), Vector3(0.045, -0.68, -0.245)].map(func(v): return v + Vector3(0, 0, dz)), 0.0085)
+
+## A handle in yellow and black rings.
+func _stripes(pts: Array, rad: float):
+	var k := 0
+	for i in pts.size() - 1:
+		var n := maxi(1, roundi(pts[i].distance_to(pts[i + 1]) / 0.022))
+		for j in n: st.rod(pts[i].lerp(pts[i + 1], float(j) / n), pts[i].lerp(pts[i + 1], float(j + 1) / n), rad, 8, Color(0.82, 0.58, 0.02, 0.4) if k % 2 == 0 else BLACK); k += 1
 
 func _front_seat():
 	_seat(0.0); _pedal(0.0, -0.92, -0.90, 0.15)
@@ -184,9 +204,23 @@ func _back_cockpit():
 		var x := -0.34 + 0.68 * i / 16.0; var a: Vector3 = p * Vector3(x, 0.012 - 0.022 * pow(absf(x) / 0.34, 4.0), 0.016); lip.append(a)
 		hood[0].append(a + Vector3(0, 0.010, -0.005)); hood[1].append(Vector3(x * 0.92, -0.190 - 0.015 * pow(absf(x) / 0.34, 2.0), 0.80))
 	tube(st, lip, 0.013, COAM, 8); sheet(hood, COAM, Vector3.UP)
-	st.quad([hood[1][0], hood[1][16], Vector3(0.31, -0.60, 0.84), Vector3(-0.31, -0.60, 0.84)], BODY.darkened(0.1), Vector3(0, 0, -1))          # what you see of it from the front seat
-	module(panel(Vector3(0, -0.34, 0.812), 0, 180), 0, 0, 0.30, 0.14, BODY)
+	# its back, which is what you see from the front seat: a rounded coaming over the sill, the hoods of the three screens and a grab handle at each end
+	var arch := func(x: float) -> float: return sqrt(maxf(1.0 - pow(absf(x) / 0.345, 4.0), 0.0))
+	var rows := [[], [], [], []]; var roll := []; var skirt := [[], []]
+	for i in 17:
+		var x := -0.34 + 0.68 * i / 16.0; var h: float = arch.call(x); var top := Vector3(x, -0.200 + 0.095 * h, 0.875)
+		rows[0].append(hood[1][i]); rows[1].append(Vector3(x, -0.200 + 0.075 * h, 0.835)); rows[2].append(top); rows[3].append(lip[i] + Vector3(0, 0.004, 0)); roll.append(top + Vector3(0, 0.004, 0))
+		skirt[0].append(hood[1][i]); skirt[1].append(Vector3(x * 0.92, -0.62, 0.84))
+	sheet(rows, COAM, Vector3.UP); sheet(skirt, BODY.darkened(0.1), Vector3(0, 0, -1)); tube(st, roll, 0.014, GRIP, 8)
+	for x in [-0.185, 0.0, 0.185]:
+		var y: float = -0.200 + 0.095 * arch.call(x)
+		st.pillow(Transform3D(Basis(Vector3.RIGHT, -0.15), Vector3(x, y + 0.014, 0.885)), Vector3(0.135, 0.040, 0.085), COAM.lightened(0.04), 0.25)
+		st.box(Transform3D(Basis(Vector3.RIGHT, -0.15), Vector3(x, y + 0.017, 0.841)), Vector3(0.112, 0.022, 0.004), Color(0.10, 0.22, 0.20, 0.4))
+	for s in [-1.0, 1.0]: tube(st, [Vector3(0.25 * s, -0.135, 0.85), Vector3(0.262 * s, -0.068, 0.85), Vector3(0.30 * s, -0.052, 0.85), Vector3(0.338 * s, -0.075, 0.85), Vector3(0.345 * s, -0.19, 0.85)], 0.011, KEY, 10)
+	for x in [-0.075, 0.075]: st.rod(Vector3(x, -0.20, 0.815), Vector3(x, -0.20, 0.800), 0.022, 16, GRIP)
 	_seat(AFT)
+	_stripes([Vector3(-0.075, 0.075, 2.20), Vector3(-0.060, 0.135, 2.21), Vector3(-0.025, 0.155, 2.22), Vector3(0.025, 0.155, 2.22), Vector3(0.060, 0.135, 2.21), Vector3(0.075, 0.075, 2.20)].map(func(v): return v + Vector3(0, 0, AFT - 1.55)), 0.017)
+	st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 0.055, 0.615 + AFT)), Vector3(0.19, 0.10, 0.10), KEY, 0.35)          # the light head pad of the second seat
 	for s in [-1.0, 1.0]:
 		var x: float = 0.343 * s
 		st.box(Transform3D(Basis(), Vector3(0.355 * s, -0.805, 1.45)), Vector3(0.225, 0.64, 0.80), BODY.darkened(0.2))
