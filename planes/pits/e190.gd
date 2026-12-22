@@ -4,13 +4,14 @@ extends Cockpit
 const CX := 0.42          # middle of the plane, seen from the captain's head
 const PANEL := Color(0.232, 0.226, 0.208, 0.9); const LINING := Color(0.330, 0.308, 0.265, 0.7); const FRAME := Color(0.190, 0.184, 0.170, 0.9); const FACE := Color(0.150, 0.147, 0.137, 0.9); const PAD := Color(0.012, 0.012, 0.014, 0.6); const CLOTH := Color(0.038, 0.040, 0.046, 0.6); const WHITE := Color(0.66, 0.66, 0.63, 0.4); const HORN := Color(0.40, 0.40, 0.385, 0.4)
 const FLOOR := -1.20
+var roof := []
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.40, 0.03, -0.35), Vector3(2.0 * CX + 0.40, 0.03, -0.35)]
-	lo = Vector3(-0.72, -1.25, -1.12); hi = Vector3(1.56, 0.52, 1.0); wear = 0.55
+	lo = Vector3(-0.72, -1.25, -1.12); hi = Vector3(1.56, 0.52, 1.0); wear = 0.15
 
 func layout():
-	_shell(); _coaming(); _panel(); _strip(); _pedestal(); _overhead(); _sides(); _seats()
+	_shell(); _coaming(); _panel(); _strip(); _pedestal(); _overhead(); _ceiling(); _sides(); _seats()
 	for w in words: if w[3].is_equal_approx(Color(0.86, 0.88, 0.88)): w[3] = Color(0.025, 0.027, 0.032)          # the panels are light: dark lettering
 
 ## Mirrored for the right half.
@@ -34,7 +35,7 @@ func _shell():
 	var top := [D1, M1, A1, C1, mx(-1.0, A1), mx(-1.0, M1), mx(-1.0, D1)]
 	var mid := [Vector3(-0.565, 0.320, 0.50), Vector3(-0.40, 0.400, -0.02), Vector3(-0.16, 0.410, -0.36), Vector3(CX, 0.425, -0.46), mx(-1.0, Vector3(-0.16, 0.410, -0.36)), mx(-1.0, Vector3(-0.40, 0.400, -0.02)), mx(-1.0, Vector3(-0.565, 0.320, 0.50))]
 	var end := [Vector3(-0.575, 0.355, 0.97), Vector3(-0.42, 0.46, 0.97), Vector3(-0.15, 0.50, 0.97), Vector3(CX, 0.51, 0.97), mx(-1.0, Vector3(-0.15, 0.50, 0.97)), mx(-1.0, Vector3(-0.42, 0.46, 0.97)), mx(-1.0, Vector3(-0.575, 0.355, 0.97))]
-	sheet([top, mid, end], LINING, Vector3.DOWN)
+	roof = [top, mid, end]; sheet(roof, LINING, Vector3.DOWN)
 	back_wall(CX, 1.155, 0.52, LINING.darkened(0.08), LINING.lightened(0.10))
 	for k in [-1.0, 1.0]:          # smooth cupboards behind the seats
 		var w := panel(Vector3(CX + 0.68 * k, -0.10, 0.945), 0, 180); cutout(w, rounded(0, 0.02, 0.50, 0.62, 0.05), PANEL, 0.02); cutout(w, rounded(0, 0.16, 0.42, 0.28, 0.04), FACE, 0.004, 0.004); breakers(w, 0, 0.16, 18, 9); cutout(w, rounded(0, -0.14, 0.42, 0.22, 0.04), LINING, 0.004, 0.004); plate(w, 0, -0.06, 0.10, 0.012, STEEL, 0.012, 0.006)
@@ -75,8 +76,8 @@ func _panel():
 
 ## The autopilot strip: slim, the whole middle long, everything in one line: buttons, then the windows, then the screen knobs.
 func _strip():
-	var t := panel(Vector3(CX, -0.174, -0.622), -4)
-	cutout(t, rounded(0, 0, 0.760, 0.050, 0.014), PANEL, 0.045)
+	var t := panel(Vector3(CX, -0.182, -0.621), -4)
+	cutout(t, rounded(0, 0, 0.760, 0.050, 0.014), PANEL, 0.028)
 	cap_h = 0.0075
 	var K := func(x: float, what: String, cap: String): put(what, "knob", t, x, -0.006, {r = 0.0095, cap = cap, capy = 0.0185})
 	for i in 5: put(["ap", "route", "hold", "land", "dest"][i], "round", t, -0.352 + 0.052 * i, -0.006, {r = 0.0095, capy = 0.0185, col = WHITE.darkened(0.55)})
@@ -144,6 +145,41 @@ func _overhead():
 	var r := panel(Vector3(CX, 0.402, -0.095), 86)
 	cutout(r, rounded(0, 0, 0.480, 0.340, 0.060), PANEL.darkened(0.08), 0.03)
 	for x in [-0.115, 0.115]: module(r, x, 0.030, 0.205, 0.210, FACE); breakers(r, x, 0.030, 9, 8); st.rod(r * Vector3(x * 1.6, -0.130, 0), r * Vector3(x * 1.6, -0.130, 0.010), 0.028, 20, WHITE); st.rod(r * Vector3(x * 1.6, -0.130, 0.010), r * Vector3(x * 1.6, -0.130, 0.012), 0.019, 16, IVORY)
+
+## What is on the ceiling: a smoked sun shade on a track over each front pane, a long grab bar, flush square reading lamps,
+## two ball air outlets, a long loudspeaker, the rope hatch and curved joints in the lining.
+func _ceiling():
+	var dim := LINING.darkened(0.30)
+	for s in [0, 1]:
+		var U := func(u: float) -> float: return 6.0 - u if s == 1 else u
+		var k := -1.0 if s == 1 else 1.0
+		var v := _on(U.call(2.42), 0.20)
+		st.pillow(v * Transform3D(Basis(), Vector3(0, -0.034, 0.008)), Vector3(0.300, 0.012, 0.014), FACE, 0.4); st.pillow(v * Transform3D(Basis(), Vector3(-0.02 * k, 0.012, 0.016)), Vector3(0.230, 0.092, 0.007), Color(0.050, 0.038, 0.022, 0.4), 0.5); st.box(v * Transform3D(Basis(), Vector3(-0.02 * k, -0.026, 0.012)), Vector3(0.050, 0.020, 0.012), FACE)
+		tube(st, [_spot(U.call(1.25), 0.06) + Vector3(0, -0.004, 0), _on(U.call(1.3), 0.22) * Vector3(0, 0, 0.030), _on(U.call(1.3), 0.55) * Vector3(0, 0, 0.030), _spot(U.call(1.25), 0.70)], 0.010, PANEL.darkened(0.45), 10)
+		var l := _on(U.call(1.95), 0.55); cutout(l, rounded(0, 0, 0.080, 0.080, 0.022), PANEL, 0.012, 0.006); st.rod(l * Vector3(0, 0, 0.006), l * Vector3(0, 0, 0.011), 0.024, 20, FACE); st.rod(l * Vector3(0, 0, 0.011), l * Vector3(0, 0, 0.013), 0.017, 16, IVORY)
+		for d in [-0.036, 0.036]:
+			var a := _on(U.call(2.05), 0.95); st.rod(a * Vector3(d, 0, 0), a * Vector3(d, 0, 0.008), 0.027, 20, PANEL); st.pillow(a * Transform3D(Basis(), Vector3(d, 0, 0.008)), Vector3(0.032, 0.032, 0.024), FACE.darkened(0.4), 1.0)
+		var g := _on(U.call(1.45), 1.15, 0.45 * k); cutout(g, rounded(0, 0, 0.200, 0.085, 0.042), PANEL.darkened(0.12), 0.012, 0.006)
+		for i in 9:
+			for j in 3: st.rod(g * Vector3(-0.064 + 0.016 * i, -0.018 + 0.018 * j, 0.005), g * Vector3(-0.064 + 0.016 * i, -0.018 + 0.018 * j, 0.0068), 0.0045, 6, BLACK)
+		_joint([Vector2(U.call(0.05), 0.80), Vector2(U.call(1.0), 0.72), Vector2(U.call(1.7), 0.35), Vector2(U.call(1.8), 0.04)], dim)
+		_joint([Vector2(U.call(0.05), 1.40), Vector2(U.call(1.0), 1.35), Vector2(U.call(2.0), 1.38), Vector2(U.call(3.0), 1.40)], dim)
+	var r := _on(3.65, 1.62, PI); cutout(r, rounded(0, 0, 0.190, 0.130, 0.050), PANEL, 0.014, 0.007); word(r, 0, 0.028, "ESCAPE ROPE", 0.013, BLACK, 0.009); tube(st, [r * Vector3(-0.045, -0.022, 0.008), r * Vector3(-0.030, -0.022, 0.028), r * Vector3(0.030, -0.022, 0.028), r * Vector3(0.045, -0.022, 0.008)], 0.008, RED, 8)
+
+## A place on the curved ceiling. u runs across the window tops (0 to 6), v from them to the back wall (0 to 2). x right, y back, z into the room.
+func _spot(u: float, v: float) -> Vector3:
+	var i := mini(int(u), 5); var j := mini(int(v), 1)
+	return (roof[j][i] as Vector3).lerp(roof[j][i + 1], u - i).lerp((roof[j + 1][i] as Vector3).lerp(roof[j + 1][i + 1], u - i), v - j)
+func _on(u: float, v: float, turn := 0.0) -> Transform3D:
+	var a := _spot(minf(u + 0.15, 6.0), v) - _spot(maxf(u - 0.15, 0.0), v); var b := _spot(u, minf(v + 0.08, 2.0)) - _spot(u, maxf(v - 0.08, 0.0))
+	var n := a.cross(b).normalized(); n = n if n.y < 0.0 else -n; var x := (a - n * n.dot(a)).normalized()
+	return Transform3D(Basis(x, n.cross(x), n) * Basis(Vector3.BACK, turn), _spot(u, v) + n * 0.002)
+## A shallow joint between two lining panels, through these places.
+func _joint(uv: Array, col: Color, r := 0.0035):
+	var pts := []
+	for i in uv.size() - 1:
+		for k in 5: var q: Vector2 = (uv[i] as Vector2).lerp(uv[i + 1], k / 5.0); pts.append(_spot(q.x, q.y))
+	pts.append(_spot(uv[-1].x, uv[-1].y)); pipe(pts, r, col, 6)
 
 ## Side ledges with a tiller, map lights and air outlets.
 func _sides():
