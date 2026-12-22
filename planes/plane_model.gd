@@ -524,22 +524,25 @@ func _f18():
 
 func _b2():
 	body_mat = _mat(9, 0.3); var K := Color.WHITE; var f := Shape.new()
+	# the cockpit hides the body, so the wing outside it is a part of its own, in the same paint, for the crew to see
+	var wm := _twin(body_mat); var w := Shape.new(); const ROOT := 2.4
 	# the middle of the wing, thick enough for two crew side by side, and its smooth nose
 	f.loft([[-9.6, 0.15, 0.0, 0.0, 2.0], [-9.3, 0.2, 0.5, 0.3, 2.0], [-8.6, 0.3, 1.1, 0.7, 2.0], [-7.5, 0.4, 1.7, 1.1, 2.0], [-6.2, 0.35, 2.1, 1.4, 2.0], [-3.5, 0.2, 2.4, 1.5, 2.0], [0.0, 0.0, 2.5, 1.3, 2.0], [4.0, -0.2, 2.2, 0.9, 2.0], [8.0, -0.3, 1.2, 0.4, 2.0], [10.3, -0.3, 0.3, 0.12, 2.0], [10.6, -0.3, 0.0, 0.0, 2.0]], 32, K, 4)
 	var wg := [[0.0, -10.5, 21.0, -0.15, 0.11], [5.0, -7.3, 18.5, -0.15, 0.10], [12.0, -2.7, 10.0, -0.1, 0.08], [19.0, 1.8, 7.0, -0.05, 0.07], [26.2, 6.5, 2.0, 0.05, 0.06]]
 	for m in [1.0, -1.0]:
-		f.wing(wg, 0.0, 26.2, 0.0, 0.86, m, K); f.wing(wg, 0.0, 3.0, 0.86, 1.0, m, K); f.wing(wg, 10.5, 11.5, 0.86, 1.0, m, K); f.wing(wg, 25.6, 26.2, 0.86, 1.0, m, K)
-		_hinge(wg, 3.0, 10.5, 0.86, m, K, "elevon", body_mat); _hinge(wg, 11.5, 25.6, 0.86, m, K, "elevon", body_mat)
+		f.wing(wg, 0.0, ROOT, 0.0, 0.86, m, K); f.wing(wg, 0.0, ROOT, 0.86, 1.0, m, K)
+		w.wing(wg, ROOT, 26.2, 0.0, 0.86, m, K); w.wing(wg, ROOT, 3.0, 0.86, 1.0, m, K); w.wing(wg, 10.5, 11.5, 0.86, 1.0, m, K); w.wing(wg, 25.6, 26.2, 0.86, 1.0, m, K)
+		_hinge(wg, 3.0, 10.5, 0.86, m, K, "elevon", wm); _hinge(wg, 11.5, 25.6, 0.86, m, K, "elevon", wm)
 		# four engines inside: an intake standing on the wing for each, and a flat outlet near the back
 		for x in [3.2, 5.6]:
 			var q := Shape.at(wg, x); var D := Color(0.04, 0.04, 0.045)
 			var at := Vector3(x * m, Shape.pt(q, 0.13, 1.0, 1.0, false).y + 0.16, q[1] + q[2] * 0.09); var half := Vector2(0.72, 0.27)
-			_intake(f, at, half, 3.0, 0.9, K, 24); f.turned(at, [[1.0, 0.0], [1.04, 0.7], [0.82, 2.2], [0.05, 3.6]], 24, K, half, 3.0)
+			_intake(w, at, half, 3.0, 0.9, K, 24); w.turned(at, [[1.0, 0.0], [1.04, 0.7], [0.82, 2.2], [0.05, 3.6]], 24, K, half, 3.0)
 			var out := Vector3(x * m, Shape.pt(q, 0.72, 1.0, 1.0, false).y + 0.05, q[1] + q[2] * 0.72); half = Vector2(0.80, 0.14)
-			f.turned(out, [[0.05, -2.4], [1.0, -0.7], [1.0, 0.0]], 24, K, half, 4.0); f.turned(out, [[1.0, 0.0], [0.86, 0.0]], 24, K, half, 4.0)
-			f.turned(out, [[0.86, 0.0], [0.80, -0.7]], 24, D, half, 4.0); f.turned(out, [[0.80, -0.7], [0.0, -0.7]], 24, Color(0.012, 0.012, 0.014), half, 4.0)
+			w.turned(out, [[0.05, -2.4], [1.0, -0.7], [1.0, 0.0]], 24, K, half, 4.0); w.turned(out, [[1.0, 0.0], [0.86, 0.0]], 24, K, half, 4.0)
+			w.turned(out, [[0.86, 0.0], [0.80, -0.7]], 24, D, half, 4.0); w.turned(out, [[0.80, -0.7], [0.0, -0.7]], 24, Color(0.012, 0.012, 0.014), half, 4.0)
 	_hump_glass()
-	add_child(f.node(body_mat))
+	add_child(f.node(body_mat)); add_child(w.node(wm))
 	_leg(Vector3(0, -0.7, -6.8), -2.45, 0.30, 0.18, 0.18, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.8))
 	for m in [-1.0, 1.0]: _leg(Vector3(4.6 * m, -0.7, 2.4), -2.35, 0.42, 0.30, 0.0, Vector3.BACK, -1.5 * m, Vector3(-1.0 * m, -0.1, 0), 0.9)
 	_lamp(Vector3(-26.4, 0.1, 6.8), Color(1, 0.05, 0.03), 1.0, "nav"); _lamp(Vector3(26.4, 0.1, 6.8), Color(0.05, 1, 0.25), 1.0, "nav")
@@ -569,7 +572,7 @@ func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 func _radial(st: Shape, o: Vector3, R: float, len: float, col: Color):
 	st.turned(o, [[R * 0.80, 0.02], [R * 0.90, -0.05], [R * 0.97, 0.05], [R, 0.25], [R, len]], 32, col)
 	st.turned(o, [[R * 0.82, 0.30], [R * 0.80, 0.02]], 32, Color(0.05, 0.05, 0.05)); st.turned(o, [[0.0, 0.30], [R * 0.82, 0.30]], 32, Color(0.02, 0.02, 0.02))
-	st.turned(o, [[R, len], [0.0, len]], 32, Color(0.06, 0.062, 0.065))          # the firewall: the skin behind is not drawn for the pilot
+	st.turned(o, [[R, len], [0.0, len]], 32, col)          # the firewall, painted like the cowl: the skin behind is not drawn for the pilot, who sees it
 	st.turned(o, [[0.0, -0.16], [R * 0.20, -0.12], [R * 0.28, 0.10], [R * 0.30, 0.30]], 16, Color(0.22, 0.23, 0.24))
 	for j in 9: var a := TAU * j / 9.0; var u := Vector3(sin(a), cos(a), 0); st.rod(o + u * R * 0.28 + Vector3(0, 0, 0.18), o + u * R * 0.78 + Vector3(0, 0, 0.18), R * 0.11, 8, Color(0.20, 0.19, 0.18))
 
