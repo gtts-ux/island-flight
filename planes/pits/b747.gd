@@ -196,7 +196,7 @@ func _ceiling():
 	# the escape hatch behind the overhead, and the reels beside it
 	var e := _on(1.95, 1.62, PI); cutout(e, rounded(0, 0, 0.300, 0.240, 0.070), PANEL, 0.020, 0.010); cutout(e, rounded(0, 0, 0.250, 0.190, 0.055), LINING, 0.004, 0.013); word(e, 0, 0.050, "ESCAPE HATCH", 0.016, BLACK, 0.015)
 	tube(st, [e * Vector3(-0.060, -0.020, 0.014), e * Vector3(-0.045, -0.020, 0.040), e * Vector3(0.045, -0.020, 0.040), e * Vector3(0.060, -0.020, 0.014)], 0.010, RED, 8)
-	var q := _on(4.65, 1.62, PI); cutout(q, rounded(0, 0, 0.330, 0.085, 0.018), PANEL, 0.018, 0.009); word(q, 0, 0.026, "ESCAPE REELS", 0.012, BLACK, 0.0105)
+	var q := _on(3.95, 1.62, PI).translated_local(Vector3(0, 0, 0.024)); plate(q, 0, 0, 0.310, 0.070, PANEL.darkened(0.3), 0.0, 0.05); cutout(q, rounded(0, 0, 0.330, 0.085, 0.018), PANEL, 0.018, 0.009); word(q, 0, 0.026, "ESCAPE REELS", 0.012, BLACK, 0.0105)
 	for i in 5: var x := -0.120 + 0.060 * i; st.rod(q * Vector3(x, -0.012, 0.008), q * Vector3(x, -0.012, 0.022), 0.006, 8, brass); st.rod(q * Vector3(x - 0.016, -0.012, 0.024), q * Vector3(x + 0.016, -0.012, 0.024), 0.006, 8, RED.darkened(0.3))
 
 ## A place on the curved ceiling. u runs across the window tops (0 to 6), v from them to the back wall (0 to 2). x right, y back, z into the room.

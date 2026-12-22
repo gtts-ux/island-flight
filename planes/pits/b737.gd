@@ -141,7 +141,7 @@ func _pedestal():
 func _overhead():
 	var o := panel(Vector3(CX, 0.336, -0.505), 74)
 	plate(o, 0, 0, 0.560, 0.320, FACE.darkened(0.2), 0.0, 0.04)
-	for x in [-0.249, 0.249]: module(o, x, 0.0, 0.050, 0.284, PANEL.darkened(0.2)); breakers(o, x, 0.0, 2, 11)
+	for x in [-0.247, 0.247]: module(o, x, 0.016, 0.046, 0.246, PANEL.darkened(0.2)); breakers(o, x, 0.0, 2, 11)
 	module(o, 0, -0.098, 0.440, 0.104, PANEL); module(o, -0.112, 0.056, 0.212, 0.188, PANEL); module(o, 0.112, 0.056, 0.212, 0.188, PANEL)
 	for i in 5: put("light " + ["landing", "nav", "strobe", "beacon", "cabin"][i], "toggle", o, -0.150 + 0.075 * i, -0.103, {off = false, capy = 0.030, caph = 0.011})
 	word(o, -0.130, 0.128, "ELEC", 0.011); word(o, -0.070, -0.004, "ENGINE MASTER", 0.011)
