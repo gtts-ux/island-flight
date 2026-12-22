@@ -136,9 +136,9 @@ func _overhead():
 	line.call(-0.125, -0.140, 0.025, -0.140); line.call(-0.040, -0.140, -0.040, -0.075); line.call(0.095, -0.115, 0.095, -0.075); line.call(-0.040, -0.075, 0.180, -0.075); line.call(-0.235, -0.035, 0.235, -0.035)
 	for x in [-0.150, -0.050, 0.040, 0.120, 0.180]: plate(o, x, 0.096, 0.042, 0.026, BLACK, 0.004, 0.006); word(o, x, 0.096, ["DC BUS", "AC BUS", "BLEED", "PACK 1", "PACK 2"][[-0.150, -0.050, 0.040, 0.120, 0.180].find(x)], 0.008, Color(0.9, 0.9, 0.85), 0.0045)
 	word(o, 0, 0.066, "EXTERNAL LIGHTS", 0.011, Color(0.04, 0.04, 0.045)); word(o, -0.150, -0.075, "ELECTRICAL", 0.011, Color(0.04, 0.04, 0.045))
-	module(o, -0.150, 0.170, 0.160, 0.086, FACE); module(o, 0.020, 0.170, 0.160, 0.086, FACE); module(o, 0.175, 0.170, 0.135, 0.086, FACE)
-	for i in 6: for j in 2: plate(o, -0.200 + 0.048 * i + (0.022 if i > 2 else 0.0), 0.152 + 0.034 * j, 0.034, 0.022, BLACK, 0.003, 0.005)
-	breakers(o, 0.175, 0.170, 6, 3)
+	module(o, -0.150, 0.143, 0.160, 0.064, FACE); module(o, 0.020, 0.143, 0.160, 0.064, FACE); module(o, 0.170, 0.143, 0.128, 0.064, FACE)
+	for i in 6: for j in 2: plate(o, -0.200 + 0.048 * i + (0.022 if i > 2 else 0.0), 0.128 + 0.029 * j, 0.034, 0.022, BLACK, 0.003, 0.005)
+	breakers(o, 0.170, 0.143, 6, 3, 0.019, 0.021)
 	for x in [-0.252, 0.252]: breakers(o, x, 0.040, 2, 11); screw(o, x, -0.150, 0.001, 0.006); screw(o, x, 0.205, 0.001, 0.006)
 
 	# the rear half: fuse boards and two dome lights, over your head
@@ -197,7 +197,7 @@ func _sides():
 		plate(panel(t.call(Vector3(-0.635, -0.398, -0.09)), -90), 0, 0, 0.075, 0.11, BLACK, 0.0, 0.01)
 		var rv := panel(t.call(Vector3(-0.49, 0.352, -0.02)), 60, 90.0 * s); plate(rv, 0, 0, 0.19, 0.075, PANEL, 0.0, 0.03)
 		for k in [-0.055, 0.0, 0.055]: st.rod(rv * Vector3(k, 0, 0), rv * Vector3(k, 0, 0.012), 0.019, 16, FACE); st.rod(rv * Vector3(k, 0, 0.012), rv * Vector3(k, 0, 0.014), 0.012, 12, BLACK)
-		var wl := panel(t.call(Vector3(-0.695, -0.265, 0.05)), 0, 90.0 * s); cutout(wl, rounded(0, 0, 0.32, 0.17, 0.035), PANEL, 0.015, 0.006); vent(wl, 0.09, 0.0); plate(wl, -0.06, 0, 0.12, 0.09, BLACK, 0.008, 0.006)
+		var wl := panel(t.call(Vector3(-0.664, -0.265, 0.05)), 7, 83.0 * s); plate(wl, -0.005, 0, 0.29, 0.15, PANEL.darkened(0.3), 0.0, 0.05); cutout(wl, rounded(0, 0, 0.32, 0.17, 0.035), PANEL, 0.015, 0.006); vent(wl, 0.09, 0.0); plate(wl, -0.06, 0, 0.12, 0.09, BLACK, 0.008, 0.006)
 
 ## Slim dark seats, and the ram's horn yokes on columns out of the panel.
 func _seats():

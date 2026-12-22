@@ -141,7 +141,7 @@ func _pedestal():
 func _overhead():
 	var o := panel(Vector3(CX, 0.336, -0.505), 74)
 	plate(o, 0, 0, 0.560, 0.320, FACE.darkened(0.2), 0.0, 0.04)
-	for x in [-0.251, 0.251]: module(o, x, 0.0, 0.052, 0.300, PANEL.darkened(0.2)); breakers(o, x, 0.0, 2, 11)
+	for x in [-0.247, 0.247]: module(o, x, 0.016, 0.046, 0.246, PANEL.darkened(0.2)); breakers(o, x, 0.0, 2, 11)
 	module(o, 0, -0.098, 0.440, 0.104, PANEL); module(o, -0.112, 0.056, 0.212, 0.188, PANEL); module(o, 0.112, 0.056, 0.212, 0.188, PANEL)
 	for i in 5: put("light " + ["landing", "nav", "strobe", "beacon", "cabin"][i], "toggle", o, -0.150 + 0.075 * i, -0.103, {off = false, capy = 0.030, caph = 0.011})
 	word(o, -0.130, 0.128, "ELEC", 0.011); word(o, -0.070, -0.004, "ENGINE MASTER", 0.011)
@@ -211,7 +211,8 @@ func _sides():
 			tube(st, ring, 0.009, BLACK, 8, false)
 		st.pillow(Transform3D(Basis(), t.call(Vector3(-0.645, -0.355, 0.05))), Vector3(0.085, 0.075, 0.20), DARK.lightened(0.04), 0.25); pipe([t.call(Vector3(-0.61, -0.34, 0.14)), t.call(Vector3(-0.57, -0.37, 0.20)), t.call(Vector3(-0.60, -0.40, 0.26))], 0.010, DARK)
 		# fuse panel and map case on the wall behind the sliding window, air outlets above
-		var wl := panel(t.call(Vector3(-0.688, -0.265, 0.02)), 0, 90.0 * s); module(wl, 0, 0.0, 0.30, 0.19, PANEL); breakers(wl, 0, 0.0, 12, 6)
+		# stands off the wall, which leans in above the elbow, on a solid back
+		var wl := panel(t.call(Vector3(-0.660, -0.265, 0.02)), 0, 90.0 * s); plate(wl, 0, 0, 0.30, 0.19, PANEL.darkened(0.3), 0.0, 0.05); module(wl, 0, 0.0, 0.30, 0.19, PANEL); breakers(wl, 0, 0.0, 12, 6)
 		var wk := panel(t.call(Vector3(-0.588, -0.54, -0.10)), -10, 90.0 * s); module(wk, 0, 0.0, 0.34, 0.11, PANEL.darkened(0.1)); pipe([wk * Vector3(-0.10, 0.02, 0.004), wk * Vector3(-0.09, 0.02, 0.025), wk * Vector3(0.09, 0.02, 0.025), wk * Vector3(0.10, 0.02, 0.004)], 0.006, STEEL)
 		var rv := panel(t.call(Vector3(-0.47, 0.335, -0.02)), 62, 90.0 * s); plate(rv, 0, 0, 0.16, 0.085, PANEL, 0.0, 0.03); st.rod(rv * Vector3(-0.035, 0, 0), rv * Vector3(-0.035, 0, 0.012), 0.024, 16, BLACK); st.rod(rv * Vector3(0.040, 0, 0), rv * Vector3(0.040, 0, 0.012), 0.018, 16, STEEL)
 
