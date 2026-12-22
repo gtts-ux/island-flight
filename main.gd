@@ -40,16 +40,18 @@ func _ready():
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
 	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
 	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 64; atc_btn.offset_right = -24; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
+	act_btn = Kit.button("", func(): if act: act.press(); _act_events(), true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(30, 64)
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = Sound.new(); add_child(snd)
 	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
-	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview); menu.main = self; Missions.load_saved()
+	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview); menu.main = self; Missions.load_saved(); Activity.load_saved()
 	for i in Map.LAND:      # parked traffic: [along the runway, plane, distance from it]
 		var lot := [[-35.0, "b737", -441.0], [105.0, "b737", -441.0], [175.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0], [700.0, "f16", -455.0]]
 		if i == 1: lot[4] = [690.0, "sr71", -448.0]; lot.resize(5)
 		elif i == 2: lot = [[-35.0, "b737", -441.0], [140.0, "b747", -424.0]]
 		elif i == 3: lot = [[-35.0, "b747", -424.0], [105.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0]]
 		if i == Map.BIG: _park_hub(); continue
+		if i == Map.ICE: lot = [[-560.0, "beaver", -128.0], [-500.0, "beaver", -128.0]]
 		for k in lot: _park(k[1], Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], k[2])))
 	for k in [[-128.0, 27.0, 70.0], [-112.0, 27.0, 70.0], [-96.0, 27.0, 70.0], [-80.0, 27.0, 70.0]]: _park("f16", Map.ship_frame() * Transform3D(Basis(Vector3.UP, deg_to_rad(k[2])), Vector3(k[1], 0, -k[0])))
 	warm = Warm.new(); add_child(warm); warm.cam = cam
@@ -101,7 +103,7 @@ func _park(id: String, t: Transform3D):
 	for k in stock[id]:
 		var c := MeshInstance3D.new(); c.mesh = k[0]; c.material_override = k[1]; c.visibility_range_end = 5000 if id in ["b747", "a380", "conc"] else 2500; n.add_child(c)
 	var s: Dictionary = Specs.ALL[id]; n.transform = t.translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
-	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
+	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "beaver": Vector3(7.5, 2, 5), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
 ## Nothing on a parked plane moves, so its 20 to 50 parts become one mesh per material: far fewer things to draw at a full airport.
 func _merged(id: String) -> Array:
 	var m := PlaneModel.new().build(id); m.parked(); var by := {}
@@ -167,7 +169,7 @@ var same := "Clear"; var same_wind := Vector3.ZERO          # the weather and it
 ## The weather of a new flight that starts at place `at`.
 func _forecast(d: Dictionary, at: int):
 	regions = null; same = "Clear"; same_wind = Vector3.ZERO
-	if job: same = d.weather
+	if job or act and act.wants().has("weather"): same = d.weather
 	else:
 		var g := Regions.new(roll); g.reset(at, d.weather)
 		if Settings.d.regional: regions = g
@@ -190,6 +192,7 @@ func _scale():
 func spawn():
 	Settings.route(); var d: Dictionary = Settings.d
 	if job: d = d.duplicate(); for k in ["plane", "airport", "to", "start", "tod", "weather"]: d[k] = job.def[k]      # a mission brings its own flight
+	elif act: d = d.duplicate(); d.merge(act.wants(), true)
 	world.set_time(Day.START[d.tod]); var i: int = d.airport; var to: int = d.to; var s: Dictionary = Specs.ALL[d.plane]
 	if model == null or model.id != d.plane:
 		if model: model.visible = false
@@ -208,11 +211,11 @@ func spawn():
 	match d.start:
 		"Runway":
 			if Map.is_ship(i): f.hold_on_cat()
-			else: f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg)
+			else: var at := Map.start(i, f.rest_height()); f.place(at[0], at[1])
 			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
 		"Water":
 			var w := Map.water_spot(i)
-			if w.is_empty(): f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg)
+			if w.is_empty(): var at := Map.start(i, f.rest_height()); f.place(at[0], at[1])
 			else: f.place(w[0] - Vector3(0, s.float.keel + s.float.draft, 0), w[1]); f.gear_down = false; f.gear = 0.0
 			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
 		"Approach":
@@ -223,7 +226,8 @@ func spawn():
 	if d.start == "Air" and s.has("air"): f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	film.clear()
-	if d.traffic: others.tr = Traffic.new(randi()); others.tr.reset(i if d.start in ["Runway", "Water"] else to, to if d.start in ["Runway", "Water"] else i)
+	if act and not act.usual_traffic(): others.tr = Traffic.new(roll)          # its planes are the mode's own
+	elif d.traffic: others.tr = Traffic.new(randi()); others.tr.reset(i if d.start in ["Runway", "Water"] else to, to if d.start in ["Runway", "Water"] else i)
 	else: others.tr = null
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
 	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
@@ -243,7 +247,28 @@ var dmg: DamageLevel             # how much a crash shows, from the graphics qua
 var atc_btn: Button; var isles: IslandSky; var wx_at := -1
 var job: Missions                # the mission being flown, or null
 var free_land: Missions          # in free flight: rates the landing, the same way the missions do
-func mission(i: int): job = Missions.new(i); start()
+func mission(i: int): job = Missions.new(i); act = null; start()
+var act: Activity                # the mode being flown (emergency, race, formation ..), or null
+var act_view: Node3D             # what it added to the world
+var act_btn: Button
+func play(kind: Script, id: String, choice := ""): job = null; act = kind.new(); act.id = id; act.choice = choice; start()
+func _act_begin():
+	if is_instance_valid(act_view): act_view.queue_free()
+	act_view = null
+	if act == null: return
+	act.begin(f, others.tr, roll); act_view = act.scene(); if act_view: add_child(act_view)
+	hud.act = act; _act_events()
+func _act_events():
+	for e in act.events:
+		match e.t:
+			"say": hud.say(e.text, e.get("secs", 5.0))
+			"sound": snd.one(e.n, e.get("db", 0.0), e.get("pitch", 1.0))
+			"shake": shake = maxf(shake, e.k)
+	act.events.clear()
+func _act_over():
+	if f.crashed != "": return          # the crash menu says why
+	if cabin: _back("")
+	snd.one("beep", -4, 1.4 if act.won else 0.6); pause(true); menu.show_page("activity")
 func _mission_over():
 	if f.crashed != "": return          # the crash menu says why
 	if cabin: _back("")
@@ -254,14 +279,17 @@ func _landed():
 func _preview():
 	if state == MENU: spawn()
 func go_menu():
-	job = null; state = MENU; roll = randi(); get_tree().paused = false; spawn(); hud.visible = false; snd.quiet(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; menu.show_page("main")
+	job = null; act = null; hud.act = null; _act_begin(); state = MENU; roll = randi(); get_tree().paused = false; spawn(); hud.visible = false; snd.quiet(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; menu.show_page("main")
 func start():
 	if job: job = Missions.new(job.i)
-	free_land = null if job else Missions.free_flight()
+	if act: act = act.again()
+	free_land = null if job or act else Missions.free_flight()
 	if state != MENU: roll = randi()          # flying again: new weather
 	get_tree().paused = false; state = FLY; settle = 1.5; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
 	for m in [job, free_land]: if m: m.pax = pax; m.atc = atc; m.others = others.tr
-	if job: hud.say(job.def.text, 9)
+	hud.act = act; _act_begin()
+	if act: pass
+	elif job: hud.say(job.def.text, 9)
 	elif pax.count > 0 and Settings.d.hints: hud.say("%d passengers on board, %.1f tonnes" % [pax.count, pax.weight() / 1000.0], 5)
 	elif inside() and Settings.d.hints: hud.say("Click the switches and levers. Hold right mouse or %s to look around" % Settings.key_name("look"), 8)
 func pause(on: bool):
@@ -425,7 +453,7 @@ func toggle_ap():
 	if pilot: _ap_off("off"); return
 	if f.contact > 0 or f.agl < 30.0: hud.say("Take off first, then switch the autopilot on", 3); return
 	if not f.battery or not f.any_lit(): hud.say("The autopilot needs the battery and a running engine", 3); return
-	if ap_land and Map.is_ship(hud.dest): hud.say("No autoland on the carrier: you land", 3)
+	if ap_land and Map.by_hand(hud.dest): hud.say("No autoland on the carrier: you land" if Map.is_ship(hud.dest) else "No autoland on the ice: you land", 3)
 	pilot = Autopilot.new(f, assist, Map, hud.dest, ap_land); vstick = Vector2.ZERO; snd.one("beep", -10)
 	if ap_mode == "hold": _hold_now()
 	else: hud.say("Autopilot flies you to " + Map.ISLANDS[hud.dest].name, 4)
@@ -443,7 +471,7 @@ func _sel_out(): pilot.hdg_sel = sel_h; pilot.alt_sel = sel_a; pilot.spd_sel = s
 func toggle_land():
 	ap_land = not ap_land
 	if pilot: pilot.autoland = ap_land; if ap_land: pilot.warned = false; pilot.ahead = false
-	hud.say("Autoland works at airports, not on the carrier" if ap_land and Map.is_ship(hud.dest) else "Autoland on: the autopilot lands and stops" if ap_land else "Autoland off: you take over at 300 ft", 3)
+	hud.say("Autoland works neither on the carrier nor on the ice" if ap_land and Map.by_hand(hud.dest) else "Autoland on: the autopilot lands and stops" if ap_land else "Autoland off: you take over at 300 ft", 3)
 func turn_sel(which: String, n: int):
 	picked[which] = true
 	match which:
@@ -465,14 +493,14 @@ func _ap_off(why: String):
 func _handover() -> String:
 	var left := maxf(f.agl - Autopilot.HAND, 0.0); var met: bool = Settings.d.metric
 	var h := ("%d m" % (roundi(left / 10.0) * 10)) if met else ("%d ft" % (roundi(left * 3.2808 / 50.0) * 50))
-	return "MANUAL IN %s  ·  %s" % [h, "you land on the deck" if Map.is_ship(pilot.to) else Settings.key_name("autoland") + " = AUTOLAND"]
+	return "MANUAL IN %s  ·  %s" % [h, "you land on the deck" if Map.is_ship(pilot.to) else "you land on the ice" if Map.by_hand(pilot.to) else Settings.key_name("autoland") + " = AUTOLAND"]
 func _ap_events():
 	if pilot == null: return
 	if not f.battery or not f.any_lit(): _ap_off("no power" if not f.battery else "no engines"); _back("You are back in your seat: the autopilot has " + ("no power" if not f.battery else "no engines")); return
 	var ev := pilot.event; pilot.event = ""
 	match ev:
-		"ahead": hud.say("At 300 ft the autopilot gives the landing to you. " + ("Get ready to fly it onto the deck" if Map.is_ship(pilot.to) else "Press %s to let it land, or get ready to fly" % Settings.key_name("autoland")), 8); snd.one("beep", -8)
-		"soon": hud.say("YOUR LANDING: get ready to take over" + ("" if Map.is_ship(pilot.to) else ", or press %s for autoland" % Settings.key_name("autoland")), 6); snd.voice.say("your_landing", 1)
+		"ahead": hud.say("At 300 ft the autopilot gives the landing to you. " + ("Get ready to fly it onto the deck" if Map.is_ship(pilot.to) else "Short and icy: touch down early, brake gently" if Map.by_hand(pilot.to) else "Press %s to let it land, or get ready to fly" % Settings.key_name("autoland")), 8); snd.one("beep", -8)
+		"soon": hud.say("YOUR LANDING: get ready to take over" + ("" if Map.by_hand(pilot.to) else ", or press %s for autoland" % Settings.key_name("autoland")), 6); snd.voice.say("your_landing", 1)
 		"yours": _ap_off("yours"); _back(""); hud.say("You have control: keep the pink diamonds centred, cut the throttle over the runway", 7)
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
@@ -490,6 +518,8 @@ func _unhandled_input(e: InputEvent):
 	if get_tree().paused: return
 	if e.is_action_pressed("restart"): start(); return
 	if job and e.is_action_pressed("weather"): hud.say("The weather is part of the mission", 2); return
+	if act and act.wants().has("weather") and e.is_action_pressed("weather"): hud.say("The weather is part of this", 2); return
+	if act and e.is_action_pressed("special"): act.press(); _act_events(); return
 	if e.is_action_pressed("atc") and state == FLY: _ask_atc(); return
 	if state != FLY: return
 	if e.is_action_pressed("stand"): stand(); return
@@ -613,6 +643,7 @@ func _physics_process(dt: float):
 	p1 = f.pos; q1 = f.q; film_t += dt
 	if film_t > 1.0 / Replay.RATE - 0.001 or f.crashed != "": film_t = 0.0; film.add(f, others.tr, world.time)
 	if job and job.update(f, dt, pilot != null): _mission_over()
+	if act: var end := act.step(dt, pilot != null); _act_events(); if end: _act_over()
 	elif free_land and free_land.update(f, dt, pilot != null) and free_land.won: _landed()
 	if f.wire > 0.0 and not held_by: snd.one("clunk", 2, 0.6); shake = 1.4
 	if rest == 2 and f.cat == 0: shake = 0.8; rolled = 2.0
@@ -802,6 +833,8 @@ func _process(dt: float):
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
 	_others_down()
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
+	if act and state == FLY: act.picture(dt, cam.position)
+	act_btn.visible = state == FLY and act != null and act.prompt() != "" and menu.page == ""; if act_btn.visible: act_btn.text = "%s  (%s)" % [act.prompt(), Settings.key_name("special")]
 	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and menu.page == ""
 	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
 	var c := inside(); pit.visible = c
@@ -811,9 +844,9 @@ func _process(dt: float):
 		if cabin: cabin.transform = Transform3D(pit.basis, cam.position - q * (f.s.eye + lean) * Cockpit.K); pit.visible = cabin.refresh(dt, f.s.eye + lean, Basis(q).inverse())
 		if pit.visible: pit.refresh(dt)
 	if state == FLY:
-		_hear(dt); snd.rain(sky.falling(), 2 if cabin else 1 if c else 0, f.V); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
+		_hear(dt); snd.rain(sky.wet(), 2 if cabin else 1 if c else 0, f.V); _hints(); hud.mode_easy = assist.easy; hud.trim = assist.trim; hud.full = not c; hud.glass = c and cabin == null and f.s.has("hud") and f.battery
 		hud.tip = pit.tip(pit.hover) if c and pit.hover else ""; hud.tip_at = mp; hud.mouse_fly = Settings.d.mouse_fly and not rmb and pilot == null; hud.vstick = vstick
-		hud.clock = Day.text(world.time); hud.job = "" if job == null else "%s   %s" % [job.def.name, Missions.clock(job.left())]; hud.late = job != null and job.left() < 60.0; hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else _handover() if pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0 else "AUTOPILOT  " + ("landing at " if ap_land and not Map.is_ship(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.ap_warn = pilot != null and pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0; hud.damage = f.damage_text(); hud.tick(dt)
+		hud.clock = Day.text(world.time); hud.job = act.line() if act else "" if job == null else "%s   %s" % [job.def.name, Missions.clock(job.left())]; hud.late = act.urgent() if act else job != null and job.left() < 60.0; hud.ap_line = "" if pilot == null else "AUTOPILOT  holding your settings" if ap_mode == "hold" else _handover() if pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0 else "AUTOPILOT  " + ("landing at " if ap_land and not Map.by_hand(pilot.to) else "to ") + Map.ISLANDS[pilot.to].name; hud.ap_warn = pilot != null and pilot.hands_over() and f.agl < Autopilot.AHEAD + 60.0; hud.damage = f.damage_text(); hud.tick(dt)
 	elif state == REPLAY: _hear(dt * show_v if show_on else 0.0)
 	_pace(dt)
 ## The engines: from the plane when we fly along, from the ground when the camera stands there.
@@ -889,11 +922,12 @@ func _hints():
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
 		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the pink diamonds centred and fly it onto the deck. Missed the wires? Full throttle"
 		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" (wheels stay up on water)" if f.amph else "") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
+		elif d < 5000 and Map.by_hand(hud.dest) and not sea and f.gear_down and f.agl > 0: h = "Short runway of ice. Touch down right behind the start, no higher and no faster than the diamonds and %s" % hud.speed(s.vref)
 		elif d < 9000 and f.gear_down and f.agl > 60: h = "Keep the pink diamonds centred. Aim for %s" % hud.speed(s.vref)
 		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
 	elif f.contact > 0 and f.V > 45.0 and s.has("chute") and not f.chute: h = "Press %s for the drag parachute" % K.call("hook")
 	elif f.on_water and f.V > 8.0: h = "Cut the throttle: the water slows you down. Lower the wheels only to drive up a beach"
-	elif f.contact > 0 and f.V > 8.0: h = "Hold %s to brake" % K.call("brake")
+	elif f.contact > 0 and f.V > 8.0: h = "Hold %s to brake" % K.call("brake") + (". Ice: steer with small movements" if Map.grip(f.pos.x, f.pos.z) < 1.0 else "")
 	elif f.contact > 0 and not landed_said and f.V < 2.0:
 		var here := Map.place_at(f.pos.x, f.pos.z); landed_said = true; was_air = false
 		hud.say("Caught wire %d. Taxi to the catapult on your right, or press %s" % [f.wire_no, K.call("restart")] if Map.is_ship(here) else "Welcome to %s. Press %s to watch the landing" % [Map.ISLANDS[here].name, K.call("replay")], 6)

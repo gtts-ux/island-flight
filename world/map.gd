@@ -1,9 +1,11 @@
 extends Node
 # Where everything is. Island values must match tools/bake.cpp. Islands come first, the ship is last.
 const N := 1536
-const LAND := 5                      # places 0..4 are islands
+const LAND := 6                      # places 0..5 are islands
+const LINES := 5                     # the other airliners fly between places 0..4
 const BIG := 4                       # the big one in the middle. Its map has the same number of points, twice as far apart
-const SHIP := 5
+const ICE := 5                       # the glacier island: one short runway of ice, see its entry below
+const SHIP := 6
 const ISLANDS := [
 	{id = "a", name = "Verdant Bay", code = "VRB", center = Vector2(-11000, 0), rwy = Vector2(0, 2200), hdg = 90.0, elev = 14.0,
 		town = Vector2(-2300, 200), town_half = Vector2(520, 330), rock = Color(0.36, 0.33, 0.29), grass = Color(0.125, 0.158, 0.06), num = [9, 27]},
@@ -15,9 +17,14 @@ const ISLANDS := [
 		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
 	{id = "e", name = "Meridian City", code = "MRD", center = Vector2(0, 24000), rwy = Vector2(0, 6500), hdg = 90.0, elev = 12.0, cell = 16.0, lanes = 3,
 		town = Vector2(0, -200), town_half = Vector2(1768, 1452), rock = Color(0.38, 0.35, 0.31), grass = Color(0.130, 0.162, 0.062), num = [9, 27]},
+	# half: half the runway's length. grip: how much of their usual grip the wheels have. oneway: a mountain stands behind the far end, so planes land along
+	# the runway's heading and take off against it. cross: least wind across the runway, m/s. hand: no autoland, the pilot lands
+	{id = "f", name = "Icefang", code = "ICE", center = Vector2(-37000, -3000), rwy = Vector2(2250, 2680), hdg = 320.0, elev = 44.0, snow = -400.0, sand = -60.0, ice = true,
+		half = 800.0, aim = -610.0, glide = 4.0, grip = 0.27, oneway = true, cross = 6.0, hand = true,
+		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.30, 0.44, 0.54), grass = Color(0.50, 0.57, 0.64), num = [32, 14]},
 	# The ship's "runway" is its angled landing strip. The hull points 9 degrees further right.
 	{id = "ship", name = "Carrier", code = "CVN", ship = true, center = Vector2(2000, 41000), rwy = Vector2.ZERO, hdg = 80.0, elev = 20.0, num = [8, 26],
-		half = 115.0, aim = -46.0, glide = 3.6},
+		half = 115.0, aim = -46.0, glide = 3.6, oneway = true, hand = true},
 ]
 # Ship frame: s along the hull towards the bow, t to starboard, origin amidships.
 const HULL_HDG := 89.0
@@ -42,7 +49,7 @@ func cell(i: int) -> float: return ISLANDS[i].get("cell", 8.0)
 func size(i: int) -> float: return N * cell(i)
 func origin(i: int) -> Vector2: return ISLANDS[i].center - Vector2.ONE * size(i) * 0.5
 ## The island whose quarter of the sea this is. Cheap, because the physics asks many times per step.
-func quarter(x: float, z: float) -> int: return BIG if absf(x) < 12288.0 and absf(z - 24000.0) < 12288.0 else (0 if x < 0.0 else 1) + (2 if z > 24000.0 else 0)
+func quarter(x: float, z: float) -> int: return ICE if x < -24000.0 and z < 20000.0 else BIG if absf(x) < 12288.0 and absf(z - 24000.0) < 12288.0 else (0 if x < 0.0 else 1) + (2 if z > 24000.0 else 0)
 func is_ship(i: int) -> bool: return i == SHIP
 ## Nearest place.
 func place_at(x: float, z: float) -> int:
@@ -51,6 +58,15 @@ func place_at(x: float, z: float) -> int:
 func aim(i: int) -> float: return ISLANDS[i].get("aim", -1150.0)        # touchdown point along the runway
 func glide(i: int) -> float: return deg_to_rad(ISLANDS[i].get("glide", 3.0))
 func half(i: int) -> float: return ISLANDS[i].get("half", RWY_HALF)
+## Planes land there one way only: along the runway's heading.
+func oneway(i: int) -> bool: return ISLANDS[i].get("oneway", false)
+## The autopilot does not land there.
+func by_hand(i: int) -> bool: return ISLANDS[i].get("hand", false)
+## How much of their usual grip wheels have at a place: 1, or far less on ice.
+func grip(x: float, z: float) -> float: return ISLANDS[ICE].grip if x < -24000.0 and z < 20000.0 else 1.0
+## Where a take-off from the runway starts, on its wheels (up: how high the plane stands), and the heading.
+func start(i: int, up: float) -> Array:
+	return [to_world(i, half(i) - 60.0, 0, up), fposmod(ISLANDS[i].hdg + 180.0, 360.0)] if oneway(i) else [to_world(i, 60.0 - half(i), 0, up), ISLANDS[i].hdg]
 ## How many runways lie side by side, and how far the one nearest to v is from the first.
 func lanes(i: int) -> int: return ISLANDS[i].get("lanes", 1)
 func lane(i: int, v: float) -> float: return clampf(roundf(v / LANE), 0.0, lanes(i) - 1.0) * LANE
@@ -127,7 +143,8 @@ func frame(i: int) -> Transform3D:
 func on_pavement(x: float, z: float) -> bool:
 	if on_deck(x, z): return true
 	var i := quarter(x, z); var p := to_local(i, x, z); var hub := i == BIG; var top := (lanes(i) - 1) * LANE          # the last runway is this far from the first
-	if absf(p.x) < RWY_HALF + 60.0 and absf(p.y - lane(i, p.y)) < RWY_W + 7.0: return true
+	if absf(p.x) < half(i) + 60.0 and absf(p.y - lane(i, p.y)) < RWY_W + 7.0: return true
+	if i == ICE: return p.x > -640.0 and p.x < -220.0 and p.y < 0.0 and p.y > -170.0          # the camp's parking area and the way to it
 	if absf(p.x) < 1495.0 and absf(p.y + 180.0) < 14.0: return true
 	if p.y < top and p.y > -190.0:          # taxiways to the runways, and between them
 		for c in [-1480.0, -750.0, 0.0, 750.0, 1480.0]:

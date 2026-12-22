@@ -135,7 +135,7 @@ func _map():
 	txt(c + Vector2((size.x * 0.5 - 6) * 0.5 * 0.71, -(size.x * 0.5 - 6) * 0.5 * 0.71) + Vector2(4, 0), "%d" % int(m.map_range / 2000), 15, Kit.DIM)
 	var M := Kit.PINK
 	if m.pilot and m.pilot.mode == "route" and m.pilot.end != 0.0:
-		var p1: Vector3 = m.pilot.spot(-minf(m.pilot.far(), 20000), 0); var p2: Vector3 = m.pilot.spot(-1500, 0); var P := (Vector2(p1.x, p1.z) - at) * k + c; var Q := (Vector2(p2.x, p2.z) - at) * k + c
+		var p1: Vector3 = m.pilot.spot(-minf(m.pilot.far(), 20000), 0); var p2: Vector3 = m.pilot.spot(-Map.half(m.pilot.to), 0); var P := (Vector2(p1.x, p1.z) - at) * k + c; var Q := (Vector2(p2.x, p2.z) - at) * k + c
 		if m.pilot.phase == "cruise": draw_line(c, P, M, 3.0); draw_line(P, Q, M, 3.0)
 		else: draw_line(c, Q, M, 3.0)
 	elif m.ap_mode == "hold": draw_line(c, c + Vector2(0, -size.x).rotated(deg_to_rad(m.sel_h)), M, 2.0)
@@ -146,7 +146,7 @@ func _map():
 		if Map.is_ship(i):
 			var S := (Vector2(Map.ISLANDS[i].center) - at) * k + c; var hd := deg_to_rad(Map.HULL_HDG); draw_line(S - Vector2(0, 8).rotated(hd), S + Vector2(0, 8).rotated(hd), col, 5.0); txt(S + Vector2(0, -12), Map.ISLANDS[i].code, 18, col, 1, true); continue
 		var mid := Vector2.ZERO
-		for j in Map.lanes(i): var a := Map.to_world(i, -1500, j * Map.LANE); var b := Map.to_world(i, 1500, j * Map.LANE); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c; draw_line(A, B, Color.WHITE, 4.0 if j == 0 else 2.5); if j == 0: mid = (A + B) * 0.5
+		for j in Map.lanes(i): var a := Map.to_world(i, -Map.half(i), j * Map.LANE); var b := Map.to_world(i, Map.half(i), j * Map.LANE); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c; draw_line(A, B, Color.WHITE, 4.0 if j == 0 else 2.5); if j == 0: mid = (A + B) * 0.5
 		txt(mid + Vector2(0, -11), Map.ISLANDS[i].code, 18, col, 1, true)
 	if m.regions: _map_weather(at, k, c)
 	if m.others.tr:
@@ -156,7 +156,7 @@ func _map():
 	for q in [[[0, -17], [3, -9], [-3, -9]], [[3, -9], [2, 15], [-2, 15], [-3, -9]], [[2, -4], [15, 5], [15, 8], [2, 5]], [[-2, -4], [-15, 5], [-15, 8], [-2, 5]], [[0, 10], [6, 15], [6, 17], [0, 15]], [[0, 10], [-6, 15], [-6, 17], [0, 15]]]:
 		shape(q.map(func(e): return c + Vector2(e[0], e[1]).rotated(h)), Kit.AMBER)
 	draw_rect(Rect2(0, 0, size.x, 34), Color(Kit.GLASS, 0.88)); txt(Vector2(10, 25), "GS", 17, Kit.DIM); txt(Vector2(36, 25), str(roundi(Vector2(f.vel.x, f.vel.z).length() * (3.6 if Settings.d.metric else 1.9438))), 20, Kit.INK, 0, true); txt(Vector2(c.x, 25), Day.text(m.world.time), 20, Kit.INK, 1, true); txt(Vector2(size.x - 10, 25), "%d km" % int(m.map_range / 1000), 18, Kit.DIM, 2)
-	var far := at.distance_to(Vector2(_target().x, _target().z)); var L := Map.to_local(dest, f.pos.x, f.pos.z); var e := 1.0 if Map.is_ship(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0
+	var far := at.distance_to(Vector2(_target().x, _target().z)); var L := Map.to_local(dest, f.pos.x, f.pos.z); var e := 1.0 if Map.oneway(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0
 	var p: Autopilot = m.pilot; var lane := L.y
 	if p and p.mode == "route" and p.to == dest and p.end != 0.0: e = p.end; lane = 0.0          # the runway the autopilot is flying to, not the one the nose points at
 	draw_rect(Rect2(0, size.y - 58, size.x, 58), Color(Kit.GLASS, 0.88)); txt(Vector2(10, size.y - 34), Map.ISLANDS[dest].name, 21, Kit.CYAN, 0, true); txt(Vector2(10, size.y - 11), Map.runway_name(dest, e, lane), 18, Kit.DIM)

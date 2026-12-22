@@ -276,11 +276,12 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	var side := Vector3(-fwd.z, 0, fwd.x)
 	var pav: bool = not paved.is_valid() or paved.call(p.x, p.z)
 	var mu_r := 0.014 if pav else 0.06
-	if i > 0: mu_r += maxf(brake, 1.0 if parking else 0.0) * (0.42 if pav else 0.30)
+	var grip: float = ship.grip(p.x, p.z) if ship else 1.0          # ice holds a wheel much less, along it and across
+	if i > 0: mu_r += maxf(brake, 1.0 if parking else 0.0) * (0.42 if pav else 0.30) * grip
 	var vl := vp.dot(fwd); var vs := vp.dot(side)
 	var f := Vector3.UP * n
 	f -= fwd * (mu_r * n * clampf(vl / 0.4, -1, 1))
-	f -= side * ((0.8 if pav else 0.55) * n * clampf(vs / (0.6 + absf(vl) * 0.09), -1, 1))
+	f -= side * ((0.8 if pav else 0.55) * lerpf(grip, 1.0, 0.15) * n * clampf(vs / (0.6 + absf(vl) * 0.09), -1, 1))
 	at.y -= 0.0
 	add.call(f, at)
 

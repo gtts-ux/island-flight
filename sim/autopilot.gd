@@ -40,7 +40,7 @@ func far() -> float:
 	return f.s.ap.far + maxf(f.pos.y - plan(left) - 40.0, 0.0) * (14.0 if f.s.ap.dn > -0.1 else 7.0)
 
 ## True on the approach when the autopilot will hand the landing over at HAND.
-func hands_over() -> bool: return on and phase == "final" and (not autoland or map.is_ship(to))
+func hands_over() -> bool: return on and phase == "final" and (not autoland or map.by_hand(to))
 ## Already on the approach to the chosen end: close to the line, the slope and the right speed.
 func lined_up() -> bool:
 	var L := loc(); var x: float = map.aim(to) - L.x
@@ -49,10 +49,10 @@ func lined_up() -> bool:
 
 func pick_end():
 	joining = false; side = 0.0
-	for e in ([1.0] if map.is_ship(to) else [1.0, -1.0]):
+	for e in ([1.0] if map.oneway(to) else [1.0, -1.0]):
 		end = e
 		if lined_up(): return
-	if map.is_ship(to): return            # only one way onto a ship
+	if map.oneway(to): end = 1.0; return            # only one way onto a ship, or to a runway with a mountain behind it
 	var best := 1e12
 	for e in [1.0, -1.0]:
 		end = e
@@ -154,7 +154,7 @@ func update(dt: float):
 			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
 			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
 			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"; warned = false; ahead = false      # missed it: go round
-			if not autoland or map.is_ship(to):
+			if not autoland or map.by_hand(to):
 				if f.agl < AHEAD and not ahead: ahead = true; event = "ahead"
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
 				if f.agl < HAND: event = "yours"; off(); return

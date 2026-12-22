@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D h_a : filter_linear, repeat_disable;
 uniform sampler2D h_b : filter_linear, repeat_disable;
+uniform vec3 bed_a = vec3(0.34, 0.33, 0.23); uniform vec3 bed_b = vec3(0.34, 0.33, 0.23);      // the sea floor by the shore: sand, or ice
 uniform vec2 o_a; uniform vec2 o_b; uniform float s_a = 12288.0; uniform float s_b = 12288.0;
 uniform vec3 sun_dir; uniform vec3 sun_col; uniform vec3 sky_top; uniform vec3 sky_hor;
 uniform vec3 beam_at; uniform vec3 beam_dir; uniform float beam = 0.0; uniform vec2 beam_cos; uniform float storm = 0.0;       // the plane's front light
@@ -20,12 +21,12 @@ void fragment() {
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	// the two islands nearest to the camera
 	vec2 ua = (wp.xz - o_a) / s_a, ub = (wp.xz - o_b) / s_b;
-	float h = -70.0;
+	float h = -70.0; vec3 bed = bed_a;
 	if (ua.x > 0.0 && ua.y > 0.0 && ua.x < 1.0 && ua.y < 1.0) h = textureLod(h_a, ua, 0.0).r;
-	else if (ub.x > 0.0 && ub.y > 0.0 && ub.x < 1.0 && ub.y < 1.0) h = textureLod(h_b, ub, 0.0).r;
+	else if (ub.x > 0.0 && ub.y > 0.0 && ub.x < 1.0 && ub.y < 1.0) { h = textureLod(h_b, ub, 0.0).r; bed = bed_b; }
 	float depth = max(-h, 0.0);
 	float light = dot(sun_col, vec3(0.33)) * max(sun_dir.y, 0.0) * 0.75 + dot(sky_top, vec3(0.5)) + dot(sky_hor, vec3(0.06));
-	vec3 deep = vec3(0.008, 0.045, 0.072), shal = vec3(0.035, 0.20, 0.20), bed = vec3(0.34, 0.33, 0.23);
+	vec3 deep = vec3(0.008, 0.045, 0.072), shal = vec3(0.035, 0.20, 0.20);
 	vec3 c = mix(shal, deep, 1.0 - exp(-depth / 9.0));
 	c = mix(bed, c, 1.0 - exp(-depth / 1.6)) * light;
 	float nv = max(dot(n, v), 0.02);

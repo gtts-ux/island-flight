@@ -16,7 +16,7 @@ const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = t
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
 	voice = true, voice_vol = 0.9, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Random", random_weather = true, time_moves = true, traffic = true, easy = true,
 	# the systems added in 1.9: passengers (weight and comfort), weather of its own over each island, the tower, more other planes
-	traffic_range = 5000, damage = 1, passengers = true, regional = true, weather_pace = 1.0, atc = true, traffic_more = 0}
+	traffic_range = 5000, damage = 1, passengers = true, regional = true, weather_pace = 1.0, atc = true, traffic_more = 0, places = 2}
 # action: [label, key, second key, pad button or -1, pad axis, axis sign]
 const ACTIONS := {
 	pitch_up = ["Nose up", KEY_S, KEY_DOWN, -1, JOY_AXIS_LEFT_Y, 1], pitch_down = ["Nose down", KEY_W, KEY_UP, -1, JOY_AXIS_LEFT_Y, -1],
@@ -31,6 +31,7 @@ const ACTIONS := {
 	autopilot = ["Autopilot on / off", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
 	weather = ["Change the weather", KEY_P, 0, -1, -1, 0], replay = ["Watch the replay", KEY_L, 0, -1, -1, 0],
 	stand = ["Stand up / sit down (airliners)", KEY_T, 0, -1, -1, 0], atc = ["Ask the tower for clearance", KEY_K, 0, -1, -1, 0],
+	special = ["Special action (modes)", KEY_U, 0, -1, -1, 0],
 	map = ["Map range", KEY_O, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
 	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
@@ -59,7 +60,9 @@ func _ready():
 	if not Day.START.has(d.tod): d.tod = DEFAULTS.tod
 	# random_weather is only there to be missing in a settings file older than the random weather: that player gets it once
 	if not (d.weather == "Random" or d.weather in Regions.KINDS) or not c.has_section_key("settings", "random_weather"): d.weather = "Random"
-	route(); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)
+	# up to 1.12 the carrier was place 5, which is the ice island now
+	if not c.has_section_key("settings", "places"): for k in ["airport", "to"]: if d[k] == 5: d[k] = Map.SHIP
+	d.places = 2; route(); d.fov_in = clampf(d.fov_in, 45, 100); d.fov_out = clampf(d.fov_out, 45, 100)
 	bind()
 
 ## Keeps From and To possible: two different places, and the carrier only for planes with a hook.
@@ -67,7 +70,7 @@ func route():
 	if d.start == "Water" and not Specs.ALL[d.plane].has("float"): d.start = "Runway"          # only the seaplanes start on the water
 	var last := Map.SHIP if Specs.ALL[d.plane].has("hook") else Map.LAND - 1
 	if d.airport < 0 or d.airport > last: d.airport = 0
-	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0, 4][d.airport]
+	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0, 0, 4][d.airport]
 
 func save():
 	var c := ConfigFile.new()

@@ -1,7 +1,7 @@
 class_name Traffic
 extends RefCounted
 # Other planes. They follow ready-made paths instead of the full physics, so they cost almost nothing.
-# There are always at least one more than there are islands (Map.LAND + 1), plus the extra ones picked in the settings,
+# There are always at least one more than the islands they fly between (Map.LINES + 1), plus the extra ones picked in the settings,
 # and one of them is a fighter that flies patrols from the carrier and lands back on its deck.
 # All of them fly all the time; TrafficView only draws the ones within the render distance.
 const STEP := 40.0; const FINE := 8.0; const R := 3200.0; const TAXI := 13.0; const HOLD := -88.0      # STEP: metres between path points, HOLD: waiting line beside the runway
@@ -14,6 +14,7 @@ class Jet:
 	var id := ""; var s: Dictionary; var at := 0; var to := 1; var end := 1.0       # at: airport it left or stands at. end: runway direction it uses there
 	var phase := "taxi"; var pts := PackedVector3Array(); var along := 0.0; var step := STEP; var v := 0.0; var land_end := 1.0; var aim := 0.0; var checked := false; var rounds := 0
 	var pos := Vector3.ZERO; var q := Quaternion.IDENTITY; var bank := 0.0; var pitch := 0.0; var dodge := 0.0; var cruise := 1200.0; var wait := 0.0; var f: FlightModel; var stopped := 0.0
+	var livery := ""          # paint other than plain
 	var seen := Vector3.INF; var struck := 0.0; var vel := Vector3.ZERO; var roll := 0.0          # collisions: where the player last saw it, and how it falls
 	func speed() -> Vector3: return vel if phase == "fall" else q * Vector3(0, 0, -v)
 	func left() -> float: return (pts.size() - 1) * step - along
@@ -24,19 +25,19 @@ var all: Array[Jet] = []; var rng := RandomNumberGenerator.new()
 func _init(seed_ := 0): rng.seed = seed_
 ## Puts everybody in place for a new flight: one waiting at our airport, one coming in to land there, one far away.
 func reset(home: int, dest: int):
-	all.clear(); var h := home if home < Map.LAND else 1; var d := dest if dest < Map.LAND else 0
-	if h == d: d = (h + 1) % Map.LAND
+	all.clear(); var h := home if home < Map.LINES else 1; var d := dest if dest < Map.LINES else 0
+	if h == d: d = (h + 1) % Map.LINES
 	var other: int = [4, 4, 4, 4, 0][h]; if other == d: other = [1, 0, 3, 2, 1][h]
 	var a := _new("b737", 0, h); a.end = USE[h]; a.to = d; _taxi(a, -600.0 * a.end); all.append(a)
 	var b := _new("b737", 1, other); b.to = h; b.end = USE[other]; _depart(b); b.along = maxf(b.pts.size() * STEP - 24000.0, 3000.0); b.phase = "fly"; b.v = 120.0; all.append(b)
 	var c := _new("b747", 2, 2 if h != 2 else 3); c.to = d if d != c.at else h; c.end = USE[c.at]; _depart(c); c.along = minf(9000.0, c.pts.size() * STEP * 0.5); c.phase = "fly"; c.v = 130.0; all.append(c)
 	# more airliners until there are LAND + 1 planes with the fighter, plus the extra ones from the settings,
 	# each already somewhere along a flight between two islands that are not ours
-	var more := Map.LAND + 1 - 4 + int(Settings.d.get("traffic_more", 0))
+	var more := Map.LINES + 1 - 4 + int(Settings.d.get("traffic_more", 0))
 	for k in more:
-		var at := (h + 1 + k) % Map.LAND; var p := _new(EXTRA[k % EXTRA.size()], 3 + k, at); p.end = USE[at]
+		var at := (h + 1 + k) % Map.LINES; var p := _new(EXTRA[k % EXTRA.size()], 3 + k, at); p.end = USE[at]
 		var n := []
-		for i in Map.LAND: if i != at: n.append(i)
+		for i in Map.LINES: if i != at: n.append(i)
 		p.to = n[(k * 3 + 1) % n.size()]; _depart(p); p.along = p.pts.size() * STEP * (0.2 + 0.6 * fmod(k * 0.37, 1.0)); p.phase = "fly"; p.v = 125.0; all.append(p)
 	var x := _new(FIGHTER, 2, Map.SHIP); _patrol(x); x.along = x.pts.size() * STEP * 0.3; x.v = FAST; all.append(x)
 	for p in all: _place(p, 0.0)
@@ -114,7 +115,7 @@ func _line_up(pl: Jet):
 	var x := -1480.0 * pl.end; pl.pts = _corners(pl.at, [Vector2(x, HOLD), Vector2(x, 0), Vector2(x + 160.0 * pl.end, 0)]); pl.step = FINE; pl.along = 0.0; pl.phase = "line up"
 func _leave(pl: Jet):              # off the runway at its far end, along the taxiway and back to the start of the same runway
 	var e := pl.land_end; var x := 1480.0 * e; pl.at = pl.to; pl.end = e; var n := []
-	for i in Map.LAND: if i != pl.at: n.append(i)
+	for i in Map.LINES: if i != pl.at: n.append(i)
 	pl.to = n[rng.randi() % n.size()]; pl.s.ground = Map.ISLANDS[pl.at].elev
 	pl.pts = _corners(pl.at, [Map.to_local(pl.at, pl.pos.x, pl.pos.z), Vector2(x, 0), Vector2(x, -180), Vector2(-x, -180), Vector2(-x, HOLD)]); pl.step = FINE; pl.along = 0.0; pl.phase = "taxi"; pl.wait = 0.0
 
@@ -123,7 +124,7 @@ func _leave(pl: Jet):              # off the runway at its far end, along the ta
 func _patrol(pl: Jet):
 	var hh := deg_to_rad(Map.HULL_HDG); var dir := Vector2(sin(hh), -cos(hh)); var deck: Vector3 = Map.ship_world(Map.CAT.x, Map.CAT.y)
 	var start := Vector2(deck.x, deck.z); var off := start + dir * 3000.0
-	var far: Vector2 = Map.ISLANDS[rng.randi() % Map.LAND].center.lerp(start, 0.35) + Vector2(rng.randf_range(-6000, 6000), rng.randf_range(-6000, 6000))
+	var far: Vector2 = Map.ISLANDS[rng.randi() % Map.LINES].center.lerp(start, 0.35) + Vector2(rng.randf_range(-6000, 6000), rng.randf_range(-6000, 6000))
 	var down: Vector3 = Map.ship_world(Map.STRIP.x + Map.WIRES[1], Map.STRIP.y); var land := Vector2(down.x, down.z)
 	var app := land - dir * 12000.0; var flat := PackedVector2Array(); _line(flat, start, off)
 	var out_h := (far - off).angle(); var legs := routes(off, dir.angle(), far, out_h, TURN_R); _follow(flat, legs[0], TURN_R)
@@ -155,6 +156,7 @@ func _busy(i: int, me: Jet, pp: Vector3, pv: Vector3, far: float) -> bool:
 func update(dt: float, pp: Vector3, pv: Vector3):
 	for p in all:
 		p.struck = maxf(p.struck - dt, 0.0)
+		if p.phase == "led": continue          # a mode of the game (sim/convoy.gd, sim/race.gd) moves it: pos, q, v and its f
 		match p.phase:
 			"fall": _fall(p, dt); _show_down(p); continue
 			"wreck":          # stands where it was hit until somebody has cleared it away
@@ -277,7 +279,7 @@ func _again_new(p: Jet, pp: Vector3):
 	p.f = FlightModel.new(Specs.ALL[p.id], Map.height); p.f.n1 = 0.4; p.dodge = 0.0; p.bank = 0.0; p.pitch = 0.0; p.seen = Vector3.INF; p.struck = 0.0; p.stopped = 0.0
 	if p.id == FIGHTER: _patrol(p); p.along = p.pts.size() * STEP * 0.3; p.v = FAST
 	else:
-		var n := range(Map.LAND); n.sort_custom(func(a, b): return Map.ISLANDS[a].center.distance_to(Vector2(pp.x, pp.z)) > Map.ISLANDS[b].center.distance_to(Vector2(pp.x, pp.z)))
+		var n := range(Map.LINES); n.sort_custom(func(a, b): return Map.ISLANDS[a].center.distance_to(Vector2(pp.x, pp.z)) > Map.ISLANDS[b].center.distance_to(Vector2(pp.x, pp.z)))
 		p.at = n[0]; p.to = n[1]; p.end = USE[p.at]; _depart(p); p.along = 6000.0; p.v = 125.0
 	_place(p, 0.0)
 	if p.pos.distance_to(pp) < 12000.0: _gone(p); p.wait = 30.0

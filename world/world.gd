@@ -43,6 +43,7 @@ func build():
 		if i == Map.BIG: City.new().setup(self, i, bmat)
 		else: AP.town(self, i, bmat)
 		var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(i); forests.append(sc)
+	Ice.new().setup(self)
 	var ship = load("res://world/carrier.gd").new(); add_child(ship); ship.setup(bmat, noise)
 
 func _build_ocean():
@@ -78,11 +79,11 @@ func _coasts(cam: Vector3):
 	near = l
 	for i in 2:
 		sea_mat.set_shader_parameter(["h_a", "h_b"][i], terrains[l[i]].mat.get_shader_parameter("height_map"))
-		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(l[i])); sea_mat.set_shader_parameter(["s_a", "s_b"][i], Map.size(l[i]))
+		sea_mat.set_shader_parameter(["o_a", "o_b"][i], Map.origin(l[i])); sea_mat.set_shader_parameter(["s_a", "s_b"][i], Map.size(l[i])); sea_mat.set_shader_parameter(["bed_a", "bed_b"][i], Vector3(0.16, 0.36, 0.42) if Map.ISLANDS[l[i]].has("ice") else Vector3(0.34, 0.33, 0.23))
 
 func _build_clouds():
 	cloud_mat.shader = load("res://world/clouds.gdshader"); cloud_mat.set_shader_parameter("noise_tex", noise); add_child(clouds)
-	_cloud_field(Vector2.ZERO, Vector2(24000, 17000), 42, 12)
+	_cloud_field(Vector2(-37000, -3000), Vector2(12000, 12000), 12, 21); _cloud_field(Vector2.ZERO, Vector2(24000, 17000), 42, 12)
 	_cloud_field(Vector2(2000, 31000), Vector2(22000, 13000), 28, 5); _cloud_field(Vector2(-34000, 46000), Vector2(13000, 13000), 14, 8); _cloud_field(Vector2(38000, 46000), Vector2(13000, 13000), 20, 9)
 func _cloud_field(at: Vector2, half: Vector2, count: int, seed_: int):
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_

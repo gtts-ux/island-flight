@@ -22,16 +22,20 @@ func choose(k: String, now := false):
 ## How bumpy the air is.
 func bumps() -> float: return 0.32 * smoothstep(0.1, 0.75, rain) + 0.68 * storm
 func falling() -> float: return world.over
+var cold := 0.0                  # 1 where rain falls as snow
+## How wet it is: snow hardly wets the windows, and makes no sound on them.
+func wet() -> float: return world.over * (1.0 - 0.85 * cold)
 
 func update(dt: float, cam: Vector3, forward: Vector3, landing: SpotLight3D):
 	rain = move_toward(rain, KIND[kind][0], dt / CHANGE); storm = move_toward(storm, KIND[kind][1], dt / CHANGE); world.rain = rain; world.storm = storm
 	var p: float = falling(); drops.visible = p > 0.02
 	if drops.visible:
 		if last == Vector3.INF or cam.distance_to(last) > 60.0: last = cam      # the camera jumped
-		var fall := Vector3(1.5, -9.0 - 2.0 * storm, 0.8); var box := 36.0
+		var want := float(Map.ISLANDS[Map.place_at(cam.x, cam.z)].has("snow")); cold = want if last == cam else move_toward(cold, want, dt / 4.0); mat.set_shader_parameter("snow", cold)
+		var fall := Vector3(1.5, -9.0 - 2.0 * storm, 0.8).lerp(Vector3(2.0 + 4.0 * storm, -1.7, 1.2 + 2.0 * storm), cold); var box := 36.0
 		if dt > 0.0: still = still.lerp((cam - last) / dt, 1.0 - exp(-dt * 8.0))
 		off += fall * dt - (cam - last); off = Vector3(fposmod(off.x, box), fposmod(off.y, box), fposmod(off.z, box))
-		var rel := fall - still; mat.set_shader_parameter("streak", rel.normalized() * clampf(rel.length() / 45.0, 0.5, 2.8))
+		var rel := fall - still; mat.set_shader_parameter("streak", rel.normalized() * lerpf(clampf(rel.length() / 45.0, 0.5, 2.8), clampf(rel.length() / 80.0, 0.01, 1.4), cold))
 		var l: Dictionary = world.look; var h: Color = l.hor; mat.set_shader_parameter("col", Vector3(h.r, h.g, h.b) * 1.5 + Vector3.ONE * world.flash * 0.6); mat.set_shader_parameter("off", off); mat.set_shader_parameter("power", p * lerpf(0.75, 1.0, storm))
 		var on: bool = landing and landing.visible; mat.set_shader_parameter("beam", lerpf(0.0, 1.0, l.night) if on else 0.0)
 		if on: mat.set_shader_parameter("beam_at", landing.global_position); mat.set_shader_parameter("beam_dir", -landing.global_basis.z)

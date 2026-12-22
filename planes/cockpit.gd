@@ -490,7 +490,7 @@ func refresh(dt: float):
 	var si := func(x: float) -> float: return 1.0 / (x if absf(x) > 0.0001 else 0.0001)
 	var up := smoothstep(-0.05, 0.25, (get_meta("sun") as Vector3).y); mat.set_shader_parameter("sun_inv", Vector3(si.call(sd.x), si.call(sd.y), si.call(sd.z))); mat.set_shader_parameter("sun_up", up)
 	# the glass only shows against the sun, so it is drawn only when the sun is in view
-	var sunny: bool = up > 0.01 and -m.cam.global_basis.z.dot(get_meta("sun")) > 0.35; var wet: float = m.sky.falling(); pane.visible = sunny or wet > 0.02
+	var sunny: bool = up > 0.01 and -m.cam.global_basis.z.dot(get_meta("sun")) > 0.35; var wet: float = m.sky.wet(); pane.visible = sunny or wet > 0.02
 	if wet > 0.02:
 		var h: Color = m.world.look.hor; drip = fposmod(drip + dt, 200.0); gmat.set_shader_parameter("wet", wet); gmat.set_shader_parameter("clock", drip); gmat.set_shader_parameter("blow", clampf(f.V / 60.0, 0.15, 1.6) * 3.0); gmat.set_shader_parameter("drop_col", Vector3(h.r, h.g, h.b) * 0.55)
 	elif pane.visible: gmat.set_shader_parameter("wet", 0.0)

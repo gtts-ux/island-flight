@@ -52,7 +52,9 @@ func reset(home: int, first: String):
 
 func set_kind(i: int, k: String):
 	var p := places[i]; p.kind = k; p.left = rng.randf_range(STAY[0], STAY[1])
-	var a := rng.randf() * TAU; var w: Array = WIND[k]; p.wind = Vector3(sin(a), 0.0, -cos(a)) * rng.randf_range(w[0], w[1])
+	var a := rng.randf() * TAU; var w: Array = WIND[k]; var v := rng.randf_range(w[0], w[1]); var m: Dictionary = Map.ISLANDS[i]
+	if m.has("cross"): a = deg_to_rad(m.hdg) + (PI * 0.5 + rng.randf_range(-0.45, 0.45)) * (1.0 if rng.randf() < 0.5 else -1.0); v = maxf(v, m.cross + rng.randf() * 2.0)          # always across the runway
+	p.wind = Vector3(sin(a), 0.0, -cos(a)) * v
 	if k == "Tornado":        # it forms a few km to one side of the runway, never on it or on the way in, and wanders across
 		var at := Map.to_world(i, rng.randf_range(-2000.0, 2000.0), rng.randf_range(3800.0, 5000.0) * (1.0 if rng.randf() < 0.5 else -1.0)); var c := Map.to_world(i, 0.0, 0.0)
 		p.funnel = Vector2(at.x, at.z); p.drift = (Vector2(c.x, c.z) - p.funnel).normalized().rotated(rng.randf_range(-0.6, 0.6)) * 9.0
@@ -104,7 +106,9 @@ func wind_at(pos: Vector3) -> Vector3:
 	var pull := v * 0.35; var up := (LIFT * (1.0 - smoothstep(CORE * 0.6, CORE * 1.6, r)) - 16.0 * exp(-pow((r - CORE * 2.6) / CORE, 2.0))) * k
 	return w + Vector3(-d.y * v - d.x * pull, up, d.x * v - d.y * pull)
 
+## Rain falls as snow where it is cold.
+static func name_of(i: int, k: String) -> String: return {"Rain": "Snow", "Storm": "Snowstorm"}.get(k, NAMES[k]) if Map.ISLANDS[i].has("snow") else NAMES[k]
 ## "Strong wind, 32 kt from 270" for the HUD.
 func report(i: int) -> String:
 	var p := places[i]; var spd := p.wind.length(); var from := fposmod(rad_to_deg(atan2(-p.wind.x, p.wind.z)), 360.0)
-	return "Weather at %s: %s, wind %s from %03d" % [Map.ISLANDS[i].name, NAMES[p.kind], ("%d km/h" % roundi(spd * 3.6) if Settings.d.metric else "%d kt" % roundi(spd * 1.9438)), roundi(from)]
+	return "Weather at %s: %s, wind %s from %03d" % [Map.ISLANDS[i].name, name_of(i, p.kind), ("%d km/h" % roundi(spd * 3.6) if Settings.d.metric else "%d kt" % roundi(spd * 1.9438)), roundi(from)]

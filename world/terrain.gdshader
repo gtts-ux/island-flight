@@ -1,6 +1,7 @@
 shader_type spatial;
 // HUB is switched on by terrain.gd for the big island only: several runways, main roads, a round city. The others must not pay for that.
 // PLAIN is switched on for tiles with no airport, town or main road on them: most of the ground, and less than half the work.
+// ICE: the glacier island's own short runway instead of the usual airport.
 // FAR as well for tiles so far off that the finest grain is only its own average.
 render_mode diffuse_lambert, specular_disabled, cull_back;
 uniform sampler2D height_map : filter_linear, repeat_disable;
@@ -13,7 +14,7 @@ uniform vec2 town_pos; uniform vec2 town_half;
 uniform vec3 rock_col : source_color; uniform vec3 grass_col;
 uniform int num_a; uniform int num_b; uniform float snow = 9999.0; uniform float sand_h = 3.0;
 global uniform float night;
-uniform float size = 12288.0;
+uniform float size = 12288.0; uniform float bright = 1.22;       // less for an island that is all snow, or the sun burns it out
 // the big airport has several runways side by side, the big island has main roads
 #ifdef HUB
 uniform int lanes = 1; const float LANE = 380.0; uniform int road_n = 0; uniform vec4 roads[12]; uniform sampler2D road_map : filter_nearest, repeat_disable;      // which two roads are near, so no pixel has to ask them all
@@ -144,6 +145,30 @@ void fragment() {
 		c = mix(c, vec3(0.13, 0.13, 0.135) * dt.a, road);
 		emi += vec3(1.0, 0.6, 0.25) * night * 0.10 * exp(-min(q.x, q.y) / 7.0);
 	}
+#ifdef ICE
+	vec2 rel = wp.xz - ap_pos; vec2 p = vec2(dot(rel, ap_dir), dot(rel, vec2(-ap_dir.y, ap_dir.x)));
+	if (abs(p.x) < 1000.0 && abs(p.y + 80.0) < 200.0) {
+		vec2 fw = max(fwidth(p), vec2(0.02)); vec3 snow_ = vec3(0.60, 0.66, 0.73) * mix(0.88, 1.06, d1.g);
+		float yard = max(bx(p, vec2(-430.0, -110.0), vec2(200.0, 58.0), vec2(8.0)), bx(p, vec2(-430.0, -40.0), vec2(26.0, 40.0), vec2(8.0)));      // rolled snow: the parking area and the way to it
+		c = mix(c, snow_ * vec3(0.90, 0.92, 0.95), max(yard, bx(p, vec2(0.0), vec2(845.0, 36.0), vec2(14.0))) * 0.9);
+		// bare blue ice with cracks in it, and snow the wind lays across
+		float rw = bx(p, vec2(0.0), vec2(825.0, 22.5), max(fw, vec2(1.2))); vec4 k1 = texture(noise_tex, p / vec2(97.0, 61.0)), k2 = texture(noise_tex, p / vec2(23.0, 19.0) + 0.3);
+		vec3 blue = mix(vec3(0.15, 0.25, 0.33), vec3(0.32, 0.43, 0.50), k1.r * 0.8 + k2.g * 0.35);
+		blue = mix(blue, vec3(0.50, 0.62, 0.70), (1.0 - smoothstep(0.0, 0.035, abs(k2.r - 0.5))) * 0.55 * clamp(0.6 / max(fw.x, fw.y), 0.0, 1.0));
+		float drift = smoothstep(0.52, 0.72, texture(noise_tex, vec2(p.x / 74.0, p.y / 300.0) + 0.17).r * 0.65 + k1.g * 0.4); blue = mix(blue, snow_, drift * 0.8);
+		c = mix(c, blue, rw);
+		// marks: red edges and start bar, black middle line and touchdown blocks, black numbers
+		float e = p.x + 800.0; float red = bx(p, vec2(0.0), vec2(800.0, 21.6), fw) - bx(p, vec2(0.0), vec2(800.0, 20.2), fw); red = max(red, max(bx(p, vec2(-797.0, 0.0), vec2(4.0, 21.0), fw), bx(p, vec2(797.0, 0.0), vec2(4.0, 21.0), fw)));
+		float blk = bx(vec2((fract(p.x / 50.0) - 0.5) * 50.0, p.y), vec2(0.0), vec2(13.0, 0.6), fw) * step(110.0, e) * step(e, 1540.0);
+		blk = max(blk, bx(vec2(e, abs(p.y)), vec2(190.0, 9.5), vec2(20.0, 3.4), fw)); blk = max(blk, bx(vec2(e, abs(p.y)), vec2(330.0, 9.5), vec2(11.0, 2.2), fw));
+		for (int i = 0; i < 2; i++) {
+			float s = i == 0 ? 1.0 : -1.0; float t = i == 0 ? e : 1600.0 - e; int num = i == 0 ? num_a : num_b; if (t < 30.0 || t > 92.0) continue;
+			vec2 q = vec2(p.y * s, t - 58.0) / 2.2; vec2 qf = fw.yx / 2.2; blk = max(blk, max(digit(q - vec2(-3.9, 0.0), num / 10, qf), digit(q - vec2(3.9, 0.0), num % 10, qf)));
+		}
+		c = mix(c, vec3(0.80, 0.10, 0.05), red * rw * 0.9); c = mix(c, vec3(0.035, 0.04, 0.05), blk * rw * 0.85);
+		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), max(rw, yard)));
+	}
+#else
 	// airport pavement
 	vec2 rel = wp.xz - ap_pos;
 	vec2 p = vec2(dot(rel, ap_dir), dot(rel, vec2(-ap_dir.y, ap_dir.x)));
@@ -216,7 +241,8 @@ void fragment() {
 		emi += vec3(1.0, 0.75, 0.45) * night * ap * 0.05;
 	}
 #endif
-	c *= 1.22;
+#endif
+	c *= bright;
 	// drifting cloud shade
 	c *= mix(0.66, 1.0, smoothstep(0.32, 0.60, texture(noise_tex, wp.xz / 9000.0 + TIME * 0.0006).r));
 	ALBEDO = c;

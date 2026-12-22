@@ -24,12 +24,12 @@ func setup(i: int):
 	var sf := Image.create_from_data(sz, sz, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("res://baked/%s_surf.bin" % m.id))
 	var fo := Image.create_from_data(sz, sz, false, Image.FORMAT_R8, FileAccess.get_file_as_bytes("res://baked/%s_forest.bin" % m.id))
 	sf.generate_mipmaps(); fo.generate_mipmaps()
-	mat = _paint(["HUB"] if i == Map.BIG else []); plain = _paint(["PLAIN"]); bare = _paint(["PLAIN", "FAR", "OFF"]); mat_off = _paint(["HUB", "OFF"] if i == Map.BIG else ["OFF"]); plain_off = _paint(["PLAIN", "OFF"])
+	var kind := ["HUB"] if i == Map.BIG else ["ICE"] if i == Map.ICE else []; mat = _paint(kind); plain = _paint(["PLAIN"]); bare = _paint(["PLAIN", "FAR", "OFF"]); mat_off = _paint(kind + ["OFF"]); plain_off = _paint(["PLAIN", "OFF"])
 	var d := Map.dir(i)
 	var p: Dictionary = {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
 		detail = load("res://textures/detail.res"), noise_tex = load("res://textures/noise.res"), origin = Map.origin(i),
 		ap_pos = m.center + m.rwy, ap_dir = d, town_pos = m.center + m.town, town_half = m.town_half,
-		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i)}
+		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i), bright = 0.56 if m.has("ice") else 1.22}
 	if i == Map.BIG: p.lanes = Map.lanes(i); p.roads = Map.ROADS.map(func(r): return Vector4(r[0] + m.center.x, r[1] + m.center.y, r[2] + m.center.x, r[3] + m.center.y)); p.road_n = Map.ROADS.size(); p.road_map = _road_map()
 	for k in p:
 		for t in [mat, plain, bare, mat_off, plain_off]: t.set_shader_parameter(k, p[k])

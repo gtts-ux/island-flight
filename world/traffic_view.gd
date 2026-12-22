@@ -9,12 +9,13 @@ var shown := 0                   # how many were drawn in the last frame, for th
 func setup(): pass
 ## Builds one model per plane in tr, the first time and whenever the list of planes changes. Models are kept and reused.
 func _match():
-	var want := tr.all.map(func(p): return p.id)
+	var want := tr.all.map(func(p): return p.id + " " + p.livery)
 	if want == ids: return
 	for m in models: m.queue_free()
 	models.clear(); roar.clear(); kinds.clear(); ids = want
-	for id in ids:
-		var m := PlaneModel.new().build(id); m.lights = {nav = true, strobe = true, beacon = true, landing = true}
+	for k in ids:
+		var id: String = k.get_slice(" ", 0); var m := PlaneModel.new().build(id); if k.get_slice(" ", 1) != "": m.set_livery(k.get_slice(" ", 1))
+		m.lights = {nav = true, strobe = true, beacon = true, landing = true}
 		if m.landing: m.landing.get_parent().remove_child(m.landing); m.landing.free(); m.landing = null       # no real light: too slow for a plane this far away
 		var lamps := m.lamps.map(func(l): return l[0])
 		for n in m.find_children("*", "GeometryInstance3D", true, false):

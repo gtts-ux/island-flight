@@ -18,6 +18,7 @@ const SCENES := {
 	towers = ["f16", 4, 0, "Air", "Morning", 0, "Clear", "Clear", [Vector3(-2600, 230, 24600), 80.0, 110.0]],
 	hub = ["conc", 4, 1, "Runway", "Morning", 0, "Clear", "Storm", null],
 	palms = ["beaver", 2, 0, "Air", "Midday", 0, "Clear", "Clear", [Vector3(-33000, 60, 47200), 300.0, 45.0]],
+	ice = ["b737", 0, 5, "Approach", "Morning", 0, "Rain", "Clear", null],
 	night = ["b747", 0, 4, "Approach", "Night", 1, "Clear", "Clear", null],
 }
 
@@ -26,7 +27,7 @@ func wait(t: float): await get_tree().create_timer(t, true).timeout
 func setup(p: String, scene: String):
 	var c: Array = SCENES[scene]; var d: Dictionary = Settings.d
 	d.preset = p; d.merge(Settings.PRESETS[p], true); d.fps = 0; d.fullscreen = true; d.fov_in = 90.0; d.hints = true; d.time_moves = true
-	d.plane = c[0]; d.airport = c[1]; d.to = c[2] if c[2] != c[1] else (c[1] + 1) % 5; d.start = c[3]; d.tod = c[4]; d.weather = c[6]; d.cockpit = c[5] == 1
+	d.plane = c[0]; d.airport = c[1]; d.to = c[2] if c[2] != c[1] else (c[1] + 1) % Map.LINES; d.start = c[3]; d.tod = c[4]; d.weather = c[6]; d.cockpit = c[5] == 1
 	if c[3] == "Approach": d.to = c[2]; d.airport = c[1] if c[1] != c[2] else 0
 	main.apply(); main.start(); main.cam_i = c[5]; var f = main.f
 	if main.regions:

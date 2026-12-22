@@ -15,6 +15,7 @@ func solid(u: float, v: float, w: float, d: float, h: float, col: Color, style :
 func setup(i: int, bmat: Material):
 	idx = i; F = Map.frame(i); transform = F
 	if i == Map.BIG: _hub(bmat); return
+	if i == Map.ICE: _camp(bmat); return
 	# terminal: glass hall, curved roof, piers and jet bridges
 	solid(0, -522, 250, 42, 13, Color(0.5, 0.52, 0.54), MeshBuilder.GLASS)
 	mb.xf = Transform3D(Basis(Vector3.UP, PI / 2), p(0, -520))
@@ -103,8 +104,22 @@ func _hub(bmat: Material):
 	_lights()
 const PIERS := [-360.0, -120.0, 120.0, 360.0]; const STANDS := [-500.0, -575.0, -650.0]
 
+## The glacier island: no terminal, only huts, tanks and a radio mast beside a strip of ice.
+func _camp(bmat: Material):
+	var red := Color(0.55, 0.12, 0.04); var orange := Color(0.66, 0.30, 0.03); var steel := Color(0.50, 0.52, 0.55)
+	for k in 4:          # round-roofed huts on low legs
+		var u := -590.0 + 46.0 * k; mb.xf = Transform3D(Basis(Vector3.UP, 0.0), p(u, -196)); mb.box(Vector3(0, 0.6, 0), Vector3(25, 1.6, 9.5), Color(0.2, 0.2, 0.22)); mb.arch(Vector3(0, 0.6, 0), 24, 10.5, 1.2, 4.6, 8, red if k % 2 else orange); mb.xf = Transform3D.IDENTITY
+		mb.box(p(u, -196 + 12.6, 2.4), Vector3(0.3, 2.4, 2.2), Color(0.08, 0.09, 0.1)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -196, 3.0)), Vector3(12.5, 3.2, 5.4))
+	solid(-380, -196, 34, 26, 11, steel, MeshBuilder.METAL, Color(0.62, 0.68, 0.74)); solid(-330, -190, 9, 9, 13, orange, MeshBuilder.PLAIN, Color(0.62, 0.68, 0.74)); solid(-330, -190, 11, 11, 16.5, Color(0.16, 0.24, 0.30), MeshBuilder.GLASS, orange)          # workshop and lookout
+	for k in 5: mb.cyl(p(-270 + 11.0 * k, -190), 4.0, 4.0, 5.5, 12, Color(0.62, 0.64, 0.66)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-270 + 11.0 * k, -190, 2.7)), Vector3(4, 2.7, 4))
+	mb.cyl(p(-640, -205), 0.5, 0.2, 38, 5, red); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-640, -205, 19)), Vector3(0.6, 19, 0.6))
+	for k in 14: var at := p(-600 + 27.0 * k, -172 + 3.0 * (k % 3)); mb.box(at + Vector3(0, 0.7, 0), Vector3(1.2, 1.4, 1.2), [red, orange, steel, Color(0.10, 0.22, 0.40)][k % 4])          # crates and barrels
+	for k in 41: for s in [-1.0, 1.0]: var u := -800.0 + 40.0 * k; mb.cyl(p(u, 27.0 * s), 0.06, 0.06, 1.5, 4, Color(0.05, 0.05, 0.05)); mb.box(p(u, 27.0 * s + 0.35, 1.25), Vector3(0.7, 0.45, 0.04), red if k % 5 else Color(0.03, 0.03, 0.03))          # flags along the edges
+	var m := mb.build(bmat); m.visibility_range_end = 9000; add_child(m)
+	_lights()
+
 func _lights():
-	var hub := idx == Map.BIG
+	var hub := idx == Map.BIG; var H := Map.half(idx); var ice := idx == Map.ICE
 	var v := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
 	var add := func(u: float, w: float, y: float, col: Color, size: float, papi := 0.0, dir := 0.0):
 		var q := F * p(u, w, y)
@@ -114,25 +129,32 @@ func _lights():
 			v.append(q); uv.append(e); c.append(Color(col, size)); uv2.append(Vector2(papi, dir))
 		ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	var wh := Color(1.0, 0.86, 0.6)
-	for q in Map.lanes(idx) * 51:
-		var k := q % 51; var o := (q / 51) * Map.LANE
-		var u := -1500.0 + 60.0 * k
-		for s in [o - 24.0, o + 24.0]: add.call(u, s, 0.5, wh if absf(u) < 900 else Color(1, 0.7, 0.25), 0.3)
+	var row := int(H / 30.0) + 1
+	for q in Map.lanes(idx) * row:
+		var k := q % row; var o := (q / row) * Map.LANE
+		var u := -H + 60.0 * k
+		for s in [o - 24.0, o + 24.0]: add.call(u, s, 0.5, wh if absf(u) < H - 600.0 else Color(1, 0.7, 0.25), 0.3)
 		if k % 2 == 0: add.call(u, o, 0.15, Color(0.9, 0.9, 0.85), 0.12)
 	for z in Map.lanes(idx) * 2:
-		var e := -1.0 if z % 2 == 0 else 1.0; var o := (z / 2) * Map.LANE
-		for k in 15: add.call(e * 1503, o - 21.0 + 3.0 * k, 0.4, Color(0.1, 1.0, 0.35), 0.3)
-		for k in range(1, 16):
-			for j in [-3.0, 0.0, 3.0]: add.call(e * (1503 + 40.0 * k), o + j, 1.5, Color(1, 0.95, 0.85), 0.4)
-		for j in range(-7, 8): add.call(e * (1503 + 300.0), o + j * 3.0, 1.5, Color(1, 0.95, 0.85), 0.4)
+		var e := -1.0 if z % 2 == 0 else 1.0; var o := (z / 2) * Map.LANE; var g := H + 3.0
+		if ice and e > 0.0:          # nobody lands from the mountain's side: only red lights at the end
+			for k in 15: add.call(g, -21.0 + 3.0 * k, 0.4, Color(1.0, 0.08, 0.04), 0.3)
+			continue
+		for k in 15: add.call(e * g, o - 21.0 + 3.0 * k, 0.4, Color(0.1, 1.0, 0.35), 0.3)
+		for k in range(1, 5 if ice else 16):          # on the ice they end at the cliff
+			for j in [-3.0, 0.0, 3.0]: add.call(e * (g + 40.0 * k), o + j, 1.5, Color(1, 0.95, 0.85), 0.4)
+		for j in range(-7, 8): add.call(e * (g + (120.0 if ice else 300.0)), o + j * 3.0, 1.5, Color(1, 0.95, 0.85), 0.4)
 		var hd := deg_to_rad(Map.ISLANDS[idx].hdg + (180.0 if e > 0 else 0.0))
-		for k in 4: add.call(e * 1130, o + e * (40.0 + 9.0 * k), 0.8, Color.WHITE, 0.7, 3.5 - 0.33 * k, hd)
-	for k in 49:
+		for k in 4: add.call(Map.aim(idx) if ice else e * 1130, o + e * (40.0 + 9.0 * k), 0.8, Color.WHITE, 0.7, rad_to_deg(Map.glide(idx)) + 0.5 - 0.33 * k, hd)
+	if not ice: for k in 49:
 		for s in [-167.0, -193.0]: add.call(-1470.0 + 61.0 * k, s, 0.4, Color(0.1, 0.25, 1.0), 0.16)
 	if hub:
 		for k in 12: add.call(-1210.0 + k * 220.0, -735, 28.5, Color(1.0, 0.8, 0.5), 1.3)
 		for u in PIERS: add.call(u, -440, 17.0, Color(1.0, 0.8, 0.5), 0.8)
 		add.call(600, -800, 94.5, Color(1, 0.05, 0.03), 0.7)
+	elif ice:
+		for k in 4: add.call(-590.0 + 46.0 * k, -182, 5.5, Color(1.0, 0.8, 0.5), 0.9)
+		add.call(-640, -205, 38.5, Color(1, 0.05, 0.03), 0.6)
 	else:
 		for k in 9: add.call(-380.0 + k * 100.0, -483, 22.5, Color(1.0, 0.8, 0.5), 1.1)
 		add.call(330, -530, 52.0, Color(1, 0.05, 0.03), 0.5)

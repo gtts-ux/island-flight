@@ -28,6 +28,8 @@ func show_page(p: String, info := ""):
 		"missions": _missions()
 		"mission": _result()
 		"landed": _landed()
+		"modes": _modes()
+		"activity": _activity()
 
 func _first_focus(n: Node) -> bool:
 	for c in n.get_children():
@@ -63,7 +65,7 @@ func _main():
 	v.add_child(Kit.label("Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane.", 14, Kit.DIM))
 	var f := Kit.button("Fly", func(): fly.emit(), true); v.add_child(f)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
-	for e in [["Missions", func(): show_page("missions")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Missions", func(): show_page("missions")], ["Modes", func(): show_page("modes")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
 		var b := Kit.button(e[0], e[1]); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 	_route(s); f.grab_focus.call_deferred()
 ## The line under the plane list: kind and weight first, then what the plane is like ("65 tonnes, ..." at the start of a blurb is dropped).
@@ -96,7 +98,7 @@ func _route(s: Dictionary):
 		o.select(o.get_item_index(Settings.d[k[1]])); o.item_selected.connect(func(n): _set_place(k[1], k[2], o.get_item_id(n)))
 	var d := Map.dist(Settings.d.airport, Settings.d.to); v.add_child(Kit.label("%.0f km, heading %03d" % [d / 1000.0, _bearing()] if Settings.d.metric else "%.0f nautical miles, heading %03d" % [d / 1852.0, _bearing()], 15, Kit.DIM))
 	if main and main.regions:
-		var w := func(i: int) -> String: return Regions.NAMES[main.regions.places[i].kind].to_lower()
+		var w := func(i: int) -> String: return Regions.name_of(i, main.regions.places[i].kind).to_lower()
 		v.add_child(Kit.label("Weather: %s here, %s there" % [w.call(Settings.d.airport), w.call(Settings.d.to)], 15, Kit.DIM))
 func _bearing() -> int: var q: Vector2 = Map.ISLANDS[Settings.d.to].center - Map.ISLANDS[Settings.d.airport].center; return posmod(roundi(rad_to_deg(atan2(q.x, -q.y))), 360)
 func _set_place(key: String, other: String, i: int):
@@ -142,6 +144,31 @@ func _missions():
 		h.add_child(_stars(Missions.stars.get(m.id, 0))); var k := Kit.button("Fly" if can else "Locked", func(): main.mission(i)); k.custom_minimum_size.x = 96; k.size_flags_vertical = SIZE_SHRINK_CENTER; k.disabled = not can; h.add_child(k)
 		if can: go = k
 	v.add_child(Kit.button("Back", func(): show_page("main"))); go.grab_focus.call_deferred()
+## Everything besides free flight and missions: a tab for each script in modes.gd.
+var mode_tab := 0
+func _modes():
+	var v := _col(820); v.add_child(Kit.label("Modes", 36, Kit.INK, true)); var all := Modes.all(); mode_tab = clampi(mode_tab, 0, maxi(all.size() - 1, 0)); var go: Button = null
+	if all.size() > 1: v.add_child(Kit.choice(range(all.size()), mode_tab, func(x): mode_tab = x; show_page("modes"), all.map(func(k): return k.tab())))
+	var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 420; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var b := VBoxContainer.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.add_theme_constant_override("separation", 5); sc.add_child(b)
+	for m in (all[mode_tab].list() if all.size() else []):
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); var rc := Kit.recess(Vector2(14, 8)); rc.add_child(h); b.add_child(rc)
+		var t := VBoxContainer.new(); t.add_theme_constant_override("separation", 0); t.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(t); var best: float = Activity.best.get(m.id, 0.0)
+		t.add_child(Kit.label(m.name, 19, Kit.INK, true)); var l := Kit.label(m.text + ("  Best time %s." % Missions.clock(best) if best > 0.0 else ""), 15, Kit.DIM); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.add_child(l)
+		h.add_child(_stars(Activity.stars.get(m.id, 0)))
+		for q in m.get("buttons", [["Fly", ""]]):
+			var k := Kit.button(q[0], func(): main.play(all[mode_tab], m.id, q[1])); k.custom_minimum_size.x = 92; k.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(k); if go == null: go = k
+	var back := Kit.button("Back", func(): show_page("main")); v.add_child(back); (go if go else back).grab_focus.call_deferred()
+func _activity():
+	var a: Activity = main.act; var v := _col(500); var nm := ""
+	for m in a.get_script().list(): if m.id == a.id: nm = m.name
+	v.add_child(Kit.label("Well done" if a.won else "Not this time", 36, Kit.INK, true)); v.add_child(Kit.label(nm, 19, Kit.DIM))
+	if a.won: v.add_child(_stars(a.count, 44))
+	else: var l := Kit.label(a.why, 19, Kit.AMBER); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 440; v.add_child(l)
+	for n in a.notes: var l := Kit.label(n[0], 17, Kit.INK if n[1] else Kit.DIM); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 440; v.add_child(l)
+	var again := Kit.button("Once more", func(): restart.emit(), true); v.add_child(again)
+	for e in [["Watch replay", func(): main.replay()], ["All modes", func(): to_menu.emit(); show_page("modes")], ["Main menu", func(): to_menu.emit()]]: v.add_child(Kit.button(e[0], e[1]))
+	again.grab_focus.call_deferred()
 func _result():
 	var j: Missions = main.job; var v := _col(500); v.add_child(Kit.label("Mission complete" if j.won else "Mission failed", 36, Kit.INK, true)); v.add_child(Kit.label(j.def.name, 19, Kit.DIM)); var first: Button
 	if j.won:

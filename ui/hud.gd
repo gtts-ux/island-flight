@@ -2,7 +2,7 @@ extends Control
 # Flight instruments for the outside views: three framed screens, the same ones as in the cockpits, a heading strip, and short messages.
 var m; var f: FlightModel; var cam: Camera3D
 var mode_easy := true; var trim := 0.0; var dest := 1
-var clock := ""; var job := ""; var late := false; var ap_line := ""; var ap_warn := false; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
+var act: Activity; var clock := ""; var job := ""; var late := false; var ap_line := ""; var ap_warn := false; var mouse_fly := false; var vstick := Vector2.ZERO; var tip := ""; var tip_at := Vector2.ZERO; var full := true; var glass := false
 var msg := ""; var msg_t := 0.0; var hint := ""; var fps := 0.0
 var shade := true; var font: Font; var bold: Font; var screens := []; var turn := 0
 const EDGE := 24.0; const SH := Color(0, 0, 0, 0.45); const TALL := 264.0; const GAP := 30.0
@@ -33,7 +33,7 @@ func tick(dt: float):
 		for i in 3: screens[i].m = m; screens[i].queue_redraw(); pics[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 	shown = shown and full
 	# the nose-view ladder must match the horizon every frame; the rest is fine at about 25 Hz
-	if glass or mouse_fly or tip != "" or since > 0.05:
+	if glass or mouse_fly or tip != "" or act or since > 0.05:
 		if since > 0.05:
 			since = 0.0
 			if full: turn = (turn + 1) % 6; var i: int = [0, 2, 0, 0, 1, 0][turn]; screens[i].m = m; screens[i].queue_redraw(); pics[i].render_target_update_mode = SubViewport.UPDATE_ONCE          # the flight display often, the others about three times a second
@@ -75,6 +75,7 @@ func _draw():
 	if job != "":
 		var w := width(job, 20, bold); draw_rect(Rect2(30, 22, w + 24, 32), Color(Kit.GLASS, 0.72)); txt(Vector2(42, 45), job, 20, Kit.AMBER if late else Kit.INK, 0, true)
 	if glass: _ladder(W, H)
+	if act: _act(W, H)
 	_warn(W, H); _overlay(W, H)
 	if Settings.d.show_fps: txt(Vector2(8, 16), "%d fps" % roundi(fps), 13, Kit.DIM)
 
@@ -116,10 +117,22 @@ func _ladder(W: float, H: float):
 
 ## Where the approach path is, seen from the plane: [right, down] from -1 to 1, or empty when not lined up.
 func guide() -> Array:
-	var L := Map.to_local(dest, f.pos.x, f.pos.z); L.y -= Map.lane(dest, L.y); var s := 1.0 if Map.is_ship(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0; var x := Map.aim(dest) - L.x * s
+	var L := Map.to_local(dest, f.pos.x, f.pos.z); L.y -= Map.lane(dest, L.y); var s := 1.0 if Map.oneway(dest) or cos(deg_to_rad(f.heading() - Map.ISLANDS[dest].hdg)) > 0 else -1.0; var x := Map.aim(dest) - L.x * s
 	if x < (30.0 if Map.is_ship(dest) else 100.0) or x > 22000.0 or absf(L.y) > x * 0.7 + 200.0: return []
 	var lat := rad_to_deg(atan2(L.y * s, x + (250.0 if Map.is_ship(dest) else 2500.0))); var gl := rad_to_deg(atan2(f.pos.y + f.s.wheels[1].y - Map.ISLANDS[dest].elev, x)) - rad_to_deg(Map.glide(dest))
 	return [clampf(-lat / 4.0, -1, 1), clampf(gl / 1.5, -1, 1)]
+
+## What a mode (Activity) points at: a ring round the place with its distance, or an arrow at the edge when it is out of sight.
+func _act(W: float, H: float):
+	act.paint(self); var at = act.marker()
+	if at == null: return
+	var far: float = f.pos.distance_to(at); var what: String = act.marker_name(); var d := ("%.1f km" % (far / 1000.0) if far > 950.0 else "%d m" % (roundi(far / 10.0) * 10)) if Settings.d.metric or far < 1200.0 else "%.1f nm" % (far / 1852.0)
+	var p := cam.unproject_position(at); var mid := Vector2(W, H) * Vector2(0.5, 0.42); var behind: bool = cam.is_position_behind(at); var box := Rect2(60, 110, W - 120, H - (420.0 if full else 200.0))
+	if not behind and box.has_point(p): arc(p, 17, 0, TAU, 20, Kit.PINK, 2.0); txt(p + Vector2(0, 38), (what + "  " + d).strip_edges(), 16, Kit.PINK, 1, true); return
+	if behind: p = mid * 2.0 - p
+	var way := (p - mid).normalized(); if way.length() < 0.5: way = Vector2.DOWN
+	var k := minf((box.size.x * 0.5) / maxf(absf(way.x), 0.001), (box.size.y * 0.5) / maxf(absf(way.y), 0.001)); var e := box.get_center() + way * k; var s := Vector2(-way.y, way.x)
+	shape([e + way * 16.0, e - way * 9.0 + s * 12.0, e - way * 9.0 - s * 12.0], Kit.PINK); txt(e - way * 34.0 + Vector2(0, 6), (what + "  " + d).strip_edges(), 16, Kit.PINK, 1, true)
 
 func _overlay(W: float, H: float):
 	if ap_line != "": plate_(78.0 if full else 22.0, ap_line, 19 if ap_warn else 17, Kit.AMBER if ap_warn else Kit.GREEN)

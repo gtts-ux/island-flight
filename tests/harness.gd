@@ -10,6 +10,7 @@ func _ready():
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--ground": await ground(a[1], a[2])
+	elif a[0] == "--iceisland": await ice_island(a[1])
 	elif a[0] == "--cabinholes": await cabin_holes(a.slice(1))
 	elif a[0] == "--water": await water(a[1], a[2])
 	elif a[0] == "--spray": await spray(a[1], a[2])
@@ -68,6 +69,14 @@ func snap(p: String):
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(p, 0.85)
 func wait(t: float): await get_tree().create_timer(t, true).timeout
+## The glacier island from the places a player sees it from
+func ice_island(dir: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.regional = false; Settings.d.start = "Approach"; Settings.d.airport = 0; Settings.d.to = Map.ICE; Settings.d.plane = "b737"; Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true)
+	for v in [["a_final", "Midday", -1900.0, 0.0, 120.0, -400.0, 0.0, 44.0], ["b_start", "Midday", -900.0, 6.0, 62.0, 200.0, 0.0, 44.0], ["c_camp", "Morning", -480.0, 40.0, 60.0, -470.0, -200.0, 48.0], ["d_above", "Midday", -2600.0, 1500.0, 1300.0, 0.0, 0.0, 44.0], ["e_far", "Sunset", -9000.0, -2500.0, 700.0, 0.0, 0.0, 300.0], ["f_end", "Midday", 700.0, 30.0, 60.0, -800.0, 0.0, 44.0], ["g_night", "Night", -1500.0, 0.0, 100.0, 0.0, 0.0, 44.0], ["h_snow", "Morning", -900.0, 10.0, 62.0, 0.0, 0.0, 44.0]]:
+		Settings.d.tod = v[1]; Settings.d.weather = "Storm" if v[0] == "h_snow" else "Clear"; main.apply(); main.start(); main.cam_i = 0; main.hud.visible = false; main.set_physics_process(false); var e := Map.to_world(Map.ICE, v[2], v[3]); e.y = v[4]; var t := Map.to_world(Map.ICE, v[5], v[6]); t.y = v[7]
+		main.f.pos = Map.to_world(Map.ICE, -760, 0, 5.0) if v[0] in ["b_start", "h_snow"] else Vector3(e.x, 6000, e.z); main.p0 = main.f.pos; main.p1 = main.f.pos; main.q0 = Quaternion(Vector3.UP, -deg_to_rad(320.0)); main.q1 = main.q0
+		main.spy = [e - main.f.pos, t - main.f.pos]; await wait(2.2); await snap("%s/%s.jpg" % [dir, v[0]])
+	main.spy = []; main.set_physics_process(true)
 ## Every plane from twelve sides, gear down on the ground and gear up in the air, close enough to see gaps
 func around(dir: String, only: String):
 	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
