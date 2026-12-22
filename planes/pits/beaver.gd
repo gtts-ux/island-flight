@@ -38,7 +38,7 @@ func _shell():
 	st.quad([Vector3(-0.4, FLOOR, -1.0), Vector3(1.0, FLOOR, -1.0), Vector3(1.0, FLOOR, BACK), Vector3(-0.4, FLOOR, BACK)], Color(0.10, 0.10, 0.10, 0.8), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.70, -1.00)), Vector3(1.24, 0.98, 0.02), DARK)
 	# the nose in front of the windscreen
 	rows = []; for q in [[-0.98, 0.56, -0.115], [-1.35, 0.55, -0.145], [-1.75, 0.53, -0.185], [-2.02, 0.49, -0.250], [-2.08, 0.44, -0.33]]: rows.append(range(17).map(func(i): return Vector3(CX - cos(PI * i / 16.0) * q[1], q[2] - 0.55 + sin(PI * i / 16.0) * 0.55, q[0])))
-	sheet(rows, NOSE, Vector3.UP); st.box(Transform3D(Basis(Vector3.RIGHT, 0.09), Vector3(CX, -0.145, -1.52)), Vector3(0.012, 0.012, 0.9), NOSE.darkened(0.25))
+	sheet(rows, NOSE, Vector3.UP); st.box(Transform3D(Basis(Vector3.RIGHT, -0.09), Vector3(CX, -0.145, -1.52)), Vector3(0.012, 0.012, 0.9), NOSE.darkened(0.25))
 	walls = [[Vector3(-0.24, 0.27, -0.42), Vector3(0.84, 0.6, 2.1)], [Vector3(-2, -2, -1.0), Vector3(-0.312, -0.38, 2.1)], [Vector3(0.912, -2, -1.0), Vector3(3, -0.38, 2.1)], [Vector3(-0.30, -0.26, -1.0), Vector3(0.90, -0.17, -0.62)], [Vector3(-2, -2, 2.0), Vector3(3, 1, 2.3)]]
 
 func _panel():
