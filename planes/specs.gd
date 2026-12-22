@@ -175,7 +175,7 @@ const ALL := {
 		wheels = [Vector3(0, -2.15, -4.2), Vector3(-1.2, -2.15, 0.6), Vector3(1.2, -2.15, 0.6)], k = [7.0e4, 2.1e5, 2.1e5], steer = 0.8, hurt = 0.74, gear_arm = 0.6,
 		body = [Vector3(0, -0.15, -6.2), Vector3(0, 0.9, 7.9), Vector3(-10.15, 1.85, 0.3), Vector3(10.15, 1.85, 0.3), Vector3(-2.75, 1.05, -1.6), Vector3(2.75, 1.05, -1.6), Vector3(0, -1.4, 0.7), Vector3(0, -1.2, -3.6), Vector3(0, 3.7, 7.6)],
 		nmax = 2.8, nmin = 0.0, dn = 0.75, gam = 20.0, bank = 38.0, pmax = 30.0, amax = 12.5, tail = 9.0, sink_ok = 4.4, fbw = false,
-		vr = 36.0, vref = 41.0, cruise = 78.0, chase = 24.0, eye = Vector3(-0.42, 0.72, -3.3), start_flap = 1, pit = "airliner", see = "all", wcap = 0.4,
+		vr = 36.0, vref = 41.0, cruise = 78.0, chase = 24.0, eye = Vector3(-0.42, 1.08, -3.3), start_flap = 1, pit = "airliner", see = "all", wcap = 0.4,
 		float = {pts = [Vector3(-0.55, -1.4, -0.2), Vector3(0.55, -1.4, -0.2), Vector3(-0.4, -1.08, -3.6), Vector3(0.4, -1.08, -3.6), Vector3(-0.3, -1.0, 4.0), Vector3(0.3, -1.0, 4.0), Vector3(-7.4, -1.0, 0.2), Vector3(7.4, -1.0, 0.2)], k = [3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 9.0e3, 9.0e3], hull = 6, keel = -1.4, draft = 0.48},
 		ap = {far = 8500.0, bank = 0.5, climb = 0.06, up = 0.085, speed_first = true, dn = -0.08, alt = 1800.0, slow = 64.0, slow_d = 5000.0, base = 0.66},
 	},
