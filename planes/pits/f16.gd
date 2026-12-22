@@ -10,7 +10,7 @@ const BUBBLE := [[-1.18, 0.05, -0.200, 0.02], [-0.98, 0.28, -0.205, 0.22], [-0.6
 func _init(): lo = Vector3(-0.50, -1.15, -1.22); hi = Vector3(0.50, 0.40, 1.15); wear = 0.95; leans = [Vector3(-0.26, 0.07, -0.10), Vector3(0.26, 0.07, -0.10)]
 
 func layout():
-	_canopy(); _tub(); _panel(); _hud(); _left(); _right(); _seating()
+	_canopy(); _tub(); _panel(); _hud(); _left(); _right(); _seating(); _walls()
 
 ## A place on the bubble: station i, a from 0 (right sill) to PI (left sill).
 func _on(i: int, a: float) -> Vector3:
@@ -23,9 +23,13 @@ func _canopy():
 	var n := BUBBLE.size() - 1; var bow := []; for j in 21: bow.append(_on(n, PI * j / 20.0))
 	tube(st, bow, 0.026, RAIL, 10); tube(st, bow.map(func(p): return p + Vector3(0, -0.004, -0.024)), 0.006, BLACK, 6)
 	for i in range(2, 19, 2): var p: Vector3 = bow[i]; st.rod(p + Vector3(0, -0.006, -0.022), p + Vector3(0, -0.006, -0.031), 0.005, 8, STEEL)
+	# one sill bar all the way round: down the left side, round the nose in front of the glare shield, back along the right
+	var rail := []; var seam := []
+	for i in BUBBLE.size(): var k := BUBBLE.size() - 1 - i; rail.append(_on(k, PI)); seam.append(_on(k, PI) + Vector3(0.015, -0.016, 0))
+	for x in [-0.03, 0.0, 0.03]: var q := Vector3(x, BUBBLE[0][2], BUBBLE[0][0] - 0.018 * (1.0 - absf(x) * 16.0)); rail.append(q); seam.append(q + Vector3(0, -0.016, 0.015))
+	for i in BUBBLE.size(): rail.append(_on(i, 0.0)); seam.append(_on(i, 0.0) + Vector3(-0.015, -0.016, 0))
+	tube(st, rail, 0.017, RAIL, 10); tube(st, seam, 0.006, BLACK, 6)
 	for s in [-1.0, 1.0]:
-		var rail := []; for i in BUBBLE.size(): rail.append(_on(i, 0.0 if s > 0 else PI))
-		tube(st, rail, 0.017, RAIL, 10); tube(st, rail.map(func(p): return p + Vector3(-0.015 * s, -0.016, 0)), 0.006, BLACK, 6)
 		for z in [-0.46, -0.16, 0.14]: var x: float = 0.428 * s; st.box(Transform3D(Basis(), Vector3(x, -0.200, z)), Vector3(0.022, 0.018, 0.050), STEEL.darkened(0.3))
 
 func _tub():
@@ -154,3 +158,33 @@ func _seating():
 	# the oxygen hose lies on your left, the rudder pedals are down by the column
 	pipe([Vector3(-0.19, -0.42, 0.34), Vector3(-0.21, -0.55, 0.22), Vector3(-0.18, -0.60, 0.06), Vector3(-0.11, -0.54, 0.10)], 0.016, Color(0.055, 0.075, 0.045, 0.6), 10)
 	_pedal(0.0, -0.90, -0.90, 0.13)
+
+## What hangs on the two side walls over the consoles.
+func _walls():
+	var metal := STEEL.darkened(0.25); var tan := Color(0.085, 0.080, 0.052, 0.6)
+	for s in [-1.0, 1.0]:
+		# a grey wiring conduit in clamps, with a junction box
+		pipe([Vector3(0.405 * s, -0.350, -0.55), Vector3(0.437 * s, -0.362, -0.25), Vector3(0.443 * s, -0.360, 0.30), Vector3(0.440 * s, -0.300, 0.55), Vector3(0.436 * s, -0.24, 0.80)], 0.013, FACE.lightened(0.10), 8)
+		for z in [-0.36, -0.12, 0.12, 0.34]: st.box(Transform3D(Basis(), Vector3(0.441 * s, -0.360, z)), Vector3(0.024, 0.034, 0.016), metal)
+		st.pillow(Transform3D(Basis(), Vector3(0.440 * s, -0.362, 0.21)), Vector3(0.030, 0.052, 0.075), FACE.lightened(0.05), 0.2)
+		# a row of placards under the rail
+		var w := panel(Vector3(0.4415 * s, -0.323, -0.04), 0, -90.0 * s)
+		for i in 3:
+			var x: float = -0.135 + 0.135 * i; var warn: bool = i == (0 if s < 0 else 2)
+			plate(w, x, 0.0, 0.105, 0.036, YEL if warn else BLACK, 0.0008, 0.003); plate(w, x, 0.0, 0.111, 0.040, STEEL, 0.0002, 0.004)
+			word(w, x, 0.0, (["CANOPY JETTISON", "OXYGEN 100%", "ANTI-G"] if s < 0 else ["SEAT ARMED", "HYD  PRESS A-B", "DANGER  CANOPY"])[i], 0.0095, BLACK if warn else Color(0.86, 0.88, 0.88))
+	# the canopy handle on the left: a bar with a yellow grip on two brackets
+	for z in [-0.40, -0.24]: st.rod(Vector3(-0.442, -0.232, z), Vector3(-0.408, -0.238, z), 0.010, 10, metal)
+	tube(st, [Vector3(-0.408, -0.238, -0.42), Vector3(-0.404, -0.238, -0.32), Vector3(-0.408, -0.238, -0.22)], 0.008, metal, 8); st.rod(Vector3(-0.406, -0.238, -0.37), Vector3(-0.406, -0.238, -0.27), 0.015, 14, YEL)
+	# the armrest on the left, and the oxygen connector with its ribbed hose going to the mask
+	st.pillow(Transform3D(Basis(), Vector3(-0.398, -0.405, 0.075)), Vector3(0.070, 0.034, 0.22), Color(0.030, 0.030, 0.033, 0.7), 0.4); st.rod(Vector3(-0.41, -0.455, 0.08), Vector3(-0.41, -0.41, 0.08), 0.014, 8, STEEL)
+	st.pillow(Transform3D(Basis(), Vector3(-0.432, -0.325, 0.27)), Vector3(0.034, 0.070, 0.085), Color(0.10, 0.11, 0.07, 0.9), 0.25); st.rod(Vector3(-0.420, -0.325, 0.27), Vector3(-0.388, -0.325, 0.27), 0.022, 16, metal)
+	var hose := [Vector3(-0.388, -0.325, 0.27), Vector3(-0.350, -0.330, 0.265), Vector3(-0.305, -0.375, 0.27), Vector3(-0.245, -0.415, 0.31), Vector3(-0.18, -0.40, 0.35)]
+	pipe(hose, 0.014, Color(0.055, 0.075, 0.045, 0.6), 10)
+	for i in hose.size() - 1:
+		var d: Vector3 = (hose[i + 1] - hose[i]).normalized(); var n := maxi(1, int(hose[i].distance_to(hose[i + 1]) / 0.017))
+		for j in n: var q: Vector3 = hose[i].lerp(hose[i + 1], (j + 0.5) / n); st.rod(q - d * 0.003, q + d * 0.003, 0.0175, 10, Color(0.030, 0.040, 0.026, 0.6))
+	# the map pocket on the right: a cloth pouch with a flap, a strap and the corner of a folded chart
+	st.pillow(Transform3D(Basis(), Vector3(0.434, -0.335, 0.275)), Vector3(0.030, 0.105, 0.21), tan, 0.22); st.pillow(Transform3D(Basis(), Vector3(0.424, -0.297, 0.275)), Vector3(0.024, 0.038, 0.215), tan.darkened(0.3), 0.2)
+	st.box(Transform3D(Basis(), Vector3(0.4105, -0.318, 0.275)), Vector3(0.004, 0.062, 0.022), Color(0.020, 0.022, 0.018, 0.6)); st.rod(Vector3(0.409, -0.342, 0.275), Vector3(0.413, -0.342, 0.275), 0.008, 10, metal)
+	st.box(Transform3D(Basis(Vector3.RIGHT, 0.20), Vector3(0.437, -0.270, 0.34)), Vector3(0.006, 0.050, 0.070), IVORY.darkened(0.15))
