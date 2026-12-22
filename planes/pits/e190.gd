@@ -11,6 +11,7 @@ func _init():
 
 func layout():
 	_shell(); _coaming(); _panel(); _strip(); _pedestal(); _overhead(); _sides(); _seats()
+	for w in words: if w[3].is_equal_approx(Color(0.86, 0.88, 0.88)): w[3] = Color(0.025, 0.027, 0.032)          # the panels are light: dark lettering
 
 ## Mirrored for the right half.
 static func mx(s: float, p: Vector3) -> Vector3: return Vector3(CX + s * (p.x - CX), p.y, p.z)
@@ -70,18 +71,18 @@ func _panel():
 	# gear lever in the strip right of the engine screen
 	plate(p, 0.115, 0.0, 0.050, 0.262, FACE, 0.002, 0.004)
 	var g := stalk(0.050, Vector3(0.012, 0.012, 0.012), STEEL); g.rod(Vector3(-0.009, 0, 0.060), Vector3(0.009, 0, 0.060), 0.018, 20, WHITE)
-	put("gear", "lever", p, 0.115, -0.038, {sh = g, a = [30, -30], capy = -0.078, caph = 0.009}); gear_lamps(p, 0.115, 0.066, [Vector2(0, 0.022), Vector2(-0.013, 0), Vector2(0.013, 0)], 0.011)
+	put("gear", "lever", p, 0.115, 0.040, {sh = g, a = [30, -30], capy = 0.078, caph = 0.009}); gear_lamps(p, 0.115, -0.070, [Vector2(0, 0.022), Vector2(-0.013, 0), Vector2(0.013, 0)], 0.011)
 
-## The autopilot strip: slim, the whole middle long, everything in one line.
+## The autopilot strip: slim, the whole middle long, everything in one line: buttons, then the windows, then the screen knobs.
 func _strip():
 	var t := panel(Vector3(CX, -0.174, -0.622), -4)
 	cutout(t, rounded(0, 0, 0.760, 0.050, 0.014), PANEL, 0.045)
 	cap_h = 0.0075
 	var K := func(x: float, what: String, cap: String): put(what, "knob", t, x, -0.006, {r = 0.0095, cap = cap, capy = 0.0185})
-	K.call(-0.355, "bright", "BRIGHT"); K.call(-0.303, "map", "MAP"); put("units", "round", t, -0.256, -0.006, {r = 0.0085, capy = 0.0185, col = WHITE.darkened(0.6)})
+	for i in 5: put(["ap", "route", "hold", "land", "dest"][i], "round", t, -0.352 + 0.052 * i, -0.006, {r = 0.0095, capy = 0.0185, col = WHITE.darkened(0.55)})
 	for i in 3:
-		var x := -0.192 + 0.096 * i; ap_window(t, x, -0.002, i, 0.050); K.call(x + 0.046, ["sel spd", "sel hdg", "sel alt"][i], ["SPD", "HDG", "ALT"][i])
-	for i in 5: put(["ap", "route", "hold", "land", "dest"][i], "round", t, 0.130 + 0.052 * i, -0.006, {r = 0.0095, capy = 0.0185, col = WHITE.darkened(0.55)})
+		var x := -0.070 + 0.096 * i; ap_window(t, x, -0.002, i, 0.050); K.call(x + 0.046, ["sel spd", "sel hdg", "sel alt"][i], ["SPD", "HDG", "ALT"][i])
+	K.call(0.238, "bright", "BRIGHT"); K.call(0.290, "map", "MAP"); put("units", "round", t, 0.358, -0.006, {r = 0.0085, capy = 0.0185, col = WHITE.darkened(0.6)})
 	cap_h = 0.013
 
 func _pedestal():
@@ -125,18 +126,19 @@ func _overhead():
 	var o := panel(Vector3(CX, 0.352, -0.440), 74)
 	var pts := [Vector2(0.280, 0.230), Vector2(-0.280, 0.230)]; for i in 13: var x := -0.280 + 0.560 * i / 12.0; pts.append(Vector2(x, -0.165 - 0.070 * (1.0 - pow(x / 0.28, 2.0))))
 	cutout(o, pts, PANEL, 0.035)
-	for i in 5: _big("light " + ["landing", "nav", "strobe", "beacon", "cabin"][i], o, -0.160 + 0.080 * i, -0.150, WHITE)
-	_big("battery", o, -0.150, 0.010, WHITE)
-	for i in 2: _big("engine %d" % i, o, 0.050 + 0.090 * i, 0.010, FACE.darkened(0.6))
+	# engines and battery along the front edge, the lights behind them
+	_big("battery", o, -0.150, -0.140, WHITE)
+	for i in 2: _big("engine %d" % i, o, 0.050 + 0.090 * i, -0.140, FACE.darkened(0.6))
+	for i in 5: _big("light " + ["landing", "nav", "strobe", "beacon", "cabin"][i], o, -0.160 + 0.080 * i, 0.012, WHITE)
 	# white lines and lamps of the system pictures
 	var line := func(x0: float, y0: float, x1: float, y1: float): plate(o, (x0 + x1) * 0.5, (y0 + y1) * 0.5, absf(x1 - x0) + 0.004, absf(y1 - y0) + 0.004, WHITE, 0.0012, 0.002)
-	line.call(-0.125, 0.010, 0.025, 0.010); line.call(-0.050, 0.010, -0.050, 0.095); line.call(0.095, 0.035, 0.095, 0.095); line.call(-0.050, 0.095, 0.180, 0.095)
+	line.call(-0.125, -0.140, 0.025, -0.140); line.call(-0.040, -0.140, -0.040, -0.075); line.call(0.095, -0.115, 0.095, -0.075); line.call(-0.040, -0.075, 0.180, -0.075); line.call(-0.235, -0.035, 0.235, -0.035)
 	for x in [-0.150, -0.050, 0.040, 0.120, 0.180]: plate(o, x, 0.096, 0.042, 0.026, BLACK, 0.004, 0.006); word(o, x, 0.096, ["DC BUS", "AC BUS", "BLEED", "PACK 1", "PACK 2"][[-0.150, -0.050, 0.040, 0.120, 0.180].find(x)], 0.008, Color(0.9, 0.9, 0.85), 0.0045)
-	line.call(-0.235, -0.080, 0.235, -0.080); word(o, 0, -0.064, "EXTERNAL LIGHTS", 0.011, Color(0.04, 0.04, 0.045)); word(o, -0.150, 0.062, "ELECTRICAL", 0.011, Color(0.04, 0.04, 0.045)); word(o, 0.095, -0.038, "ENGINE START", 0.011, Color(0.04, 0.04, 0.045))
+	word(o, 0, 0.066, "EXTERNAL LIGHTS", 0.011, Color(0.04, 0.04, 0.045)); word(o, -0.150, -0.075, "ELECTRICAL", 0.011, Color(0.04, 0.04, 0.045))
 	module(o, -0.150, 0.170, 0.160, 0.086, FACE); module(o, 0.020, 0.170, 0.160, 0.086, FACE); module(o, 0.175, 0.170, 0.135, 0.086, FACE)
 	for i in 6: for j in 2: plate(o, -0.200 + 0.048 * i + (0.022 if i > 2 else 0.0), 0.152 + 0.034 * j, 0.034, 0.022, BLACK, 0.003, 0.005)
 	breakers(o, 0.175, 0.170, 6, 3)
-	for x in [-0.252, 0.252]: breakers(o, x, 0.040, 2, 11); screw(o, x, -0.135, 0.001, 0.006); screw(o, x, 0.205, 0.001, 0.006)
+	for x in [-0.252, 0.252]: breakers(o, x, 0.040, 2, 11); screw(o, x, -0.150, 0.001, 0.006); screw(o, x, 0.205, 0.001, 0.006)
 
 	# the rear half: fuse boards and two dome lights, over your head
 	var r := panel(Vector3(CX, 0.402, -0.095), 86)
