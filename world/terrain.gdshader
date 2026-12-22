@@ -161,6 +161,7 @@ void fragment() {
 		float e = p.x + 800.0; float red = bx(p, vec2(0.0), vec2(800.0, 21.6), fw) - bx(p, vec2(0.0), vec2(800.0, 20.2), fw); red = max(red, max(bx(p, vec2(-797.0, 0.0), vec2(4.0, 21.0), fw), bx(p, vec2(797.0, 0.0), vec2(4.0, 21.0), fw)));
 		float blk = bx(vec2((fract(p.x / 50.0) - 0.5) * 50.0, p.y), vec2(0.0), vec2(13.0, 0.6), fw) * step(110.0, e) * step(e, 1540.0);
 		blk = max(blk, bx(vec2(e, abs(p.y)), vec2(190.0, 9.5), vec2(20.0, 3.4), fw)); blk = max(blk, bx(vec2(e, abs(p.y)), vec2(330.0, 9.5), vec2(11.0, 2.2), fw));
+		blk = max(blk, bx(p, vec2(-230.0, 0.0), vec2(0.18, 27.0), fw) * 1.1);          // the cable for planes with a hook
 		for (int i = 0; i < 2; i++) {
 			float s = i == 0 ? 1.0 : -1.0; float t = i == 0 ? e : 1600.0 - e; int num = i == 0 ? num_a : num_b; if (t < 30.0 || t > 92.0) continue;
 			vec2 q = vec2(p.y * s, t - 58.0) / 2.2; vec2 qf = fw.yx / 2.2; blk = max(blk, max(digit(q - vec2(-3.9, 0.0), num / 10, qf), digit(q - vec2(3.9, 0.0), num % 10, qf)));

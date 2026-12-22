@@ -11,7 +11,7 @@ static func coast() -> Array:     # small land pictures for the maps
 			for y in n:
 				for x in n:
 					var h: float = at_.call(x, y); var edge: bool = h >= 0.0 and minf(minf(at_.call(x - 1, y), at_.call(x + 1, y)), minf(at_.call(x, y - 1), at_.call(x, y + 1))) < 0.0
-					var lit := clampf(1.0 + (h - at_.call(x - 1, y - 1)) * 0.10 / Map.cell(i), 0.6, 1.5); var c := Color(0.09, 0.25, 0.13).lerp(Color(0.50, 0.37, 0.17), clampf(h / 600.0, 0, 1)) * lit
+					var lit := clampf(1.0 + (h - at_.call(x - 1, y - 1)) * 0.10 / Map.cell(i), 0.6, 1.5); var c := (Color(0.34, 0.45, 0.54).lerp(Color(0.66, 0.74, 0.80), clampf(h / 900.0, 0, 1)) if Map.ISLANDS[i].has("ice") else Color(0.09, 0.25, 0.13).lerp(Color(0.50, 0.37, 0.17), clampf(h / 600.0, 0, 1))) * lit
 					im.set_pixel(x, y, Color(0, 0, 0, 0) if h < 0 else Color(0.45, 0.62, 0.52) if edge else Color(c, 1.0))
 			land.append(ImageTexture.create_from_image(im))
 	return land

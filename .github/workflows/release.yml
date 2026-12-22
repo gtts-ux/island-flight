@@ -25,6 +25,7 @@ jobs:
           - {name: flight engines, scene: test_flight, plane: engines}
           - {name: flight top speed, scene: test_flight, plane: fast}
           - {name: flight carrier, scene: test_flight, plane: ship}
+          - {name: flight ice runway, scene: test_flight, plane: ice}
           - {name: flight sounds, scene: test_flight, plane: voice}
           - {name: world, scene: test_world}
           - {name: autopilot 737, scene: test_autopilot, plane: b737}

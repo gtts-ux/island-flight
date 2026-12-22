@@ -137,7 +137,7 @@ func apply():
 		if get_window().mode != want: get_window().mode = want
 	world.sun.shadow_enabled = d.shadows; world.clouds.visible = d.clouds
 	if weak < 0: weak = int("Intel" in RenderingServer.get_video_adapter_name())
-	eased = false; _smoothing(); _reach()
+	eased = 0; _smoothing(); _reach()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(d.volume, 0.0001)))
 	if set_tod != d.tod: set_tod = d.tod; world.set_time(Day.START[d.tod])
 	_lit()
@@ -145,7 +145,7 @@ func apply():
 	if assist and assist.easy != d.easy and state == FLY: assist.easy = d.easy
 	scale_k = 1.0; slow_n = 0; fast_n = 0; rest = 5; tried = 99; _scale()
 var weak := -1                   # 1: a small graphics chip, 0: not, -1: not asked yet
-var eased := false               # trees and ground detail drawn less far, because a smaller picture alone was not enough
+var eased := 0                   # 0, 1 or 2: trees and ground detail drawn less far, because a smaller picture alone was not enough
 ## The world is drawn into a picture of its own, as large as the speed allows, and one step puts it on the screen, smooths the edges and enlarges it.
 ## The engine's own way (scaling_3d_scale) copies depth and colour once more for that, 4 to 6 ms a frame on a small graphics chip, and the graphics
 ## driver prepares all its programs again when the size first drops below the window's: two seconds of standstill.
@@ -162,8 +162,8 @@ func _smoothing():
 	if view.msaa_3d != want: view.msaa_3d = want
 	pic.material.set_shader_parameter("smoothing", m == 1)
 func _reach():
-	for t in world.terrains: t.split = Settings.d.detail * (0.75 if eased else 1.0); t.cam_at = Vector3.INF
-	for s in world.forests: s.reach = Settings.d.trees * (0.65 if eased else 1.0); s.visible = Settings.d.trees > 0
+	for t in world.terrains: t.split = Settings.d.detail * [1.0, 0.75, 0.56][eased]; t.cam_at = Vector3.INF
+	for s in world.forests: s.reach = Settings.d.trees * [1.0, 0.65, 0.40][eased]; s.visible = Settings.d.trees > 0
 var roll := randi()              # this flight's luck with the weather: drawn in the menu, so what you see there is what you fly in
 var same := "Clear"; var same_wind := Vector3.ZERO          # the weather and its wind when it is the same everywhere
 ## The weather of a new flight that starts at place `at`.
@@ -219,7 +219,7 @@ func spawn():
 			else: f.place(w[0] - Vector3(0, s.float.keel + s.float.draft, 0), w[1]); f.gear_down = false; f.gear = 0.0
 			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
 		"Approach":
-			f.place(Map.to_world(to, Map.aim(to) - 6450, 0, 6450 * tan(Map.glide(to)) - s.wheels[1].y), Map.ISLANDS[to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; assist.trim = 0.06; f.hook = Map.is_ship(to); f.hook_k = float(f.hook)
+			f.place(Map.to_world(to, Map.aim(to) - 6450, 0, 6450 * tan(Map.glide(to)) - s.wheels[1].y), Map.ISLANDS[to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; assist.trim = 0.06; f.hook = Map.is_ship(to) or to == Map.ICE and s.has("hook"); f.hook_k = float(f.hook)
 		"Air":
 			var v: Vector2 = Map.ISLANDS[to].center - Map.ISLANDS[i].center; var air: Array = s.get("air", [900.0, s.cruise])
 			f.place(Map.to_world(i, 5500, -600, air[0]), rad_to_deg(atan2(v.x, -v.y)), air[1]); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
@@ -256,7 +256,8 @@ func _act_begin():
 	if is_instance_valid(act_view): act_view.queue_free()
 	act_view = null
 	if act == null: return
-	act.begin(f, others.tr, roll); act_view = act.scene(); if act_view: add_child(act_view)
+	act.begin(f, others.tr, roll); p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; gear_was = f.gear_down; was_air = f.V > 5.0; assist.gamma_cmd = f.gamma(); act_view = act.scene()          # it may have put the plane somewhere else
+	if act_view: add_child(act_view)
 	hud.act = act; _act_events()
 func _act_events():
 	for e in act.events:
@@ -830,6 +831,8 @@ func _process(dt: float):
 	if state == MENU: warm.step(dt)
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
+	# in rain and storm nothing farther than this shows through the grey (3% of it is left), so nothing farther is drawn
+	cam.far = 400000.0 if world.over < 0.35 else clampf(3.5 / maxf(world.haze, 1e-5), 9000.0, 400000.0)
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
 	_others_down()
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
@@ -920,6 +923,7 @@ func _hints():
 		elif f.agl > 120 and f.flap_i > 0 and f.vel.y > 2.0 and f.V > s.vr * 1.15: h = "Press %s to raise the flaps" % K.call("flaps_up")
 		elif d > 9000 and not f.gear_down and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
+		elif hud.dest == Map.ICE and s.has("hook") and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook: a cable crosses the ice 570 m from the start" % K.call("hook")
 		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the pink diamonds centred and fly it onto the deck. Missed the wires? Full throttle"
 		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" (wheels stay up on water)" if f.amph else "") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
 		elif d < 5000 and Map.by_hand(hud.dest) and not sea and f.gear_down and f.agl > 0: h = "Short runway of ice. Touch down right behind the start, no higher and no faster than the diamonds and %s" % hud.speed(s.vref)
@@ -953,10 +957,10 @@ func _pace(dt: float):
 	var low: bool = Settings.d.fps == 30; var slow := 1.0 / (28.5 if low else 39.5); var quick := 1.0 / (29.8 if low else 43.5); tried += 1
 	slow_n = slow_n + 1 if avg > slow else 0
 	fast_n = fast_n + 1 if avg < quick else 0
-	if slow_n >= 2 and scale_k < 0.88 and not eased: eased = true; _reach(); slow_n = -4          # on a warm Mac the processor is the slow part: fewer things help it, a smaller picture does not
+	if slow_n >= 2 and eased < 2 and scale_k < [0.88, 0.70][eased]: eased += 1; _reach(); slow_n = -4          # on a warm Mac the processor is the slow part: fewer things help it, a smaller picture does not
 	elif (slow_n >= 2 or avg > slow * 1.12) and scale_k > LEAST:
 		if tried < 8: rest = mini(rest * 2, 80)
 		scale_k = maxf(scale_k * clampf(1.0 - (1.0 - slow / avg) * 0.8, 0.86, 0.97), LEAST); fast_n = 0; slow_n = 0
-	elif eased and scale_k >= 1.0 and fast_n >= 60: eased = false; _reach(); fast_n = 0
+	elif eased and scale_k >= 1.0 and fast_n >= 60: eased -= 1; _reach(); fast_n = 0
 	elif fast_n >= (2 if avg < quick * 0.75 else rest) and scale_k < 1.0: scale_k = minf(scale_k + (0.08 if avg < quick * 0.75 else 0.04), 1.0); fast_n = 0; tried = 0
 	_scale()

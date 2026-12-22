@@ -447,10 +447,12 @@ func _deck_gear(dt: float):
 		var v: float = fl.dot(cat_dir) + CAT_V * CAT_V / (2.0 * ship.CAT_LEN) * dt; cat_run += v * dt; vel = cat_dir * v + Vector3(0, vel.y, 0); w.y = 0.0
 		if cat_run >= ship.CAT_LEN: cat = 0
 		return
-	var at := pos + q * Vector3(0, -2.0, 5.2); var L: Vector2 = ship.to_local(ship.SHIP, at.x, at.z)
+	var at := pos + q * Vector3(0, -2.0, 5.2); var ice: bool = ship.quarter(at.x, at.z) == ship.ICE; var L: Vector2 = ship.to_local(ship.ICE if ice else ship.SHIP, at.x, at.z)
 	if wire > 0.0:
 		var v := fl.length(); var k := maxf(v - (wire + thrust_now / s.mass) * dt, 0.0) / maxf(v, 0.01); vel.x *= k; vel.z *= k; w.y *= 0.9
 		if v < 1.0: wire = 0.0; hook = false; parking = true
+	elif ice:          # one cable lies across the glacier island's runway, for planes with a hook: it lets them run out 260 m
+		if hook and hook_k > 0.9 and contact >= 2 and absf(L.y) < 21.0 and hook_u < ship.CABLE and L.x >= ship.CABLE: wire = fl.length_squared() / 520.0; wire_no = 1
 	elif hook and hook_k > 0.9 and contact >= 2 and absf(L.y) < 14.0 and ship.on_deck(at.x, at.z):
 		for i in 4:
 			if hook_u < ship.WIRES[i] and L.x >= ship.WIRES[i]: wire = fl.length_squared() / 190.0; wire_no = i + 1; break

@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
+	for t in ["clock", "places", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -174,6 +174,20 @@ func _island():
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
 			while t < 900.0 and f.crashed == "" and p.phase != "done": p.update(1.0 / 60.0); f.step(1.0 / 60.0); t += 1.0 / 60.0; close = minf(close, over.call(f.pos))
 			ok(f.crashed == "" and close > 150.0, "%s from %s to %s: %s above the towers %s" % [id, Map.ISLANDS[pr[0]].code, Map.ISLANDS[pr[1]].code, "never near" if close > 1e8 else "%.0f m" % close, f.crashed])
+
+## The ice island came in as place 5, which used to be the carrier: old settings must still mean the carrier. And its own weather.
+func _places():
+	var keep: String = Settings.path; Settings.path = "user://places_test.cfg"
+	for c in [["f16", 5, 1, false, Map.SHIP, 1], ["f16", 2, 5, false, 2, Map.SHIP], ["b737", 5, 0, true, Map.ICE, 0], ["b737", 3, 2, false, 3, 2]]:
+		var o := ConfigFile.new(); for k in [["plane", c[0]], ["airport", c[1]], ["to", c[2]], ["random_weather", true]] + ([["places", 2]] if c[3] else []): o.set_value("settings", k[0], k[1])
+		o.save(Settings.path); Settings.d = Settings.DEFAULTS.duplicate(); Settings._ready()
+		ok(Settings.d.airport == c[4] and Settings.d.to == c[5], "%s settings, from %d to %d: from %s to %s" % ["new" if c[3] else "old", c[1], c[2], Map.ISLANDS[Settings.d.airport].name, Map.ISLANDS[Settings.d.to].name])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path)); Settings.path = keep; Settings.d = Settings.DEFAULTS.duplicate()
+	var across := 1e9; var d := Map.dir(Map.ICE)
+	for k in 200: var g := Regions.new(k); g.reset(0, "Random"); var w: Vector3 = g.places[Map.ICE].wind; across = minf(across, absf(w.dot(Vector3(-d.y, 0, d.x))))
+	ok(across > 4.5, "on the ice the wind always blows across, at least %.1f m/s" % across)
+	ok(Regions.name_of(Map.ICE, "Rain") == "Snow" and Regions.name_of(3, "Storm") == "Snowstorm" and Regions.name_of(2, "Rain") == "Rain", "it snows where it is cold")
+	var tr := Traffic.new(3); tr.reset(Map.ICE, Map.ICE); ok(tr.all.size() >= Map.LINES + 1 and tr.all.all(func(p): return p.at != Map.ICE and p.to != Map.ICE), "no airliner flies to the ice")
 
 ## Trees are planted near the camera and let go far behind it, so a long low flight does not keep collecting them
 func _trees():

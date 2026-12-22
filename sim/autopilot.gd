@@ -10,10 +10,12 @@ var f: FlightModel; var a: Assist; var map; var to := 1
 var phase := "cruise"; var mode := "route"; var autoland := true
 var on := true
 var end := 0.0                 # +1 lands along the runway heading, -1 the other way, 0 not chosen yet
+var anywhere := false          # for the tests: land even where the pilot has to (Map.by_hand)
 var event := ""                # read and cleared by the game: ahead, soon, yours, landed
 var ahead := false             # the 1000 ft warning was given
 var hdg_sel := 0.0; var alt_sel := 900.0; var spd_sel := 130.0
 var safe_alt := 0.0; var turn := 0.0; var scan := 0.0; var warned := false
+var drift := 0.0
 var joining := false; var side := 0.0   # turning onto the centre line; the side of it the plane flies out on, chosen once
 const JOIN_MIN := 6500.0       # closer than this to the runway a turn onto the line is too late: fly out and come back
 
@@ -96,6 +98,8 @@ func update(dt: float):
 	var R: float = f.V * f.V / (f.G * tan(blim * 0.85))
 	if end == 0.0: pick_end()
 	var L := loc(); var want: float = s.cruise; var hd := 0.0; var yaw := 0.0
+	# the wind carries the plane sideways: how far its way over the ground points beside its nose. Without it the approach ends beside the runway
+	if f.contact == 0 and f.V > 20.0: drift = lerpf(drift, clampf(angle_difference(deg_to_rad(f.heading()), atan2(f.vel.x, -f.vel.z)), -0.5, 0.5), 1.0 - exp(-dt * 0.8))
 	match phase:
 		"roll":          # takeoff, used by the tests
 			f.throttle = 1.0; tell("flap_i", s.start_flap); a.ap_gamma = deg_to_rad(8.0) if f.V > s.vr else 0.0
@@ -150,11 +154,11 @@ func update(dt: float):
 			want = s.vref * 1.08 if x < 8500.0 else minf(s.vfe * 0.92, s.ap.slow - 5.0)
 			if v < s.vfe * 0.96: tell("flap_i", s.flaps.size() - 1 if x < 9500.0 else mini(1, s.flaps.size() - 1))
 			if x < 8500.0 and v < s.vle: tell("gear_down", true)
-			hd = rwy_hdg() + clampf(-L.y * 0.0011, -0.6, 0.6) - clampf(f.vel.dot(Vector3(-map.dir(to).y, 0, map.dir(to).x)) * end * 0.006, -0.3, 0.3)
+			hd = rwy_hdg() - drift + clampf(-L.y * 0.0011, -0.6, 0.6) - clampf(f.vel.dot(Vector3(-map.dir(to).y, 0, map.dir(to).x)) * end * 0.006, -0.3, 0.3)
 			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
 			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
 			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"; warned = false; ahead = false      # missed it: go round
-			if not autoland or map.by_hand(to):
+			if not autoland or map.by_hand(to) and not anywhere:
 				if f.agl < AHEAD and not ahead: ahead = true; event = "ahead"
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
 				if f.agl < HAND: event = "yours"; off(); return

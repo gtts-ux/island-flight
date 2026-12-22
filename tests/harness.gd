@@ -16,6 +16,7 @@ func _ready():
 	elif a[0] == "--spray": await spray(a[1], a[2])
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
+	elif a[0] == "--icemenu": await icemenu(a[1])
 	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
 	elif a[0] == "--focus": await focus()
@@ -173,6 +174,12 @@ func menupics(dir: String):
 		for id in Specs.ALL:
 			Settings.d.plane = id; Settings.d.airport = at; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5); await snap("%s/m_%s_%d.jpg" % [dir, id, at])
 
+## The main menu with the ice island as the goal, for a plane that can stop there and one that cannot, and the modes
+func icemenu(dir: String):
+	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.airport = 0; Settings.d.to = Map.ICE
+	for id in ["f18", "b747"]: Settings.d.plane = id; main.apply(); main.go_menu(); await wait(1.5); await snap("%s/ice_%s.jpg" % [dir, id])
+	for k in Modes.all().size(): main.menu.mode_tab = k; main.menu.show_page("modes"); await wait(0.6); await snap("%s/modes_%d.jpg" % [dir, k])
+
 ## Clicking places on the route map in the main menu
 func mapclick():
 	for plane in ["b737", "f16"]:
@@ -181,7 +188,7 @@ func mapclick():
 			var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
 			var w := Map.to_world(i, 0, 0); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = main.menu._on_map(mp, Vector2(w.x, w.z)); var before: Array = [Settings.d.airport, Settings.d.to]
 			mp.gui_input.emit(e); await wait(0.2)
-			var want: Array = before if Map.is_ship(i) and plane != "f16" else ([before[1], before[0]] if i == before[0] else [before[0], i])
+			var want: Array = [before[0], Map.BIG] if Map.is_ship(i) and plane != "f16" else ([before[1], before[0]] if i == before[0] else [before[0], i])
 			say([Settings.d.airport, Settings.d.to] == want, "%s: clicked %s, from %s to %s" % [plane, Map.ISLANDS[i].name, Map.ISLANDS[Settings.d.airport].name, Map.ISLANDS[Settings.d.to].name])
 
 ## The menu with the keyboard only: where focus goes with up, down, left and right from the Fly button

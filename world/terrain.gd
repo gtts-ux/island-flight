@@ -29,7 +29,7 @@ func setup(i: int):
 	var p: Dictionary = {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
 		detail = load("res://textures/detail.res"), noise_tex = load("res://textures/noise.res"), origin = Map.origin(i),
 		ap_pos = m.center + m.rwy, ap_dir = d, town_pos = m.center + m.town, town_half = m.town_half,
-		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i), bright = 0.56 if m.has("ice") else 1.22}
+		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i), bright = 0.62 if m.has("ice") else 1.22}
 	if i == Map.BIG: p.lanes = Map.lanes(i); p.roads = Map.ROADS.map(func(r): return Vector4(r[0] + m.center.x, r[1] + m.center.y, r[2] + m.center.x, r[3] + m.center.y)); p.road_n = Map.ROADS.size(); p.road_map = _road_map()
 	for k in p:
 		for t in [mat, plain, bare, mat_off, plain_off]: t.set_shader_parameter(k, p[k])

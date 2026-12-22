@@ -20,7 +20,7 @@ const ISLANDS := [
 	# half: half the runway's length. grip: how much of their usual grip the wheels have. oneway: a mountain stands behind the far end, so planes land along
 	# the runway's heading and take off against it. cross: least wind across the runway, m/s. hand: no autoland, the pilot lands
 	{id = "f", name = "Icefang", code = "ICE", center = Vector2(-37000, -3000), rwy = Vector2(2250, 2680), hdg = 320.0, elev = 44.0, snow = -400.0, sand = -60.0, ice = true,
-		half = 800.0, aim = -610.0, glide = 4.0, grip = 0.27, oneway = true, cross = 6.0, hand = true,
+		half = 800.0, aim = -610.0, glide = 4.0, grip = 0.33, oneway = true, cross = 6.0, hand = true,
 		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.30, 0.44, 0.54), grass = Color(0.50, 0.57, 0.64), num = [32, 14]},
 	# The ship's "runway" is its angled landing strip. The hull points 9 degrees further right.
 	{id = "ship", name = "Carrier", code = "CVN", ship = true, center = Vector2(2000, 41000), rwy = Vector2.ZERO, hdg = 80.0, elev = 20.0, num = [8, 26],
@@ -32,6 +32,7 @@ const STRIP := Vector2(-45.0, -12.0)                # middle of the landing stri
 const DECK := [Vector2(-165, -24), Vector2(-110, -33), Vector2(-60, -39), Vector2(45, -39), Vector2(70, -30), Vector2(100, -20), Vector2(165, -14), Vector2(165, 17), Vector2(110, 24), Vector2(70, 37), Vector2(-120, 37), Vector2(-135, 28), Vector2(-165, 26)]
 const WIRES := [-64.0, -52.0, -40.0, -28.0]         # along the landing strip
 const CAT := Vector2(58.0, 6.0); const CAT_LEN := 96.0   # catapult start in the ship frame, and its length
+const CABLE := -230.0                # the arresting cable on the ice, along the runway from its middle
 var deck_poly := PackedVector2Array(DECK)
 const LANE := 380.0                  # distance between the parallel runways of the big airport
 # Main roads of the big island, metres from its centre: from x, z to x, z. Same numbers as ROAD in tools/bake.cpp
@@ -64,6 +65,8 @@ func oneway(i: int) -> bool: return ISLANDS[i].get("oneway", false)
 func by_hand(i: int) -> bool: return ISLANDS[i].get("hand", false)
 ## How much of their usual grip wheels have at a place: 1, or far less on ice.
 func grip(x: float, z: float) -> float: return ISLANDS[ICE].grip if x < -24000.0 and z < 20000.0 else 1.0
+## Planes that can stop on the short runway of ice, the fighters with their hook in the cable. The test `test_flight -- ice` lands them all there.
+func ice_ok(id: String) -> bool: return id in ["b737", "f16", "f18", "crj100", "e190", "beaver", "mallard"]
 ## Where a take-off from the runway starts, on its wheels (up: how high the plane stands), and the heading.
 func start(i: int, up: float) -> Array:
 	return [to_world(i, half(i) - 60.0, 0, up), fposmod(ISLANDS[i].hdg + 180.0, 360.0)] if oneway(i) else [to_world(i, 60.0 - half(i), 0, up), ISLANDS[i].hdg]

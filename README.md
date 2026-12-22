@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
@@ -126,6 +126,15 @@ Around it lie Verdant Bay and Stonehaven in the north, and Coral Atoll and Frost
 Land on any of the three runways: the pink diamonds follow the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
 Pick From and To in the menu, or click a place on its map. In the air, N or the DEST button picks the next destination.
 
+## Icefang, the ice island
+A glacier in the north-west with one short runway: 1,600 m of bare ice on a shelf above the sea, half as long as the others.
+- The wheels have a third of their usual grip, and the wind always blows across the runway.
+- A mountain stands right behind the far end. You land from the sea and take off towards it; there is no second way in.
+- The approach is steeper than elsewhere, and there is no autoland: at 300 ft the landing is yours.
+- Touch down right behind the red bar, use the reversers (Space), and steer with small movements.
+The 737, the regional jets and the seaplanes can stop there. The fighters lower the hook (J) and catch the cable 570 m from the start. The menu warns you about the planes that would slide off the end.
+Where it is cold, on Icefang and Frostpeak, rain falls as snow.
+
 ## Aircraft carrier
 1. **Launch:** hold Shift for full throttle, press Space (or the LAUNCH button), then hold S.
 2. **Land:** pick the ship as To. J lowers the hook. The autopilot lines you up and hands over at 300 ft.
@@ -169,6 +178,7 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `world/city.gd` builds Meridian City, its street lamps and the cars on its roads
+- `sim/activity.gd` is the base of every mode, `sim/modes.gd` lists them
 - `tools/bake.cpp` makes the islands and sounds in `baked/`. `bake baked e` makes only the big island, `bake baked voices` only the engine sounds
 - `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
 - `tools/bake_weather.py` makes the rain and thunder sounds
@@ -200,10 +210,11 @@ godot --path . -- --closeup /tmp b747 x y z 3   # ten pictures around one spot o
 godot --path . -- --soak 10          # plays by itself for 10 minutes and watches for leaks
 godot --path . -- --focus            # the menu with the keyboard only
 godot --path . -- --mapclick         # clicking places on the route map
-godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, voice, conc, stunts
+godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, ice, voice, conc, stunts
 godot --headless --path . res://tests/test_flight.tscn -- damage     # wing tips in the sea, broken wings, belly landings, ditching, torn-off engines
 godot --path . -- --damage /tmp      # every plane with a broken wing and a lost engine, pieces falling
 godot --headless --path . res://tests/test_flight.tscn -- water      # seaplanes: floating, take-off, landing, beaches
+godot --path . -- --iceisland /tmp   # the ice island from eight places
 godot --path . -- --water /tmp beaver      # a seaplane in the real game, with pictures
 godot --path . -- --hit /tmp         # three collisions with other planes, with pictures
 godot --headless --path . -- --ghost  # the plane is visible again after every way out of a replay

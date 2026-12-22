@@ -12,6 +12,7 @@ func air(id: String, v: float, alt := 1000.0) -> Array:
 	f.place(Vector3(0, alt, 0), 90, v); f.gear_down = false; f.gear = 0.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 5.0
 	return [f, Assist.new()]
 func _ready():
+	if "ice" in OS.get_cmdline_user_args(): _ice(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "voice" in OS.get_cmdline_user_args(): _boom(); _voice(); _motors(); get_tree().quit(1 if bad else 0); return
 	if "water" in OS.get_cmdline_user_args(): _water(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
 	if "damage" in OS.get_cmdline_user_args(): _damage(); print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
@@ -97,7 +98,7 @@ func _ready():
 	if one.size():          # on lines of their own: behind `if "conc" in one:` they ran for Concorde alone, and one plane's test went on to do all of them
 		if "conc" in one: _mach2()
 		print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0); return
-	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _motors(); _carrier(); _damage()
+	_four_engines(); _fast(); _mach2(); _lanes(); _taxi(); _boom(); _voice(); _motors(); _ice(); _carrier(); _damage()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 	get_tree().quit(1 if bad else 0)
 
@@ -223,6 +224,36 @@ func _boom():
 		var a := Assist.new(); a.was_ground = false; b.reset(g); var c := 0; var m := 0.0
 		for i in 120 * 120: a.update(g, 0, 0, 0, DT); g.step(DT); c += int(b.update(g, null, DT) == "now"); m = maxf(m, g.mach)
 		ok(c == 1 and m > 1.1, "%s in level flight: %d bang, reaches Mach %.2f" % [id, c, m])
+## The glacier island: 1,600 m of ice with the wind across. Who can stop there, take off again towards the sea, and does the autopilot hand over in time?
+func _ice():
+	print("Ice runway"); var I := Map.ICE; var hill := 1e9
+	ok(Map.oneway(I) and Map.by_hand(I) and not Map.oneway(0) and Map.quarter(-37000, -3000) == I and Map.place_at(-35000, 0) == I and Map.place_at(-11000, 0) == 0, "Icefang is a place of its own")
+	for x in range(900, 9000, 50): for v in [-150.0, 0.0, 150.0]: var p := Map.to_world(I, -x, v); hill = minf(hill, Map.ISLANDS[I].elev + maxf(x + Map.aim(I), 0.0) * tan(Map.glide(I)) - maxf(Map.height(p.x, p.z), 0.0))
+	ok(hill > -3.0, "the way in over the sea is clear, %.0f m to spare at least" % hill)
+	var end := Map.to_world(I, 3200, 0); ok(Map.height(end.x, end.z) > 400.0, "and a mountain stands behind it: %.0f m" % Map.height(end.x, end.z))
+	for id in Specs.ALL:
+		var s: Dictionary = Specs.ALL[id]; var out := []
+		for wind in [7.0, -8.0]:
+			var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.gusts = Gusts.new(3); f.gusts.power = 0.2; var h := deg_to_rad(Map.ISLANDS[I].hdg); f.gusts.steady = Vector3(cos(h), 0, sin(h)) * wind
+			f.place(Map.to_world(I, Map.aim(I) - 6450, 0, 6450 * tan(Map.glide(I)) - s.wheels[1].y), Map.ISLANDS[I].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 9.0; a.was_ground = false; a.gamma_cmd = f.gamma()
+			f.hook = s.has("hook"); f.hook_k = float(f.hook)
+			var p := Autopilot.new(f, a, Map, I); p.anywhere = true; var t := 0.0; var td := 1e9; var wide := 0.0
+			while t < 240.0 and f.crashed == "" and f.wreck == "" and p.phase != "done":
+				p.update(DT); f.step(DT); t += DT
+				if f.contact > 0: td = minf(td, p.loc().x); wide = maxf(wide, absf(p.loc().y))
+			out.append([f.crashed == "" and f.wreck == "" and p.phase == "done" and p.loc().x < 800.0 and wide < 24.0, td, p.loc().x, wide, f.crashed + f.wreck, f.last_sink])
+		var good: bool = out.all(func(o): return o[0]); var told := "touches down %.0f m, stops %.0f m from the start of 1600, at most %.0f m off the middle %s" % [out[0][1] + 800.0, maxf(out[0][2], out[1][2]) + 800.0, maxf(out[0][3], out[1][3]), out[0][4] + " " + out[1][4]]
+		if Map.ice_ok(id): ok(good, "%s: %s" % [s.short, told])
+		else: ok(not good, "%s is warned about in the menu, rightly: %s" % [s.short, told])
+	for id in ["b737", "beaver", "f18", "crj100", "e190"]:          # out again, away from the mountain
+		var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; var at := Map.start(I, f.rest_height()); f.place(at[0], at[1]); f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+		var p := Autopilot.new(f, a, Map, 0); var t := 0.0; var left := 0.0
+		while t < (400.0 if s.has("prop") else 150.0) and f.crashed == "" and f.pos.y < 400.0: p.update(DT); f.step(DT); t += DT; if f.contact > 0: left = 800.0 + Map.to_local(I, f.pos.x, f.pos.z).x
+		ok(f.crashed == "" and f.pos.y >= 400.0, "%s takes off towards the sea with %.0f m of ice left %s" % [s.short, left, f.crashed])
+	var f := FlightModel.new(Specs.ALL.b737, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.ship = Map; f.place(Map.to_world(I, -9000, 300, 700), Map.ISLANDS[I].hdg, 95.0); f.gear_down = false; f.gear = 0.0; f.air_time = 9.0; f.throttle = 0.5; f.n1 = 0.5; f.agl = 700.0; a.was_ground = false; var p := Autopilot.new(f, a, Map, I); var t := 0.0
+	while p.on and t < 300.0 and f.crashed == "": p.update(DT); f.step(DT); t += DT
+	var x: float = Map.aim(I) - Map.to_local(I, f.pos.x, f.pos.z).x; ok(p.event == "yours" and f.crashed == "" and absf(f.pos.y + f.s.wheels[1].y - Map.ISLANDS[I].elev - x * tan(Map.glide(I))) < 25.0, "the autopilot hands over at %.0f m, %.1f km out, on the slope (%s, %s, %.0f s)" % [f.agl, x / 1000.0, p.phase, p.event + f.crashed, t])
+
 ## Every plane's own engine sound, and what a listener on the ground hears of a plane flying past.
 func _motors():
 	print("Engine sounds"); var kinds := {}; var full := {}

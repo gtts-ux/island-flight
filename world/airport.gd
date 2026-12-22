@@ -112,6 +112,7 @@ func _camp(bmat: Material):
 		mb.box(p(u, -196 + 12.6, 2.4), Vector3(0.3, 2.4, 2.2), Color(0.08, 0.09, 0.1)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(u, -196, 3.0)), Vector3(12.5, 3.2, 5.4))
 	solid(-380, -196, 34, 26, 11, steel, MeshBuilder.METAL, Color(0.62, 0.68, 0.74)); solid(-330, -190, 9, 9, 13, orange, MeshBuilder.PLAIN, Color(0.62, 0.68, 0.74)); solid(-330, -190, 11, 11, 16.5, Color(0.16, 0.24, 0.30), MeshBuilder.GLASS, orange)          # workshop and lookout
 	for k in 5: mb.cyl(p(-270 + 11.0 * k, -190), 4.0, 4.0, 5.5, 12, Color(0.62, 0.64, 0.66)); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-270 + 11.0 * k, -190, 2.7)), Vector3(4, 2.7, 4))
+	for s in [-1.0, 1.0]: solid(Map.CABLE, 31.0 * s, 5, 3, 1.6, orange, MeshBuilder.PLAIN, steel)          # where the cable runs off its drums
 	mb.cyl(p(-640, -205), 0.5, 0.2, 38, 5, red); Map.add_box(F * Transform3D(Basis.IDENTITY, p(-640, -205, 19)), Vector3(0.6, 19, 0.6))
 	for k in 14: var at := p(-600 + 27.0 * k, -172 + 3.0 * (k % 3)); mb.box(at + Vector3(0, 0.7, 0), Vector3(1.2, 1.4, 1.2), [red, orange, steel, Color(0.10, 0.22, 0.40)][k % 4])          # crates and barrels
 	for k in 41: for s in [-1.0, 1.0]: var u := -800.0 + 40.0 * k; mb.cyl(p(u, 27.0 * s), 0.06, 0.06, 1.5, 4, Color(0.05, 0.05, 0.05)); mb.box(p(u, 27.0 * s + 0.35, 1.25), Vector3(0.7, 0.45, 0.04), red if k % 5 else Color(0.03, 0.03, 0.03))          # flags along the edges

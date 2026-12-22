@@ -65,7 +65,7 @@ func _main():
 	v.add_child(Kit.label("Wings level themselves and the plane won't stall." if Settings.d.easy else "Stalls, trim, speed limits. Hard landings break the plane.", 14, Kit.DIM))
 	var f := Kit.button("Fly", func(): fly.emit(), true); v.add_child(f)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
-	for e in [["Missions", func(): show_page("missions")], ["Modes", func(): show_page("modes")], ["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Missions", func(): show_page("missions")]] + ([["Modes", func(): show_page("modes")]] if Modes.all().size() else []) + [["Settings", func(): back_to = "main"; show_page("settings")], ["Quit", func(): get_tree().quit()]]:
 		var b := Kit.button(e[0], e[1]); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 	_route(s); f.grab_focus.call_deferred()
 ## The line under the plane list: kind and weight first, then what the plane is like ("65 tonnes, ..." at the start of a blurb is dropped).
@@ -97,6 +97,8 @@ func _route(s: Dictionary):
 			if not Map.is_ship(i) or s.has("hook"): o.add_item(Map.ISLANDS[i].name, i)
 		o.select(o.get_item_index(Settings.d[k[1]])); o.item_selected.connect(func(n): _set_place(k[1], k[2], o.get_item_id(n)))
 	var d := Map.dist(Settings.d.airport, Settings.d.to); v.add_child(Kit.label("%.0f km, heading %03d" % [d / 1000.0, _bearing()] if Settings.d.metric else "%.0f nautical miles, heading %03d" % [d / 1852.0, _bearing()], 15, Kit.DIM))
+	if Map.ICE in [Settings.d.airport, Settings.d.to]:
+		var fits := Map.ice_ok(Settings.d.plane); var il := Kit.label(("Icefang: 1,600 m of ice with a mountain behind it. You land by hand" + (", with the hook in the cable." if s.has("hook") else ".")) if fits else "Icefang's icy runway is too short for this plane. It will slide off the end.", 14, Kit.DIM if fits else Kit.AMBER); il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; il.custom_minimum_size = Vector2(312, 0); v.add_child(il)
 	if main and main.regions:
 		var w := func(i: int) -> String: return Regions.name_of(i, main.regions.places[i].kind).to_lower()
 		v.add_child(Kit.label("Weather: %s here, %s there" % [w.call(Settings.d.airport), w.call(Settings.d.to)], 15, Kit.DIM))
