@@ -57,7 +57,8 @@ func _shell():
 			st.quad([_m(s, E), _m(s, F), W.call(0.40, 0.0), W.call(E.y, 0.0)], WALL, Vector3.LEFT); st.quad([_m(s, E), W.call(E.y, 0.0), W.call(-0.55, 0.0), _m(s, Vector3(E.x - 0.015, -0.55, E.z))], WALL, Vector3.LEFT)
 			st.quad([_m(s, Vector3(E.x - 0.015, -0.55, E.z)), W.call(-0.55, 0.0), W.call(FLOOR, 0.0), _m(s, Vector3(E.x + 0.02, FLOOR, E.z))], WALL, Vector3.LEFT)
 	# the middle post, wide, with the standby compass under it, and the little pieces above and below it
-	var m1 := Vector3(2.0 * CX - MID1.x, MID1.y, MID1.z); var m0 := Vector3(2.0 * CX - MID0.x, MID0.y, MID0.z); st.quad([MID1, m1, Vector3(CX, 0.228, -0.655), MID1], LINING, Vector3.BACK); st.quad([MID1, m1, Vector3(CX, 0.350, -0.55), MID1], LINING, Vector3.DOWN)
+	var m1 := Vector3(2.0 * CX - MID1.x, MID1.y, MID1.z); var m0 := Vector3(2.0 * CX - MID0.x, MID0.y, MID0.z); st.quad([MID1, m1, Vector3(CX, 0.228, -0.655), MID1], LINING, Vector3.BACK); st.quad([MID1, m1, Vector3(CX, 0.350, -0.55), MID1], FRAME, Vector3.DOWN)
+	st.quad([MID1 + Vector3(0, -0.002, 0.003), m1 + Vector3(0, -0.002, 0.003), Vector3(CX + 0.250, 0.316, -0.550), Vector3(CX - 0.250, 0.316, -0.550)], LINING.darkened(0.25), Vector3(0, -0.77, 0.64))          # a flat dark head on the post: the folds of the lining above it caught the sun
 	st.quad([MID0, m0, Vector3(CX, -0.163, -0.610), MID0], PAD, Vector3.UP)
 	st.quad([MID0, Vector3(2.0 * CX - MID0.x, MID0.y, MID0.z), Vector3(2.0 * CX - MID1.x, MID1.y, MID1.z), MID1], FRAME, Vector3.BACK); post(Vector3(CX, -0.14, -0.895), Vector3(CX, 0.215, -0.66), 0.016, FRAME)
 	for i in 7: var q: Vector3 = Vector3(CX, -0.12, -0.880).lerp(Vector3(CX, 0.19, -0.674), i / 6.0); for k in [-0.026, 0.026]: st.rod(q + Vector3(k, 0, 0.001), q + Vector3(k, 0, 0.008), 0.0038, 6, STEEL, 0.002)
@@ -71,7 +72,7 @@ func _shell():
 	st.box(Transform3D(Basis(), Vector3(-0.465, -0.275, 0.06)), Vector3(0.09, 0.05, 0.16), DARK); pipe([Vector3(-0.45, -0.25, 0.02), Vector3(-0.42, -0.22, 0.05), Vector3(-0.43, -0.24, 0.11), Vector3(-0.47, -0.27, 0.12)], 0.012, BLACK)
 	tube(st, [Vector3(-0.455, -0.285, -0.30), Vector3(-0.42, -0.250, -0.29), Vector3(-0.40, -0.250, -0.23), Vector3(-0.42, -0.285, -0.20)], 0.009, BLACK, 8)
 	var bw := panel(Vector3(-0.462, 0.02, 0.45), 7.5, 88); plate(bw, 0, 0, 0.63, 0.31, EDGE, 0.0, 0.05); module(bw, 0, 0, 0.62, 0.30, EDGE); breakers(bw, 0, 0, 24, 9, 0.024, 0.028)
-	module(panel(Vector3(-0.515, -0.70, 0.55), 0, 90), 0, 0, 0.55, 0.60, PANEL.darkened(0.2))
+	var lk := panel(Vector3(-0.492, -0.70, 0.55), 0, 90); plate(lk, 0, 0, 0.55, 0.60, EDGE, 0.0, 0.05); module(lk, 0, 0, 0.55, 0.60, PANEL.darkened(0.2))
 
 ## The deep black coaming with the long autopilot box, its knobs and the row of lamps.
 func _coaming():
@@ -92,7 +93,7 @@ func _coaming():
 	put("bright", "knob", a, -0.268, -0.012, {r = 0.010}); put("map", "knob", a, 0.268, -0.012, {r = 0.010})
 	# the row of lamps under the box
 	var l := panel(Vector3(CX, -0.261, -0.605), -4)
-	for i in 16: var x := -0.300 + 0.040 * i; plate(l, x, 0, 0.030, 0.016, BLACK, 0.002, 0.006); plate(l, x, 0, 0.020, 0.008, [Color(0.20, 0.11, 0.01, 0.4), Color(0.02, 0.09, 0.03, 0.4), Color(0.16, 0.02, 0.01, 0.4), Color(0.10, 0.10, 0.09, 0.4)][(i * 7) % 4], 0.0035, 0.002)
+	for i in 10: var x := -0.180 + 0.040 * i; plate(l, x, 0, 0.030, 0.016, BLACK, 0.002, 0.006); plate(l, x, 0, 0.020, 0.008, [Color(0.20, 0.11, 0.01, 0.4), Color(0.02, 0.09, 0.03, 0.4), Color(0.16, 0.02, 0.01, 0.4), Color(0.10, 0.10, 0.09, 0.4)][(i * 7) % 4], 0.0035, 0.002)
 	var w := panel(Vector3(0.02, -0.215, -0.585), -4); cutout(w, rounded(0, 0, 0.100, 0.070, 0.010), EDGE, 0.03); put("warning", "button", w, -0.012, -0.008, {cap = "MASTER", w = 0.030, h = 0.024, capy = 0.022, caph = 0.008})
 	var u := panel(Vector3(2.0 * CX - 0.02, -0.215, -0.585), -4); cutout(u, rounded(0, 0, 0.090, 0.070, 0.010), EDGE, 0.03); put("units", "button", u, 0, -0.008, {w = 0.030, h = 0.020, capy = 0.020, caph = 0.008})
 	cap_h = 0.013
@@ -102,7 +103,7 @@ func _panel():
 	var p := panel(Vector3(CX, -0.385, -0.640), -8); var O := {rim = "square", plate = EDGE}
 	cutout(p, [Vector2(-0.66, -0.13), Vector2(-0.22, -0.16), Vector2(-0.165, -0.265), Vector2(0.165, -0.265), Vector2(0.22, -0.16), Vector2(0.66, -0.13), Vector2(0.66, 0.135), Vector2(-0.66, 0.135)], PANEL, 0.02)
 	for x in [-CX, CX]:
-		module(p, x, -0.010, 0.330, 0.282, PANEL.lightened(0.04))
+		module(p, x, -0.022, 0.330, 0.258, PANEL.lightened(0.04))
 		gauge(p, x - 0.103, 0.080, 0.038, "spd"); gauge(p, x, 0.080, 0.041, "hor"); gauge(p, x + 0.103, 0.080, 0.038, "alt")
 		gauge(p, x - 0.098, -0.026, 0.051, "mach"); gauge(p, x + 0.012, -0.022, 0.042, "hdg"); gauge(p, x + 0.112, -0.022, 0.036, "vs")
 		gauge(p, x + 0.075, -0.110, 0.030, "aoa")
@@ -144,11 +145,11 @@ func _pedestal():
 
 ## A long narrow panel over the middle, packed: the engine switches and battery in front, the lights behind.
 func _overhead():
-	var f := panel(Vector3(CX, 0.318, -0.455), 62); var r := panel(Vector3(CX, 0.410, -0.215), 84)
+	var f := panel(Vector3(CX, 0.318, -0.455), 62); var r := panel(Vector3(CX, 0.401, -0.215), 84)
 	cutout(f, rounded(0, 0, 0.330, 0.215, 0.014), PANEL, 0.04); cutout(r, rounded(0, 0, 0.330, 0.270, 0.014), PANEL, 0.05)
 	module(f, 0, 0.035, 0.310, 0.110, EDGE); module(f, 0, -0.064, 0.310, 0.066, EDGE)
 	var mid := panel(Vector3(CX, 0.385, -0.365), 72); cutout(mid, rounded(0, 0, 0.520, 0.200, 0.012), EDGE, 0.06)
-	var rear := panel(Vector3(CX, 0.465, 0.085), 90); cutout(rear, rounded(0, 0, 0.400, 0.300, 0.02), PANEL, 0.04); module(rear, 0, 0.065, 0.370, 0.140, EDGE); breakers(rear, 0, 0.065, 15, 5, 0.022, 0.024); module(rear, 0, -0.075, 0.370, 0.120, EDGE)
+	var rear := panel(Vector3(CX, 0.424, 0.085), 84); cutout(rear, rounded(0, 0, 0.400, 0.300, 0.02), PANEL, 0.07); module(rear, 0, 0.065, 0.370, 0.140, EDGE); breakers(rear, 0, 0.065, 15, 5, 0.022, 0.024); module(rear, 0, -0.075, 0.370, 0.120, EDGE)
 	for i in 4: st.rod(rear * Vector3(-0.12 + 0.08 * i, -0.075, 0), rear * Vector3(-0.12 + 0.08 * i, -0.075, 0.012), 0.022, 16, DARK); st.rod(rear * Vector3(-0.12 + 0.08 * i, -0.075, 0.012), rear * Vector3(-0.12 + 0.08 * i, -0.075, 0.016), 0.012, 12, STEEL)
 	cap_h = 0.009
 	put("battery", "toggle", f, -0.116, 0.032, {off = false, capy = 0.028})

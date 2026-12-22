@@ -37,6 +37,7 @@ func _shell():
 			var z: float = clampf(e.z + 0.16, -0.52, 0.96); var y := 0.305 + 0.150 * smoothstep(-0.68, -0.15, z); var c := Vector3(CX, y, z)
 			for k in 7: var t: float = k / 6.0; rows[k].append(_m(s, e.lerp(c, t) + Vector3(0, 0.035 * sin(PI * t), 0)))
 		sheet(rows, IVORY_W, Vector3.DOWN)
+		_fittings(s, rows.map(func(r): return _mir(s, r.map(func(q): return _m(s, q)))))
 		# the wall behind the side window, with the breaker panel
 		var a := [SIDE[2], SIDE[3], SIDE[4], SIDE[5], SIDE[6], SIDE[7]]
 		sheet([_mir(s, a.map(func(p): return p + Vector3(-0.003, 0, -0.007))), _mir(s, a), _mir(s, [Vector3(-0.60, -0.19, 0.96), Vector3(-0.60, -0.17, 0.96), Vector3(-0.60, -0.12, 0.96), Vector3(-0.53, 0.165, 0.96), Vector3(-0.51, 0.232, 0.96), Vector3(-0.485, 0.270, 0.96)])], IVORY_W.darkened(0.12), Vector3(s, 0, 0))
@@ -51,6 +52,31 @@ func _shell():
 	st.quad([Vector3(-0.62, FLOOR, -1.0), Vector3(1.46, FLOOR, -1.0), Vector3(1.46, FLOOR, 0.97), Vector3(-0.62, FLOOR, 0.97)], Color(0.030, 0.036, 0.050, 0.5), Vector3.UP)
 	st.box(Transform3D(Basis(), Vector3(CX, -0.745, -0.99)), Vector3(1.60, 1.0, 0.02), DARK)
 	walls = [[Vector3(-0.45, 0.33, -0.55), Vector3(1.29, 0.8, 1.0)], [Vector3(-2, -2, -1.1), Vector3(-0.575, -0.20, 1)], [Vector3(2.0 * CX + 0.575, -2, -1.1), Vector3(4, -0.20, 1)], [Vector3(-2, -0.2, 0.20), Vector3(-0.53, 0.6, 1)], [Vector3(2.0 * CX + 0.53, -0.2, 0.20), Vector3(4, 0.6, 1)], [Vector3(-2, -2, 0.94), Vector3(4, 1, 1.3)], [Vector3(-0.40, -0.19, -0.97), Vector3(1.24, -0.165, -0.64)]]
+
+## What hangs on the ceiling: a sun visor on its rail over each front window, a reading lamp, an air outlet, a speaker and a grab handle.
+## rows: the lining's own points, [from the window (0) to the middle (6)][from the middle post (0) to the back wall (8)].
+func _fittings(s: float, rows: Array):
+	var at := func(i: float, k: float) -> Vector3:
+		var a := mini(int(i), 7); var b := mini(int(k), 5); return (rows[b][a] as Vector3).lerp(rows[b][a + 1], i - a).lerp((rows[b + 1][a] as Vector3).lerp(rows[b + 1][a + 1], i - a), k - b)
+	var on := func(i: float, k: float, gap: float) -> Transform3D:          # lying on the lining, z out into the room
+		var p: Vector3 = at.call(i, k); var n: Vector3 = (at.call(i + 0.2, k) - at.call(i - 0.2, k)).cross(at.call(i, k + 0.2) - at.call(i, k - 0.2)).normalized()
+		if n.y > 0.0: n = -n
+		var x := (Vector3.RIGHT - n * n.x).normalized(); return Transform3D(Basis(x, n.cross(x), n), p + n * gap)
+	# the visor, folded up under the ceiling
+	var rail := []; for i in [1.4, 2.2, 3.0, 3.8]: rail.append(on.call(i, 0.55, 0.020).origin)
+	tube(st, rail, 0.005, STEEL, 8); for q in [1.4, 3.8]: st.rod(on.call(q, 0.55, -0.004).origin, on.call(q, 0.55, 0.020).origin, 0.008, 10, STEEL)
+	var v: Transform3D = on.call(2.6, 1.15, 0.026); var along: Vector3 = (rail[3] - rail[0]).normalized(); var x: Vector3 = (along - v.basis.z * along.dot(v.basis.z)).normalized(); if x.dot(v.basis.x) < 0.0: x = -x
+	v.basis = Basis(x, v.basis.z.cross(x), v.basis.z)
+	cutout(v, rounded(0, 0, 0.190, 0.085, 0.030), Color(0.045, 0.040, 0.020, 0.4), 0.006); plate(v, 0, 0, 0.040, 0.020, BLACK, 0.004, 0.004); st.rod(on.call(2.6, 0.55, 0.020).origin, v.origin, 0.0055, 8, STEEL)
+	# grab handle over the side window
+	var h := [on.call(5.3, 0.9, 0.0).origin, on.call(5.6, 0.9, 0.034).origin, on.call(6.5, 0.9, 0.034).origin, on.call(6.8, 0.9, 0.0).origin]
+	tube(st, h, 0.009, BLACK, 8); for q in [h[0], h[3]]: st.pillow(Transform3D(Basis(), q), Vector3(0.026, 0.026, 0.026), STEEL, 0.9)
+	# reading lamp and air outlet
+	var l: Transform3D = on.call(5.2, 2.6, 0.0); st.rod(l * Vector3.ZERO, l * Vector3(0, 0, 0.014), 0.030, 18, STEEL, 0.026); st.pillow(l.translated_local(Vector3(0, 0, 0.015)), Vector3(0.038, 0.038, 0.012), IVORY, 0.9)
+	var a: Transform3D = on.call(4.4, 3.4, 0.0); st.rod(a * Vector3.ZERO, a * Vector3(0, 0, 0.012), 0.028, 16, EDGE, 0.022); st.pillow(a.translated_local(Vector3(0, 0, 0.014)), Vector3(0.028, 0.028, 0.024), BLACK, 0.9)
+	# speaker grille
+	var g: Transform3D = on.call(7.0, 3.6, 0.012); cutout(g, rounded(0, 0, 0.125, 0.105, 0.030), IVORY_W.darkened(0.3), 0.022)
+	for j in 7: plate(g, 0, -0.033 + 0.011 * j, 0.088 - 0.008 * absi(j - 3), 0.004, BLACK, 0.0025, 0.003)
 
 ## The bow of the coaming, its row of white lamps and the autopilot panel under its middle.
 func _coaming():
@@ -135,7 +161,7 @@ func _pedestal():
 
 ## A small panel in the ivory roof just behind the windows: battery and lights.
 func _overhead():
-	var o := panel(Vector3(CX, 0.385, -0.375), 66)
+	var o := panel(Vector3(CX, 0.364, -0.366), 66)
 	cutout(o, rounded(0, 0.0, 0.520, 0.300, 0.030), PANEL, 0.05)
 	module(o, 0, 0.045, 0.376, 0.110, EDGE); module(o, 0, -0.064, 0.376, 0.094, EDGE); module(o, 0, 0.127, 0.376, 0.042, DARK)
 	for i in 8: plate(o, -0.154 + 0.044 * i, 0.127, 0.034, 0.018, Color(0.10, 0.07, 0.02, 0.4) if i % 3 == 0 else BLACK, 0.002, 0.002)          # lamps that stay dark
@@ -174,12 +200,13 @@ func _sides():
 		# hidden behind the walls: they close the hair-fine cracks where the walls meet the window frames
 		st.quad([_m(s, Vector3(-0.660, -0.50, 0.46)), _m(s, Vector3(-0.660, -0.50, 0.97)), _m(s, Vector3(-0.580, 0.55, 0.97)), _m(s, Vector3(-0.580, 0.55, 0.46))], WALL, Vector3(s, 0, 0))
 		st.quad([_m(s, Vector3(-0.66, -0.272, -0.30)), _m(s, Vector3(-0.575, -0.272, -0.30)), _m(s, Vector3(-0.575, -0.272, 0.50)), _m(s, Vector3(-0.66, -0.272, 0.50))], EDGE, Vector3.UP)
-		var l := panel(_m(s, Vector3(-0.525, -0.282, 0.02)), -90)
+		var l := panel(_m(s, Vector3(-0.525, -0.268, 0.02)), -90); l.basis = Basis(Vector3.BACK, -s * 0.18) * l.basis          # the ledge falls towards the seat
+		plate(l, 0, -0.20, 0.085, 0.20, EDGE, 0.0, 0.05); plate(l, 0, 0.05, 0.085, 0.24, EDGE, 0.0, 0.05)
 		module(l, 0, -0.20, 0.085, 0.20, PANEL); module(l, 0, 0.05, 0.085, 0.24, PANEL)
 		tube(st, [_m(s, Vector3(-0.55, -0.270, -0.24)), _m(s, Vector3(-0.52, -0.235, -0.23)), _m(s, Vector3(-0.50, -0.235, -0.17)), _m(s, Vector3(-0.52, -0.270, -0.14))], 0.009, BLACK, 8)          # nosewheel tiller grip
 		var bw := panel(_m(s, Vector3(-0.540, -0.02, 0.66)), 10.0, (90.0 - 3.0) * s); plate(bw, 0, 0, 0.43, 0.41, EDGE, 0.0, 0.05)
 		module(bw, 0, 0, 0.42, 0.40, EDGE); breakers(bw, 0, 0, 15, 12, 0.024, 0.028)
-		module(panel(_m(s, Vector3(-0.585, -0.65, -0.20)), 0, 90.0 * s), 0, 0, 0.45, 0.36, PANEL.darkened(0.15))
+		var lw := panel(_m(s, Vector3(-0.525, -0.68, -0.18)), -3, 90.0 * s); plate(lw, 0, 0, 0.40, 0.30, EDGE, 0.0, 0.07); module(lw, 0, 0, 0.40, 0.30, PANEL.darkened(0.15))
 
 ## A seat covered in white sheepskin, on a dark frame with armrests.
 func _chair(x: float):
