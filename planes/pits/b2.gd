@@ -54,7 +54,7 @@ func _room():
 		st.quad([_x(s, Vector3(CX, -0.232, -1.20)), _x(s, B), _x(s, Vector3(B.x, FLOOR, B.z)), _x(s, Vector3(CX, FLOOR, -1.20))], SKIN.darkened(0.4), Vector3.BACK)
 		# side shelf: breakers, a map light, the oxygen regulator and a cup of pencils
 		var q := panel(_x(s, Vector3(-0.445, -0.47, -0.02)), -90); st.box(Transform3D(Basis(), _x(s, Vector3(-0.455, -0.81, -0.02))), Vector3(0.16, 0.66, 0.80), SKIN)
-		plate(q, 0, 0, 0.165, 0.80, PANEL, 0.002, 0.02); module(q, 0, 0.17, 0.145, 0.22, FACE); breakers(q, 0, 0.17, 6, 7); module(q, 0, -0.08, 0.145, 0.24, FACE); word(q, 0, -0.01, "OXYGEN  COMM", 0.009)
+		plate(q, 0, 0, 0.165, 0.80, PANEL, 0.0, 0.02); module(q, 0, 0.17, 0.145, 0.22, FACE); breakers(q, 0, 0.17, 6, 7); module(q, 0, -0.08, 0.145, 0.24, FACE); word(q, 0, -0.01, "OXYGEN  COMM", 0.009)
 		for k in [-1.0, 1.0]: st.rod(q * Vector3(0.030 * k, -0.09, 0), q * Vector3(0.030 * k, -0.09, 0.016), 0.018, 18, GRIP)
 		var w := panel(_x(s, Vector3(-0.501, -0.335, 0.06)), 5.7, 86.7 * s); module(w, 0, 0, 0.66, 0.155, FACE); vent(w, 0.22 * s, 0.0); breakers(w, -0.16 * s, 0.0, 8, 3, 0.026, 0.036); word(w, -0.16 * s, 0.062, "ESSENTIAL BUS", 0.009)
 		st.pillow(Transform3D(Basis(), _x(s, Vector3(-0.40, 0.268, 0.56))), Vector3(0.07, 0.020, 0.11), PALE.darkened(0.6), 0.6)
@@ -63,9 +63,9 @@ func _room():
 	st.quad([Vector3(-0.60, FLOOR, -1.25), Vector3(1.70, FLOOR, -1.25), Vector3(1.70, FLOOR, BACK), Vector3(-0.60, FLOOR, BACK)], SKIN.darkened(0.3), Vector3.UP)
 	walls = [[Vector3(-2, -2, -1.3), Vector3(-0.53, -0.21, BACK)], [Vector3(1.63, -2, -1.3), Vector3(3, -0.21, BACK)], [Vector3(-0.45, -0.45, -1.3), Vector3(1.55, -0.20, -0.68)], [Vector3(-0.42, 0.30, -0.30), Vector3(1.52, 0.50, BACK)], [Vector3(-1, -2, BACK), Vector3(2, 0.6, BACK + 0.2)]]
 	for u in [-0.80, -0.34, 0.34, 0.80]: var y: float = 0.392 - 0.13 * u * u; var near: bool = absf(u) < 0.5; tube(st, [Vector3(CX + u * 0.95, 0.312 if near else 0.280, -0.66 if near else -0.52), Vector3(CX + u * 1.02, y - 0.035, -0.30), Vector3(CX + u * 1.04, y - 0.006, 0.20), Vector3(CX + u * 1.04, y, 0.55), Vector3(CX + u * 1.04, y, BACK)], 0.011, FRAME, 8)
-	var oo := panel(Vector3(CX, 0.374, 0.20), 92); module(oo, 0, 0, 0.56, 0.34, FACE); module(oo, -0.14, 0, 0.24, 0.30, PANEL); module(oo, 0.14, 0, 0.24, 0.30, PANEL); breakers(oo, -0.14, -0.03, 9, 8); breakers(oo, 0.14, -0.03, 9, 8); word(oo, -0.14, 0.12, "HYDRAULICS  .  PNEUMATIC", 0.010); word(oo, 0.14, 0.12, "FUEL  .  ELECTRICAL", 0.010)
+	var oo := panel(Vector3(CX, 0.357, 0.20), 88); plate(oo, 0, 0, 0.565, 0.345, SKIN, 0.0, 0.05); module(oo, 0, 0, 0.56, 0.34, FACE); module(oo, -0.14, 0, 0.24, 0.30, PANEL); module(oo, 0.14, 0, 0.24, 0.30, PANEL); breakers(oo, -0.14, -0.03, 9, 8); breakers(oo, 0.14, -0.03, 9, 8); word(oo, -0.14, 0.12, "HYDRAULICS  .  PNEUMATIC", 0.010); word(oo, 0.14, 0.12, "FUEL  .  ELECTRICAL", 0.010)
 	# a small overhead panel between the two, plain: fuses and a dome lamp
-	var o := panel(Vector3(CX, 0.362, -0.22), 78); module(o, 0, 0, 0.30, 0.22, FACE); breakers(o, -0.06, 0, 8, 7); breakers(o, 0.10, 0.02, 4, 5); word(o, 0, 0.096, "DC BUS      AC BUS", 0.010)
+	var o := panel(Vector3(CX, 0.338, -0.22), 78); plate(o, 0, 0, 0.305, 0.225, SKIN, 0.0, 0.05); module(o, 0, 0, 0.30, 0.22, FACE); breakers(o, -0.06, 0, 8, 7); breakers(o, 0.10, 0.02, 4, 5); word(o, 0, 0.096, "DC BUS      AC BUS", 0.010)
 
 ## Over each seat the outline of its escape hatch in yellow and black, with a release handle; grab bars by the windscreen and lamps in the roof.
 func _roof():
@@ -88,7 +88,7 @@ func _roof():
 		var g := [Vector3(x + 0.30 * out, 0.285, -0.40), Vector3(x + 0.30 * out, 0.245, -0.37), Vector3(x + 0.30 * out, 0.250, -0.17), Vector3(x + 0.30 * out, 0.300, -0.14)]
 		pipe(g, 0.012, metal, 10)          # grab bar
 	# between the two: a strip of switches' lamps just behind the windscreen post
-	var l := panel(Vector3(CX, 0.338, -0.50), 74); module(l, 0, 0, 0.30, 0.090, FACE)
+	var l := panel(Vector3(CX, 0.320, -0.50), 74); plate(l, 0, 0, 0.305, 0.095, SKIN, 0.0, 0.05); module(l, 0, 0, 0.30, 0.090, FACE)
 	for i in 6: st.rod(l * Vector3(-0.105 + 0.042 * i, 0.012, 0), l * Vector3(-0.105 + 0.042 * i, 0.012, 0.009), 0.011, 12, [IVORY, IVORY, Color(0.70, 0.40, 0.02, 0.4), Color(0.70, 0.40, 0.02, 0.4), IVORY, IVORY][i])
 	word(l, 0, -0.026, "DOME    STORM    CHART", 0.010)
 
@@ -108,6 +108,9 @@ func _panel():
 		var e: int = 0 if s > 0 else 24; st.quad([hood[0][e], hood[2][e], _x(s, BC), _x(s, BC)], COAM, Vector3.UP)
 		var side := [hood[0][e], _x(s, BC), _x(s, Vector3(-0.50, -0.56, -0.50)), p * Vector3(L if s > 0 else R, -0.425, -0.01)]
 		st.quad(side, PANEL, Vector3.BACK)
+		# the roll of the glare shield runs on from the end of the lip into the sill of the side window, so the two meet without a step
+		var from: Vector3 = lip[e]; var to := _x(s, BC + Vector3(0.008, -0.002, 0.0))
+		tube(st, [from - Vector3(0.03 * s, 0, 0), from, from.lerp(to, 0.5), to, to.lerp(_x(s, C + Vector3(0.008, -0.002, 0)), 0.16)], [0.0105, 0.0125, 0.020, 0.024, 0.0205], COAM, 12)
 		tube(st, [_x(s, A) + Vector3(0, -0.004, 0.02), _x(s, AB) + Vector3(0, -0.004, 0.02), _x(s, B) + Vector3(0.012 * s, -0.004, 0.012)], 0.012, FRAME, 8)          # demist duct along the glass
 	cap_h = 0.008
 	for k in [-1.0, 1.0]:          # the outer corners: an air outlet and a placard
