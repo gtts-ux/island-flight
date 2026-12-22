@@ -2,16 +2,16 @@ extends Cockpit
 # B-2 Spirit: nearly black, quiet. Two crew side by side behind a very wide flat glare shield, four big curved panes, eight square screens in two
 # blocks of four, a narrow strip between them, a centre stick each, four slim throttles in the middle. A bulkhead with bunk and racks behind.
 const CX := 0.55          # middle of the plane, seen from the pilot's head
-const SKIN := Color(0.020, 0.022, 0.026, 0.9); const PANEL := Color(0.028, 0.031, 0.035, 0.9); const FACE := Color(0.046, 0.050, 0.056, 0.9); const COAM := Color(0.008, 0.008, 0.010, 0.6)
-const FRAME := Color(0.030, 0.032, 0.036, 0.9); const LINING := Color(0.040, 0.044, 0.050, 0.7); const SEAT := Color(0.040, 0.062, 0.028, 0.6); const GRIP := Color(0.016, 0.017, 0.019, 0.4); const GREEN := Color(0.30, 0.85, 0.45)
+const SKIN := Color(0.037, 0.041, 0.048, 0.9); const PANEL := Color(0.038, 0.042, 0.048, 0.9); const FACE := Color(0.072, 0.078, 0.088, 0.9); const COAM := Color(0.008, 0.008, 0.010, 0.6)
+const FRAME := Color(0.034, 0.036, 0.041, 0.9); const LINING := Color(0.074, 0.080, 0.090, 0.7); const SEAT := Color(0.040, 0.062, 0.028, 0.6); const GRIP := Color(0.016, 0.017, 0.019, 0.4); const GREEN := Color(0.30, 0.85, 0.45)
 const FLOOR := -1.15; const BACK := 1.45; const EDGE := Vector3(-0.494, 0.2715, 0.0)          # where the roof meets the side walls
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.30, 0.06, -0.14), Vector3(0.40, 0.07, -0.12)]
-	lo = Vector3(-0.62, -1.20, -1.35); hi = Vector3(1.72, 0.50, BACK + 0.05); wear = 0.7; pages = ["sys"]; screen_look = ""
+	lo = Vector3(-0.62, -1.20, -1.35); hi = Vector3(1.72, 0.50, BACK + 0.05); wear = 0.25; pages = ["sys"]; screen_look = ""
 
 func layout():
-	_glass_house(); _room(); _panel(); _strip(); _console(); _sticks(); _seats(); _aft()
+	_glass_house(); _room(); _roof(); _panel(); _strip(); _console(); _sticks(); _seats(); _aft()
 
 ## The same place on the other side of the plane.
 static func _x(s: float, p: Vector3) -> Vector3: return Vector3(CX + s * (p.x - CX), p.y, p.z)
@@ -47,7 +47,8 @@ func _room():
 			rows[0].append(_x(s, q)); rows[1].append(_x(s, Vector3(q.x - 0.035, -0.55, q.z))); rows[2].append(_x(s, Vector3(q.x - 0.035, FLOOR, q.z)))
 		sheet(rows, SKIN, Vector3(s, 0, 0))
 		st.quad([_x(s, C), _x(s, F), _x(s, EDGE + Vector3(0, 0, BACK)), _x(s, Vector3(-0.53, -0.20, BACK))], SKIN, Vector3(s, 0, 0))
-		var m := _x(s, EDGE + Vector3(0, 0, 0.50)); var e := _x(s, EDGE + Vector3(0, 0, BACK)); st.quad([_x(s, F), m, e, e], LINING, Vector3(s, -0.3, 0)); var f1 := _x(s, Vector3(F.x, 0.242, 0.48)); st.quad([_x(s, F), f1, m, m], LINING, Vector3(s, -0.3, 0))
+		var edge := [F + Vector3(0, 0, 0.015), Vector3(F.x, 0.2425, 0.48), EDGE + Vector3(0, 0.0015, 0.50), EDGE + Vector3(0, 0.0015, BACK)]          # the edge of the roof behind the side window
+		sheet([edge.map(func(q): return _x(s, q + Vector3(-0.012, 0.014, 0))), edge.map(func(q): return _x(s, q)), edge.map(func(q): return _x(s, q + Vector3(-0.004, -0.06, 0)))], SKIN, Vector3(s, -0.3, 0))
 		tube(st, [_x(s, B), _x(s, BC), _x(s, C), _x(s, Vector3(-0.53, -0.20, BACK))], 0.020, COAM, 8)
 		# the front wall under the glare shield
 		st.quad([_x(s, Vector3(CX, -0.232, -1.20)), _x(s, B), _x(s, Vector3(B.x, FLOOR, B.z)), _x(s, Vector3(CX, FLOOR, -1.20))], SKIN.darkened(0.4), Vector3.BACK)
@@ -61,10 +62,35 @@ func _room():
 		pipe([_x(s, Vector3(-0.45, -0.45, 0.20)), _x(s, Vector3(-0.38, -0.40, 0.30)), _x(s, Vector3(-0.28, -0.55, 0.30)), _x(s, Vector3(-0.19, -0.57, 0.16))], 0.017, Color(0.05, 0.07, 0.05, 0.6), 10)
 	st.quad([Vector3(-0.60, FLOOR, -1.25), Vector3(1.70, FLOOR, -1.25), Vector3(1.70, FLOOR, BACK), Vector3(-0.60, FLOOR, BACK)], SKIN.darkened(0.3), Vector3.UP)
 	walls = [[Vector3(-2, -2, -1.3), Vector3(-0.53, -0.21, BACK)], [Vector3(1.63, -2, -1.3), Vector3(3, -0.21, BACK)], [Vector3(-0.45, -0.45, -1.3), Vector3(1.55, -0.20, -0.68)], [Vector3(-0.42, 0.30, -0.30), Vector3(1.52, 0.50, BACK)], [Vector3(-1, -2, BACK), Vector3(2, 0.6, BACK + 0.2)]]
-	for u in [-0.80, -0.34, 0.34, 0.80]: var y: float = 0.392 - 0.13 * u * u; var near: bool = absf(u) < 0.5; tube(st, [Vector3(CX + u * 0.95, 0.298 if near else 0.266, -0.76 if near else -0.60), Vector3(CX + u * 1.02, y - 0.035, -0.30), Vector3(CX + u * 1.04, y - 0.006, 0.20), Vector3(CX + u * 1.04, y, 0.55), Vector3(CX + u * 1.04, y, BACK)], 0.011, FRAME, 8)
+	for u in [-0.80, -0.34, 0.34, 0.80]: var y: float = 0.392 - 0.13 * u * u; var near: bool = absf(u) < 0.5; tube(st, [Vector3(CX + u * 0.95, 0.312 if near else 0.280, -0.66 if near else -0.52), Vector3(CX + u * 1.02, y - 0.035, -0.30), Vector3(CX + u * 1.04, y - 0.006, 0.20), Vector3(CX + u * 1.04, y, 0.55), Vector3(CX + u * 1.04, y, BACK)], 0.011, FRAME, 8)
 	var oo := panel(Vector3(CX, 0.374, 0.20), 92); module(oo, 0, 0, 0.56, 0.34, FACE); module(oo, -0.14, 0, 0.24, 0.30, PANEL); module(oo, 0.14, 0, 0.24, 0.30, PANEL); breakers(oo, -0.14, -0.03, 9, 8); breakers(oo, 0.14, -0.03, 9, 8); word(oo, -0.14, 0.12, "HYDRAULICS  .  PNEUMATIC", 0.010); word(oo, 0.14, 0.12, "FUEL  .  ELECTRICAL", 0.010)
 	# a small overhead panel between the two, plain: fuses and a dome lamp
 	var o := panel(Vector3(CX, 0.362, -0.22), 78); module(o, 0, 0, 0.30, 0.22, FACE); breakers(o, -0.06, 0, 8, 7); breakers(o, 0.10, 0.02, 4, 5); word(o, 0, 0.096, "DC BUS      AC BUS", 0.010)
+
+## Over each seat the outline of its escape hatch in yellow and black, with a release handle; grab bars by the windscreen and lamps in the roof.
+func _roof():
+	var metal := STEEL.darkened(0.2)
+	for x in [0.0, 2.0 * CX]:
+		# the height of the lining at this place, a little under it
+		var at := func(dx: float, z: float) -> Vector3:
+			var u: float = clampf((x + dx - CX) / 1.05, -1.0, 1.0); var y := 0.40 - 0.13 * u * u
+			return Vector3(x + dx, lerpf(y - 0.034, y - 0.006, clampf((z + 0.30) / 0.80, 0.0, 1.0)), z)
+		var ring := [[-0.19, -0.26], [0.19, -0.26], [0.23, -0.21], [0.23, 0.30], [0.19, 0.35], [-0.19, 0.35], [-0.23, 0.30], [-0.23, -0.21], [-0.19, -0.26]]
+		var k := 0
+		for i in ring.size() - 1:
+			var a: Vector3 = at.call(ring[i][0], ring[i][1]); var b: Vector3 = at.call(ring[i + 1][0], ring[i + 1][1]); var n := maxi(1, roundi(a.distance_to(b) / 0.040))
+			for j in n: st.rod(a.lerp(b, float(j) / n), a.lerp(b, float(j + 1) / n), 0.0085, 8, Color(0.78, 0.55, 0.02, 0.4) if k % 2 == 0 else BLACK); k += 1
+		for z in [-0.10, 0.20]:          # the hatch's two latches
+			for dx in [-0.185, 0.185]: st.pillow(Transform3D(Basis(), at.call(dx, z)), Vector3(0.034, 0.022, 0.060), metal, 0.3)
+		pipe([at.call(-0.075, 0.03), at.call(-0.070, 0.03) + Vector3(0, -0.030, 0), at.call(0.070, 0.03) + Vector3(0, -0.030, 0), at.call(0.075, 0.03)], 0.010, Color(0.78, 0.55, 0.02, 0.4), 10)          # release handle
+		st.rod(at.call(0, 0.19), at.call(0, 0.19) + Vector3(0, -0.012, 0), 0.040, 20, FRAME); st.rod(at.call(0, 0.19) + Vector3(0, -0.012, 0), at.call(0, 0.19) + Vector3(0, -0.017, 0), 0.028, 20, IVORY)          # reading lamp
+		var out: float = -1.0 if x < CX else 1.0
+		var g := [Vector3(x + 0.30 * out, 0.285, -0.40), Vector3(x + 0.30 * out, 0.245, -0.37), Vector3(x + 0.30 * out, 0.250, -0.17), Vector3(x + 0.30 * out, 0.300, -0.14)]
+		pipe(g, 0.012, metal, 10)          # grab bar
+	# between the two: a strip of switches' lamps just behind the windscreen post
+	var l := panel(Vector3(CX, 0.338, -0.50), 74); module(l, 0, 0, 0.30, 0.090, FACE)
+	for i in 6: st.rod(l * Vector3(-0.105 + 0.042 * i, 0.012, 0), l * Vector3(-0.105 + 0.042 * i, 0.012, 0.009), 0.011, 12, [IVORY, IVORY, Color(0.70, 0.40, 0.02, 0.4), Color(0.70, 0.40, 0.02, 0.4), IVORY, IVORY][i])
+	word(l, 0, -0.026, "DOME    STORM    CHART", 0.010)
 
 ## Both instrument panels in one wide one, under a flat glare shield that slopes away with the nose.
 func _panel():
@@ -79,7 +105,9 @@ func _panel():
 		hood[0].append(a + Vector3(0, 0.006, -0.006)); hood[1].append((a.lerp(sill, 0.5)) + Vector3(0, 0.008, 0)); hood[2].append(sill + Vector3(0, -0.004, 0.006))
 	tube(st, lip, 0.011, COAM, 8); sheet(hood, COAM, Vector3.UP)
 	for s in [1.0, -1.0]:
-		var e: int = 0 if s > 0 else 24; st.quad([hood[0][e], hood[2][e], _x(s, BC), _x(s, Vector3(-0.42, -0.30, -0.58))], COAM, Vector3.UP)
+		var e: int = 0 if s > 0 else 24; st.quad([hood[0][e], hood[2][e], _x(s, BC), _x(s, BC)], COAM, Vector3.UP)
+		var side := [hood[0][e], _x(s, BC), _x(s, Vector3(-0.50, -0.56, -0.50)), p * Vector3(L if s > 0 else R, -0.425, -0.01)]
+		st.quad(side, PANEL, Vector3.BACK)
 		tube(st, [_x(s, A) + Vector3(0, -0.004, 0.02), _x(s, AB) + Vector3(0, -0.004, 0.02), _x(s, B) + Vector3(0.012 * s, -0.004, 0.012)], 0.012, FRAME, 8)          # demist duct along the glass
 	cap_h = 0.008
 	for k in [-1.0, 1.0]:          # the outer corners: an air outlet and a placard
