@@ -7,7 +7,7 @@ const FLOOR := -1.20; const BACK := 2.05
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.10, 0.02, -0.06), Vector3(0.30, 0.05, -0.05)]
-	lo = Vector3(-0.42, -1.25, -1.10); hi = Vector3(1.02, 0.42, BACK + 0.05); wear = 1.1
+	lo = Vector3(-0.42, -1.25, -1.10); hi = Vector3(1.02, 0.42, BACK + 0.05); wear = 0.55; screen_look = "old"
 
 func layout():
 	_shell(); _panel(); _controls(); _cabin()
@@ -49,10 +49,12 @@ func _panel():
 	tube(st, range(13).map(func(i): var x: float = -0.60 + 0.10 * i; return p * Vector3(x, arch.call(x) + 0.006, 0.016)), 0.017, Color(0.030, 0.030, 0.032, 0.7), 10)
 	var rows := [[], []]; for i in 19: var t := i / 18.0; var x := -0.612 + 1.224 * t; rows[0].append(p * Vector3(x, arch.call(x), -0.002)); rows[1].append(Vector3(-0.292, -0.142, -0.66).lerp(Vector3(CX, -0.102, -1.00), t * 2.0) if t <= 0.5 else Vector3(CX, -0.102, -1.00).lerp(Vector3(2.0 * CX + 0.292, -0.142, -0.66), t * 2.0 - 1.0))
 	sheet(rows, Color(0.034, 0.034, 0.036, 0.7), Vector3.UP)
+	# the compass hangs on the post between the two front panes
+	var k := panel(Vector3(CX - 0.012, 0.085, -0.735), -4, 14); st.rod(k * Vector3(0, 0, -0.050), k * Vector3(0, 0, -0.004), 0.036, 24, Color(0.022, 0.022, 0.024, 0.4)); st.rod(k * Vector3(0, 0, -0.10), k * Vector3(0, 0, -0.045), 0.010, 10, STEEL); gauge(k, 0, 0, 0.030, "hdg")
 	# in front of the pilot: the six flight instruments on their own plate, a clock and the warning light beside them
 	module(p, -0.330, -0.158, 0.300, 0.212, PANEL.lightened(0.05))
 	for i in 6: gauge(p, -0.426 + 0.096 * (i % 3), -0.108 - 0.100 * (i / 3), 0.0385, ["spd", "hor", "alt", "turn", "hdg", "vs"][i])
-	gauge(p, -0.535, -0.200, 0.026, "clock"); put("warning", "round", p, -0.535, -0.128, {cap = "WARN", r = 0.013, caph = 0.010})
+	gauge(p, -0.535, -0.200, 0.026, "clock"); put("warning", "round", p, -0.535, -0.128, {cap = "WARN", r = 0.013, caph = 0.010, capc = BLACK})
 	# engine instruments: two columns right of the pilot
 	module(p, -0.075, -0.178, 0.150, 0.262, PANEL.darkened(0.10))
 	for i in 6: gauge(p, -0.110 + 0.071 * (i % 2), -0.090 - 0.086 * (i / 2), 0.0285, ["mp 0", "rpm 0", "oil 0", "cht 0", "flap", "still FUEL 0.75"][i])
@@ -70,7 +72,7 @@ func _panel():
 
 func _controls():
 	# engine levers on top of the panel in the middle: throttle, and beside it propeller and mixture, which the engine sets by itself
-	var q := panel(Vector3(CX, -0.128, -0.590), -34); st.box(q * Transform3D(Basis(), Vector3(-0.003, 0, -0.018)), Vector3(0.150, 0.088, 0.040), PANEL.darkened(0.15)); word(q, -0.045, -0.036, "THROTTLE", 0.0085)
+	var q := panel(Vector3(CX, -0.128, -0.590), -34); st.box(q * Transform3D(Basis(), Vector3(-0.003, 0, -0.018)), Vector3(0.150, 0.088, 0.040), PANEL.darkened(0.15)); word(q, -0.045, -0.036, "THROTTLE", 0.0095, BLACK)
 	var h := Shape.new(); h.rod(Vector3.ZERO, Vector3(0, 0, 0.075), 0.0045, 10, STEEL); h.pillow(Transform3D(Basis(), Vector3(0, 0, 0.085)), Vector3(0.034, 0.034, 0.030), BLACK, 0.9)
 	put("throttle 0", "lever", q, -0.045, 0.004, {sh = h, a = [32, -32], deep = -0.012, slot = false})
 	for k in [[0.0, Color(0.03, 0.10, 0.28, 0.4)], [0.045, RED]]: st.rod(q * Vector3(k[0], 0.018, -0.01), q * Vector3(k[0], 0.040, 0.060), 0.004, 8, STEEL); st.pillow(q * Transform3D(Basis(), Vector3(k[0], 0.043, 0.066)), Vector3(0.024, 0.024, 0.022), k[1], 0.9)
@@ -78,10 +80,10 @@ func _controls():
 	# between the seats: wheels up and down, flaps, parking brake
 	var c := panel(Vector3(CX, -0.640, -0.270), -76); st.box(Transform3D(Basis(), Vector3(CX, -0.93, -0.24)), Vector3(0.150, 0.54, 0.30), PANEL.darkened(0.2)); plate(c, 0, 0, 0.156, 0.310, PANEL, 0.0, 0.02); module(c, 0, 0.060, 0.146, 0.170, PANEL.lightened(0.04)); module(c, 0, -0.090, 0.146, 0.110, PANEL.lightened(0.04))
 	var g := stalk(0.095, Vector3(0.004, 0.004, 0.004), STEEL); g.rod(Vector3(-0.012, 0, 0.098), Vector3(0.012, 0, 0.098), 0.017, 16, IVORY)
-	put("gear", "lever", c, -0.036, 0.070, {sh = g, cap = "WHEELS", a = [28, -28]}); put("flaps", "lever", c, 0.036, 0.070, {a = [30, -30], sh = stalk(0.095, Vector3(0.026, 0.012, 0.024), RED)})
-	gear_lamps(c, 0.0, 0.118); put("park", "pull", c, 0.0, -0.090, {r = 0.015})
+	put("gear", "lever", c, -0.036, 0.070, {sh = g, cap = "WHEELS", a = [28, -28], capc = BLACK}); put("flaps", "lever", c, 0.036, 0.070, {a = [30, -30], sh = stalk(0.095, Vector3(0.026, 0.012, 0.024), RED), capc = BLACK})
+	gear_lamps(c, 0.0, 0.118); put("park", "pull", c, 0.0, -0.090, {r = 0.015, capc = BLACK})
 	# trim wheel in the ceiling
-	var o := panel(Vector3(CX, 0.318, -0.20), 90); st.box(Transform3D(Basis(), Vector3(CX, 0.335, -0.20)), Vector3(0.10, 0.04, 0.24), PANEL); put("trim", "wheel", o, 0, 0, {r = 0.062, w = 0.022}); word(o, 0, 0.085, "TRIM", 0.013)
+	var o := panel(Vector3(CX, 0.318, -0.20), 90); st.box(Transform3D(Basis(), Vector3(CX, 0.335, -0.20)), Vector3(0.10, 0.04, 0.24), PANEL); put("trim", "wheel", o, 0, 0, {r = 0.062, w = 0.022}); word(o, 0, 0.085, "TRIM", 0.013, BLACK)
 	# the wheel on its arm, which could be swung over to the other seat
 	var w := Shape.new(); var d := Color(0.028, 0.028, 0.030, 0.4); w.rod(Vector3(0, 0, -0.045), Vector3(0, 0, 0.016), 0.030, 22, PALE.darkened(0.35)); w.rod(Vector3(0, 0, 0.016), Vector3(0, 0, 0.020), 0.020, 20, Color(0.45, 0.02, 0.02, 0.4))
 	for k in [-1.0, 1.0]: tube(w, [Vector3(0.018 * k, 0, 0), Vector3(0.085 * k, -0.020, 0.002), Vector3(0.140 * k, 0.000, 0.004), Vector3(0.158 * k, 0.055, 0.008), Vector3(0.140 * k, 0.108, 0.012)], [0.012, 0.012, 0.014, 0.0165, 0.0150], d, 12)

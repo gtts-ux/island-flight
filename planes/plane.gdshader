@@ -4,6 +4,7 @@ uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo f
 uniform vec3 top_col = vec3(0.58); uniform vec3 belly_col = vec3(0.34, 0.35, 0.36); uniform vec3 tail_col = vec3(0.44, 0.45, 0.46); uniform vec3 stripe_col = vec3(0.30, 0.31, 0.33);   // the livery
 uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0); uniform vec2 rgd = vec2(0.05, 0.85);   // regional jets: where the windows, doors and tail paint go
 uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
+uniform float nearest = 1.5;          // nothing closer to the camera than this: less in small planes, where wing and strut start right beside your head
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 #include "res://world/reflect.gdshaderinc"
 global uniform float night;
@@ -23,7 +24,7 @@ void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))
 float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
 void fragment() {
-	if (VERTEX.z > -1.5 || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
+	if (VERTEX.z > -nearest || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
 	float torn = 0.0;
 	if (damaged > 0.5) {
 		float n = texture(noise_tex, pp.zy * 0.55 + vec2(0.31, 0.7)).r - 0.5;
