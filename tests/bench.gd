@@ -38,10 +38,13 @@ func setup(p: String, scene: String):
 	if main.regions and c[8]:
 		var here := Map.place_at(f.pos.x, f.pos.z)
 		for i in main.regions.places.size(): main.regions.set_kind(i, c[6] if i == here else c[7])
-	if scene == "escort": main.play(Convoy, "conv_escort"); main.cam_i = 0; return          # a mode with other planes close by
+	if scene == "escort": main.play(Convoy, "conv_escort"); main.cam_i = 0; Engine.max_fps = 0; whole(); return          # a mode with other planes close by
 	main.pilot = Autopilot.new(f, main.assist, Map, d.to)
-	seed(7); Engine.max_fps = 0
+	seed(7); Engine.max_fps = 0; whole()
 
+## macOS refuses full screen while the screen is locked: then the window at least gets the screen's size, so the numbers mean the same.
+func whole():
+	var w := get_window(); if w.mode != Window.MODE_FULLSCREEN and w.size != DisplayServer.screen_get_size(): w.borderless = true; w.size = DisplayServer.screen_get_size(); w.position = Vector2i.ZERO
 func px() -> int: return main.view.size.y
 
 func run(presets: Array, scenes: Array, secs: float, fixed: bool):
@@ -56,9 +59,9 @@ func run(presets: Array, scenes: Array, secs: float, fixed: bool):
 			setup(p, s); if fixed: Settings.d.auto_res = false; main.scale_k = 1.0; main._scale()
 			RenderingServer.viewport_set_measure_render_time(main.view.get_viewport_rid(), true)
 			var from := Time.get_ticks_msec(); var hit := []
-			while Time.get_ticks_msec() - from < 2000:          # the first two seconds: only the pauses are noted
+			while Time.get_ticks_msec() - from < 2500:          # the first two and a half seconds of flying: only the pauses are noted, and they do not count as flying
 				var b0 := Time.get_ticks_usec(); await get_tree().process_frame; var d0 := (Time.get_ticks_usec() - b0) / 1000.0
-				if d0 > 100.0: hit.append(roundi(d0))
+				if d0 > 100.0: hit.append(roundi(d0)); from += roundi(d0)
 			var t := 0.0; var n := 0; var h := 0.0; var ht := 0.0; var hn := 0; var halves := []; var worst := 0.0; var cpu := 0.0; var pr := 0.0; var ph := 0.0; var pauses := 0; var hmin := 99999; var a := Time.get_ticks_usec()
 			while t < secs:
 				await get_tree().process_frame
@@ -77,7 +80,7 @@ func parts(p: String, scene: String):
 	setup(p, scene); Settings.d.auto_res = false; main.scale_k = 1.0; main._scale(); await wait(4.0); main.set_physics_process(false); await wait(0.5)
 	var w = main.world; var far := []; var near: int = Map.place_at(main.f.pos.x, main.f.pos.z)
 	for i in w.terrains.size(): if i != near: far.append(w.terrains[i])
-	var sets := {"all" = [], "no near ground" = [w.terrains[near]] if near < w.terrains.size() else [], "no far islands" = far, "no trees" = w.forests, "no sea" = [w.ocean], "no clouds" = [w.clouds], "no island weather" = [main.isles], "no airports" = w.airports, "no other planes" = [main.others], "no plane" = [main.model], "no instruments" = [main.hud], "no cockpit" = [main.pit], "nothing but sky" = w.terrains + w.forests + w.airports + [w.ocean, w.clouds, main.isles, main.others, main.model, main.hud, main.pit]}
+	var sets := {"all" = [], "no near ground" = [w.terrains[near]] if near < w.terrains.size() else [], "no far islands" = far, "no trees" = w.forests, "no sea" = [w.ocean], "no clouds" = [w.clouds], "no island weather" = [main.isles], "no rain" = [main.sky.drops], "no airports" = w.airports, "no other planes" = [main.others], "no plane" = [main.model], "no instruments" = [main.hud], "no cockpit" = [main.pit], "nothing but sky" = w.terrains + w.forests + w.airports + [w.ocean, w.clouds, main.isles, main.others, main.model, main.hud, main.pit]}
 	for n in w.get_children(): if n is GeometryInstance3D and not n in sets["nothing but sky"]: sets["nothing but sky"].append(n)
 	var sum := {}; var info := {}; var rounds := 2
 	var measure := func(k: String):

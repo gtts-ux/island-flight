@@ -944,7 +944,7 @@ func _hints():
 	hud.hint = h if cabin == null else ""
 
 ## Keeps the frame rate at 35 or more: trades picture height for speed, and when that is not enough, how far trees and ground detail reach.
-## Looks four times a second and aims for 40 to 43. One slow look can be a hiccup, two in a row (or one very slow) are answered by as much as it
+## Looks four times a second and aims for 41 to 45. One slightly slow look can be a hiccup, two in a row (or one clearly slow) are answered by as much as it
 ## takes. Sharper again when there is room; if that turns out too slow at once, the next try waits longer, so the picture does not pump.
 ## The first moments of a flight and pauses of the graphics driver (over 0.2 s) say nothing about the speed and are left out.
 const LEAST := 0.62              # the smallest share of the chosen picture height
@@ -956,11 +956,11 @@ func _pace(dt: float):
 	var avg := ft / ft_n; ft = 0.0; ft_n = 0; hud.fps = lerpf(hud.fps, 1.0 / avg, 0.5) if hud.fps > 1.0 else 1.0 / avg
 	if not Settings.d.auto_res: scale_k = 1.0; _scale(); return
 	if settle > 0.0: return
-	var low: bool = Settings.d.fps == 30; var slow := 1.0 / (28.5 if low else 39.5); var quick := 1.0 / (29.8 if low else 43.5); tried += 1
+	var low: bool = Settings.d.fps == 30; var slow := 1.0 / (28.5 if low else 41.0); var quick := 1.0 / (29.8 if low else 45.5); tried += 1
 	slow_n = slow_n + 1 if avg > slow else 0
 	fast_n = fast_n + 1 if avg < quick else 0
 	if slow_n >= 2 and eased < 2 and scale_k < [0.88, 0.70][eased]: eased += 1; _reach(); slow_n = -4          # on a warm Mac the processor is the slow part: fewer things help it, a smaller picture does not
-	elif (slow_n >= 2 or avg > slow * 1.12) and scale_k > LEAST:
+	elif (slow_n >= 2 or avg > slow * 1.06) and scale_k > LEAST:
 		if tried < 8: rest = mini(rest * 2, 80)
 		scale_k = maxf(scale_k * clampf(1.0 - (1.0 - slow / avg) * 0.8, 0.86, 0.97), LEAST); fast_n = 0; slow_n = 0
 	elif eased and scale_k >= 1.0 and fast_n >= 60: eased -= 1; _reach(); fast_n = 0

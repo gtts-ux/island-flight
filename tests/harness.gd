@@ -17,6 +17,7 @@ func _ready():
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
 	elif a[0] == "--escort": await escort(a[1])
+	elif a[0] == "--belly": await belly(a[1])
 	elif a[0] == "--modes": await modes(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--icemenu": await icemenu(a[1])
 	elif a[0] == "--menupics": await menupics(a[1])
@@ -58,6 +59,7 @@ func _ready():
 		if not a[0] in ["--pit", "--ring"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
 	elif a[0] == "--race": await race(a[1], int(a[2]), int(a[3]))
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
+	elif a[0] == "--steps": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.steps(a[1])
 	elif a[0] == "--pauses": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.run()
 	elif a[0] in ["--fps", "--parts", "--views", "--levels", "--edges", "--parked"]:
 		var t = load("res://tests/bench.gd").new(); t.main = main; add_child(t)
@@ -175,6 +177,19 @@ func menupics(dir: String):
 	for at in [0, Map.BIG]:
 		for id in Specs.ALL:
 			Settings.d.plane = id; Settings.d.airport = at; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5); await snap("%s/m_%s_%d.jpg" % [dir, id, at])
+
+## No wheels: a belly landing ends on the result page with stars, and a replay from there comes back to it: -- --belly <dir>
+func belly(dir: String):
+	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.start = "Air"; Settings.d.plane = "b737"; Settings.d.cockpit = false; Settings.d.atc = false; Activity.path = "user://activities_test.cfg"
+	main.play(Emergency, "em_gear"); await wait(0.5); var a: Activity = main.act; a.wait = 0.2; await wait(1.5); ok(a.begun, "the wheels are stuck: " + a.line()); var f = main.f
+	f.place(Map.to_world(0, -2100, 0, 60.0), Map.ISLANDS[0].hdg, f.s.vref * 1.1); f.gear_down = false; f.gear = 0.0; f.flap_i = f.s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.4; f.n1 = 0.4; f.vel.y = -3.0; f.air_time = 9.0; main.p0 = f.pos; main.p1 = f.pos; main.assist.gamma_cmd = -0.05; var t := 0.0; var down := 0.0
+	while menu_page() == "" and t < 60.0:          # as in Easy: hands off, a steady descent, the throttle holds the speed until close to the ground
+		f.throttle = 0.0 if f.agl < 9.0 else clampf(0.35 + (f.s.vref * 1.08 - f.V) * 0.08, 0.0, 1.0); if f.wreck == "" and f.crashed == "": down = -f.vel.y
+		await wait(0.02); t += 0.02
+	print("  touched down with %.1f m/s, %s" % [down, f.crashed + f.wreck])
+	await wait(0.6); ok(menu_page() == "activity" and a.won and f.crashed == "" and f.wreck != "", "%s, page %s, %d stars %s" % [f.wreck, menu_page(), a.count, a.notes]); await snap(dir + "/belly.jpg")
+	main.replay(); await wait(1.0); ok(main.state == main.REPLAY, "replay from the result"); main.end_replay(); await wait(0.4); ok(menu_page() == "activity", "and back to it: " + menu_page()); main.start(); await wait(0.5); ok(main.act.t < 1.5 and not main.act.over and main.f.wreck == "", "once more"); print("FAILED %d" % bad if bad else "ALL PASSED")
+func menu_page() -> String: return main.menu.page
 
 ## The president's flight with its escort, the tanker and the formation, seen from outside in the air: -- --escort <dir>
 func escort(dir: String):

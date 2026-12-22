@@ -4,6 +4,19 @@ extends Node
 # The graphics driver prepares its drawing programs when they are first used (see world/warm.gd), and again when the kind of picture
 # they draw into changes: so this also changes the picture's size and the landing light.
 var main
+## What the speed control's own steps cost: the longest frame after each, in one scene: -- --steps night
+func steps(scene: String):
+	var B = load("res://tests/bench.gd").new(); B.main = main; add_child(B); main.warm.queue.clear(); main.warm.lamps.clear(); B.setup("Ultra", scene); Settings.d.auto_res = false; await get_tree().create_timer(4.0).timeout
+	var ms := func(nm: String):
+		var out := []
+		for k in 10: var t := Time.get_ticks_usec(); await get_tree().process_frame; out.append((Time.get_ticks_usec() - t) / 1000)
+		print("   %-34s %s" % [nm, out])
+	await ms.call("nothing"); await ms.call("nothing")
+	for k in [0.9, 0.8, 0.7, 0.8, 1.0]: main.view.size = Vector2i(Vector2(get_window().size) * k); await ms.call("picture %.1f" % k)
+	for e in [1, 2, 0]: main.eased = e; main._reach(); await ms.call("eased %d" % e); await ms.call("  and after")
+	for t in main.world.terrains: t.cam_at = Vector3.INF
+	await ms.call("ground looked at again")
+
 func run():
 	var B = load("res://tests/bench.gd").new(); B.main = main; add_child(B); 
 	var t0 := Time.get_ticks_msec(); var big := []; var most := 0

@@ -215,6 +215,8 @@ godot --path . -- --bench 1 Medium      # CHASE=1 flies it in 3rd person, HUB=1 
 godot --path . -- --fps High,Ultra     # frame rate in ten fixed scenes: no half second may fall under 35. Also: --fps Ultra city,storm 6 fixed
 godot --path . -- --parts Ultra city   # what each part of that scene costs
 godot --path . -- --views /tmp     # a picture of every scene, to compare before and after a change
+godot --path . -- --belly /tmp       # Emergency: a belly landing to its result page, and a replay from there
+godot --path . -- --escort /tmp      # the president's escort, the tanker and the formation from outside
 godot --path . -- --pauses         # every step from the menu into flights, and how long the picture stops
 godot --path . -- --gui /tmp       # every menu page and the instruments in three window sizes
 godot --path . -- --cost city      # what each part of the picture costs

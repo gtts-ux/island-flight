@@ -76,23 +76,25 @@ func _ready():
 		var pairs := [[0, 1], [1, 0], [1, 2], [3, 0], [0, 4], [4, 3]]
 		if id in ["b737", "conc"]:
 			pairs = []
-			for x in Map.LAND:
-				for y in Map.LAND: if x != y: pairs.append([x, y])
+			for x in Map.LINES:
+				for y in Map.LINES: if x != y: pairs.append([x, y])
+			if id == "b737": pairs.append_array([[0, Map.ICE], [Map.ICE, 1], [4, Map.ICE], [Map.ICE, 3]])          # to the ice, where the pilot lands, and away from it
 		for pr in pairs:
 			pair_n += 1
 			if pair_n % part[1] != part[0]: continue
 			var dest: int = pr[1]
 			f = FlightModel.new(s, Map.height, Map.on_pavement); a = Assist.new()
-			f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
+			var at := Map.start(pr[0], f.rest_height()); f.place(at[0], at[1])
 			var pilot := Autopilot.new(f, a, Map, dest); var t := 0.0; var ph := ""
 			var sink := 0.0; var t0 := Time.get_ticks_usec()
-			while t < 1500.0 * maxf(1.0, 125.0 / s.cruise) and f.crashed == "" and pilot.phase != "done":
+			while t < 1500.0 * maxf(1.0, 125.0 / s.cruise) and f.crashed == "" and pilot.phase != "done" and pilot.on:
 				pilot.update(DT); f.step(DT); t += DT
 				if f.touched and sink == 0.0: sink = f.last_sink
 				if pilot.phase != ph:
 					ph = pilot.phase
 					if "-v" in OS.get_cmdline_user_args(): print("    %.0fs %s alt %.0f v %.0f loc %s" % [t, ph, f.pos.y, f.V, Map.to_local(dest, f.pos.x, f.pos.z)])
 			var L := Map.to_local(dest, f.pos.x, f.pos.z)
+			if Map.by_hand(dest): ok(f.crashed == "" and pilot.event == "yours" and absf(L.y) < 15.0 and f.agl > 60.0, "flies %s to %s and hands over at %.0f m, %.0f m off the line %s" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, f.agl, absf(L.y), f.crashed]); continue
 			ok(f.crashed == "" and pilot.phase == "done" and absf(L.y) < 20.0 and absf(L.x) < 1500.0,
 				"flies %s to %s and lands in %.0f s, touchdown %.1f m/s, stops at %s %s (%s; %.0f us/step)" % [Map.ISLANDS[pr[0]].name, Map.ISLANDS[dest].name, t, sink, L.round(), f.crashed, pilot.phase, (Time.get_ticks_usec() - t0) / (t * 120.0)])
 	if one.size():          # on lines of their own: behind `if "conc" in one:` they ran for Concorde alone, and one plane's test went on to do all of them

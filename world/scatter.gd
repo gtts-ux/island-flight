@@ -2,6 +2,7 @@ extends Node3D
 # Forests. Each 384 m tile is planted the first time the camera gets near it.
 const T := 384.0
 const PER := 24
+var AT_ONCE := clampi(OS.get_processor_count() / 2 - 1, 1, 6)          # tiles planted at the same time: on a Mac with two cores more of them slow the picture down
 var idx := 0
 var dens: PackedByteArray
 var palms := false; var snowy := false
@@ -73,7 +74,7 @@ func update(cam: Vector3):
 		for k in tiles: for n in tiles[k]: _simplify(n, k)
 	if cx < -r or cz < -r or cx > top + r or cz > top + r: return
 	if cx == last.x and cz == last.y and r == last.z: return
-	if reach <= 0.0 or cam.y > reach + 1500.0 or jobs.size() > 6: return
+	if reach <= 0.0 or cam.y > reach + 1500.0 or jobs.size() > AT_ONCE: return
 	for ring in r + 1:
 		for z in range(cz - ring, cz + ring + 1):
 			for x in range(cx - ring, cx + ring + 1):
@@ -83,7 +84,7 @@ func update(cam: Vector3):
 				tiles[k] = []
 				var out := [PackedFloat32Array(), PackedFloat32Array()]
 				jobs.append([WorkerThreadPool.add_task(_plant.bind(x, z, o, out)), out, k])
-				if jobs.size() > 6: return
+				if jobs.size() > AT_ONCE: return
 	last = Vector3i(cx, cz, r)
 ## Trees far behind are let go, so a long flight over the big island does not keep collecting them.
 func _forget(cx: int, cz: int, r: int):
