@@ -117,7 +117,7 @@ func _hud():
 ## A side console: a box from the floor with a lit top plate, running back past the hips.
 func _shelf(s: float) -> Transform3D:
 	var q := panel(Vector3(0.315 * s, -0.455, -0.155), -84)
-	st.box(Transform3D(Basis(), Vector3(0.330 * s, -0.790, -0.075)), Vector3(0.215, 0.64, 0.77), BODY)
+	st.box(Transform3D(q.basis, q * Vector3(0.015 * s, -0.080, -0.332)), Vector3(0.215, 0.77, 0.64), BODY)
 	cutout(q, [Vector2(-0.108, -0.36), Vector2(0.108, -0.36), Vector2(0.108, 0.315), Vector2(0.070, 0.352), Vector2(-0.070, 0.352), Vector2(-0.108, 0.315)], PANEL, 0.03, 0.001)
 	tube(st, [q * Vector3(-0.108 * s, -0.36, 0.0), q * Vector3(-0.108 * s, 0.315, 0.0)], 0.008, RAIL, 8)          # the rounded inner edge
 	return q
@@ -136,7 +136,7 @@ func _left():
 	for i in 3: put(["light nav", "light strobe", "light beacon"][i], "toggle", q, -0.054 + 0.054 * i, -0.155, {capy = 0.030})
 
 func _right():
-	var q := _shelf(1.0); module(q, 0, 0.150, 0.196, 0.225, FACE); module(q, 0, -0.085, 0.196, 0.200, FACE); module(q, 0, -0.280, 0.196, 0.140, FACE); breakers(q, 0, -0.280, 7, 4); word(q, -0.03, 0.245, "SIDESTICK", 0.0085); word(q, 0.0, 0.005, "ELEC  PANEL", 0.0085); word(q, 0.0, -0.205, "ECM  .  ENVIRONMENT", 0.0075)
+	var q := _shelf(1.0); module(q, -0.022, 0.150, 0.150, 0.225, FACE); module(q, -0.022, -0.085, 0.150, 0.200, FACE); module(q, 0, -0.280, 0.196, 0.140, FACE); breakers(q, 0, -0.280, 7, 4); word(q, -0.03, 0.245, "SIDESTICK", 0.0085); word(q, 0.0, 0.005, "ELEC  PANEL", 0.0085); word(q, 0.0, -0.205, "ECM  .  ENVIRONMENT", 0.0075)
 	put("battery", "toggle", q, -0.060, -0.040, {cap = "MAIN PWR", col = YEL}); put("engine 0", "toggle", q, 0.000, -0.040, {cap = "JFS START", col = RED}); put("light cabin", "toggle", q, 0.060, -0.040, {cap = "CONSOLE LT"})
 	for i in 4: st.rod(q * Vector3(-0.060 + 0.040 * i, -0.140, 0.0), q * Vector3(-0.060 + 0.040 * i, -0.140, 0.010), 0.011, 14, GRIP); word(q, 0, -0.165, "AVIONICS  POWER", 0.0075)
 	# the little side stick, sitting on the console, and the armrest behind it
@@ -145,7 +145,7 @@ func _right():
 	k.pillow(Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(-0.009, 0.148, -0.018)), Vector3(0.050, 0.050, 0.056), GRIP, 0.6); k.pillow(Transform3D(Basis(), Vector3(-0.002, 0.032, 0.008)), Vector3(0.058, 0.014, 0.052), GRIP, 0.4)
 	k.rod(Vector3(-0.022, 0.168, -0.012), Vector3(-0.026, 0.180, -0.008), 0.006, 10, RED); k.pillow(Transform3D(Basis(), Vector3(0.004, 0.174, -0.016)), Vector3(0.016, 0.010, 0.016), PALE, 0.7); k.box(Transform3D(Basis(), Vector3(-0.008, 0.112, -0.038)), Vector3(0.010, 0.030, 0.012), STEEL)
 	yoke(Vector3(0.285, -0.425, -0.300), k)
-	st.pillow(Transform3D(Basis(), Vector3(0.392, -0.400, -0.085)), Vector3(0.070, 0.034, 0.24), Color(0.030, 0.030, 0.033, 0.7), 0.4); st.rod(Vector3(0.40, -0.45, -0.08), Vector3(0.40, -0.41, -0.08), 0.014, 8, STEEL)
+	st.pillow(Transform3D(Basis(), Vector3(0.400, -0.400, -0.085)), Vector3(0.060, 0.034, 0.24), Color(0.030, 0.030, 0.033, 0.7), 0.4); st.rod(Vector3(0.426, -0.49, -0.08), Vector3(0.412, -0.41, -0.08), 0.014, 8, STEEL)
 
 ## The reclined ACES II seat with olive cushions, the headrest box with its parachute and the yellow and black pull handle.
 func _seating():
@@ -177,7 +177,7 @@ func _walls():
 	for z in [-0.40, -0.24]: st.rod(Vector3(-0.442, -0.232, z), Vector3(-0.408, -0.238, z), 0.010, 10, metal)
 	tube(st, [Vector3(-0.408, -0.238, -0.42), Vector3(-0.404, -0.238, -0.32), Vector3(-0.408, -0.238, -0.22)], 0.008, metal, 8); st.rod(Vector3(-0.406, -0.238, -0.37), Vector3(-0.406, -0.238, -0.27), 0.015, 14, YEL)
 	# the armrest on the left, and the oxygen connector with its ribbed hose going to the mask
-	st.pillow(Transform3D(Basis(), Vector3(-0.398, -0.405, 0.075)), Vector3(0.070, 0.034, 0.22), Color(0.030, 0.030, 0.033, 0.7), 0.4); st.rod(Vector3(-0.41, -0.455, 0.08), Vector3(-0.41, -0.41, 0.08), 0.014, 8, STEEL)
+	st.pillow(Transform3D(Basis(), Vector3(-0.398, -0.405, 0.075)), Vector3(0.070, 0.034, 0.22), Color(0.030, 0.030, 0.033, 0.7), 0.4); st.rod(Vector3(-0.438, -0.50, 0.08), Vector3(-0.428, -0.41, 0.08), 0.014, 8, STEEL)
 	st.pillow(Transform3D(Basis(), Vector3(-0.432, -0.325, 0.27)), Vector3(0.034, 0.070, 0.085), Color(0.10, 0.11, 0.07, 0.9), 0.25); st.rod(Vector3(-0.420, -0.325, 0.27), Vector3(-0.388, -0.325, 0.27), 0.022, 16, metal)
 	var hose := [Vector3(-0.388, -0.325, 0.27), Vector3(-0.350, -0.330, 0.265), Vector3(-0.305, -0.375, 0.27), Vector3(-0.245, -0.415, 0.31), Vector3(-0.18, -0.40, 0.35)]
 	pipe(hose, 0.014, Color(0.055, 0.075, 0.045, 0.6), 10)

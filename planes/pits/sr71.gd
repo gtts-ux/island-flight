@@ -105,7 +105,7 @@ func _panel():
 	t.rod(Vector3(-0.024, 0, 0.032), Vector3(0.024, 0, 0.032), 0.0090, 12, Color(0.82, 0.60, 0.02, 0.4)); t.rod(Vector3(0, 0, 0.018), Vector3(0, 0, 0.034), 0.0095, 12, Color(0.82, 0.60, 0.02, 0.4))
 	for k in [-0.014, 0.014]: t.rod(Vector3(k - 0.004, 0, 0.032), Vector3(k + 0.004, 0, 0.032), 0.0095, 12, BLACK)
 	put("chute", "pull", p, -0.166, -0.122, {sh = t, capy = -0.024})
-	module(p, -0.295, -0.298, 0.064, 0.118, FACE, false)
+	module(p, -0.280, -0.305, 0.048, 0.104, FACE, false)
 	var g := stalk(0.052, Vector3(0.004, 0.004, 0.004), STEEL); g.pillow(Transform3D(Basis(), Vector3(0, 0, 0.062)), Vector3(0.020, 0.038, 0.038), PALE, 0.8)
 	put("gear", "lever", p, -0.297, -0.295, {sh = g, a = [22, -22], slot = false, capy = -0.050}); plate(p, -0.297, -0.295, 0.010, 0.072, BLACK, 0.0026, 0.002)
 	gear_lamps(p, -0.262, -0.222, [Vector2(0, 0.014), Vector2(-0.013, 0), Vector2(0.013, 0)], 0.010)

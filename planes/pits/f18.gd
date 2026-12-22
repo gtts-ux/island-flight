@@ -54,7 +54,7 @@ func _tub():
 	for s in [-1.0, 1.0]:
 		for z in [[0.40, 0.90], [1.90, 2.17]]: st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.485 * s, -0.215, z[0]), Vector3(0.480 * s, -0.200, z[1]), Vector3(0.245 * s, -0.200, z[1])], PANEL, Vector3.UP); st.quad([Vector3(0.245 * s, -0.215, z[0]), Vector3(0.245 * s, -0.200, z[1]), Vector3(0.245 * s, -0.50, z[1]), Vector3(0.245 * s, -0.50, z[0])], BODY.darkened(0.3), Vector3(-s, 0, 0))
 	for s in [-1.0, 1.0]:          # the boxes on the shelves between the two seats
-		var q := panel(Vector3(0.362 * s, -0.210, 0.66), -89); module(q, 0, 0.03, 0.17, 0.20, FACE.darkened(0.2)); module(q, 0, -0.14, 0.17, 0.10, FACE.darkened(0.4)); breakers(q, 0, -0.14, 6, 2)
+		var q := panel(Vector3(0.362 * s, -0.195, 0.66), -91.7); plate(q, 0, -0.04, 0.17, 0.32, BODY.darkened(0.3), 0.0, 0.04); module(q, 0, 0.03, 0.17, 0.20, FACE.darkened(0.2)); module(q, 0, -0.14, 0.17, 0.10, FACE.darkened(0.4)); breakers(q, 0, -0.14, 6, 2)
 		for k in 2: st.rod(q * Vector3(-0.04 + 0.08 * k, 0.05, 0.0), q * Vector3(-0.04 + 0.08 * k, 0.05, 0.016), 0.014, 14, GRIP)
 		pipe([Vector3(0.43 * s, -0.20, 0.45), Vector3(0.40 * s, -0.18, 0.60), Vector3(0.42 * s, -0.20, 0.88)], 0.012, BLACK, 8)
 	walls = [[Vector3(-2, -2, -1.2), Vector3(-0.482, -0.20, END)], [Vector3(0.482, -2, -1.2), Vector3(2, -0.20, END)], [Vector3(-0.34, -0.48, -1.2), Vector3(0.34, -0.175, -0.64)], [Vector3(-0.34, -0.48, 0.90), Vector3(0.34, -0.175, 1.00)], [Vector3(-1, -2, END), Vector3(1, -0.18, END + 0.2)]]
@@ -104,12 +104,12 @@ func _panel():
 	for i in 4: gauge(p, -0.186 + 0.042 * (i % 2), -0.247 - 0.034 * (i / 2), 0.0140, ["n1 0", "n1 1", "egt 0", "ff 1"][i])
 	for i in 4: gauge(p, 0.140 + 0.052 * (i % 2), -0.240 - 0.050 * (i / 2), 0.0215, ["hor", "spd", "vs", "alt"][i])
 	# wheels lever with its white wheel, catapult and brake on the left, the striped hook handle far right
-	module(p, -0.300, -0.215, 0.092, 0.160, FACE)
+	module(p, -0.300, -0.238, 0.092, 0.088, FACE)
 	var g := stalk(0.060, Vector3(0.004, 0.004, 0.004), STEEL); g.rod(Vector3(-0.011, 0, 0.068), Vector3(0.011, 0, 0.068), 0.022, 20, IVORY); g.rod(Vector3(-0.0125, 0, 0.068), Vector3(0.0125, 0, 0.068), 0.010, 14, STEEL)
 	put("gear", "lever", p, -0.318, -0.218, {sh = g, a = [24, -24], capy = -0.070}); gear_lamps(p, -0.276, -0.170, [Vector2(0, 0.015), Vector2(0, 0), Vector2(0, -0.015)], 0.011)
 	put("launch", "button", p, -0.272, -0.262, {w = 0.028, h = 0.020, capy = -0.019, caph = 0.0065})
 	put("park", "pull", p, -0.236, -0.275, {r = 0.013, capy = -0.026, caph = 0.0065})
-	module(p, 0.300, -0.210, 0.090, 0.165, FACE)
+	module(p, 0.300, -0.238, 0.090, 0.088, FACE)
 	var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.032)), Vector3(0.010, 0.012, 0.064), STEEL)
 	for i in 6: h.rod(Vector3(-0.030 + 0.010 * i, 0, 0.070), Vector3(-0.020 + 0.010 * i, 0, 0.070), 0.0095, 14, Color(0.80, 0.58, 0.03, 0.4) if i % 2 == 0 else BLACK)
 	put("hook", "lever", p, 0.300, -0.215, {sh = h, a = [-24, 24], cap = "HOOK", capy = -0.072})
@@ -127,7 +127,7 @@ func _hud():
 
 func _shelf(s: float) -> Transform3D:
 	var q := panel(Vector3(0.343 * s, -0.465, -0.130), -86)
-	st.box(Transform3D(Basis(), Vector3(0.355 * s, -0.805, -0.045)), Vector3(0.225, 0.64, 0.74), BODY.darkened(0.2))
+	st.box(Transform3D(q.basis, q * Vector3(0.012 * s, -0.085, -0.332)), Vector3(0.225, 0.74, 0.64), BODY.darkened(0.2))
 	cutout(q, rounded(0, 0, 0.215, 0.660, 0.020), PANEL, 0.03, 0.001)
 	pipe([q * Vector3(-0.112 * s, -0.32, 0.004), q * Vector3(-0.112 * s, 0.32, 0.004)], 0.007, RAIL, 8)
 	return q
@@ -223,7 +223,6 @@ func _back_cockpit():
 	st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 0.055, 0.615 + AFT)), Vector3(0.19, 0.10, 0.10), KEY, 0.35)          # the light head pad of the second seat
 	for s in [-1.0, 1.0]:
 		var x: float = 0.343 * s
-		st.box(Transform3D(Basis(), Vector3(0.355 * s, -0.805, 1.45)), Vector3(0.225, 0.64, 0.80), BODY.darkened(0.2))
-		var q := panel(Vector3(x, -0.465, 1.45), -86); cutout(q, rounded(0, 0, 0.215, 0.76, 0.02), PANEL, 0.03, 0.001); module(q, 0, 0.0, 0.19, 0.22, FACE); module(q, 0, -0.23, 0.19, 0.18, FACE); breakers(q, 0, -0.23, 7, 4)
+		var q := panel(Vector3(x, -0.465, 1.45), -86); st.box(Transform3D(q.basis, q * Vector3(0.012 * s, 0.0, -0.332)), Vector3(0.225, 0.80, 0.64), BODY.darkened(0.2)); cutout(q, rounded(0, 0, 0.215, 0.76, 0.02), PANEL, 0.03, 0.001); module(q, 0, 0.0, 0.19, 0.22, FACE); module(q, 0, -0.23, 0.19, 0.18, FACE); breakers(q, 0, -0.23, 7, 4)
 		st.rod(Vector3(x, -0.46, 1.20), Vector3(x, -0.40, 1.19), 0.022, 12, GRIP); st.pillow(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(x, -0.365, 1.18)), Vector3(0.050, 0.085, 0.055), GRIP, 0.6); st.rod(Vector3(x, -0.325, 1.175), Vector3(x, -0.313, 1.17), 0.008, 8, RED)
 	var k := _stick().node(mat); k.position = Vector3(0, -0.765, -0.375 + AFT); add_child(k); st.rod(Vector3(0, -1.12, -0.375 + AFT), Vector3(0, -0.76, -0.375 + AFT), 0.028, 12, BODY)
