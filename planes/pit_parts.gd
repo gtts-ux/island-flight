@@ -25,11 +25,15 @@ func post(a: Vector3, b: Vector3, rad: float, col: Color, seg := 12): st.rod(a, 
 func screw(t: Transform3D, x: float, y: float, z := 0.0, rad := 0.0034):
 	st.rod(t * Vector3(x, y, z - 0.001), t * Vector3(x, y, z + 0.0012), rad, 8, STEEL, rad * 0.8); st.box(t * Transform3D(Basis(Vector3.BACK, x * 91.0 + y * 57.0), Vector3(x, y, z + 0.0012)), Vector3(rad * 1.5, 0.0007, 0.0004), BLACK)
 ## Separate panel with a dark joint around it and screws in the corners.
+var flats := []                       # [name, transform, corners] of every plate, vent and row of breakers: the test looks whether a wall cuts through one
+func _flat(what: String, t: Transform3D, x: float, y: float, w: float, h: float): flats.append([what, t, [Vector2(x - w, y - h), Vector2(x + w, y - h), Vector2(x + w, y + h), Vector2(x - w, y + h)]])
 func module(t: Transform3D, x: float, y: float, w: float, h: float, col: Color, screws := true):
+	_flat("plate", t, x, y, w * 0.5 - 0.002, h * 0.5 - 0.002)
 	plate(t, x, y, w + 0.005, h + 0.005, BLACK, 0.0004, 0.002); plate(t, x, y, w, h, col, 0.0009, 0.002)
 	if screws:
 		for k in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: screw(t, x + k[0] * (w * 0.5 - 0.0075), y + k[1] * (h * 0.5 - 0.0075), 0.0009)
 func breakers(t: Transform3D, x: float, y: float, cols: int, rows: int, dx := 0.020, dy := 0.024):
+	_flat("breakers", t, x, y, (cols - 1) * 0.5 * dx, (rows - 1) * 0.5 * dy)
 	for j in rows:
 		for i in cols:
 			if (i * 7 + j * 5) % 11 == 3: continue
@@ -66,6 +70,7 @@ func dial(t: Transform3D, x: float, y: float, rad: float, i: int):
 	st.grid(rows, true, DARK.lightened(0.06), t.basis.z)
 
 func vent(t: Transform3D, x: float, y: float):
+	_flat("vent", t, x, y, 0.036, 0.036)
 	var rows := []
 	for q in [[0.050, 0.001], [0.049, 0.010], [0.044, 0.013], [0.038, 0.011], [0.037, 0.002]]:
 		var row := []
