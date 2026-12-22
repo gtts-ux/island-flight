@@ -212,12 +212,10 @@ func _cabin():
 	for x in [CX - 0.54, CX + 0.54]:
 		_chair(x, 1.06, 1.0); _chair(x, 2.40, -1.0)
 		st.box(Transform3D(Basis(), Vector3(x, -0.57, 1.73)), Vector3(0.36, 0.025, 0.30), WOOD); st.rod(Vector3(x, -0.58, 1.73), Vector3(x, FLOOR, 1.73), 0.022, 10, STEEL)
-	# the last wall with a round port: the tail shows through it
-	var x0 := CX - 0.18; var x1 := CX + 0.18
+	# the last wall, with the door to the tail
 	for k in [-1.0, 1.0]: st.box(Transform3D(Basis(), Vector3(CX + k * 0.50, -0.35, BACK)), Vector3(0.64, 1.72, 0.02), LINING)
 	st.box(Transform3D(Basis(), Vector3(CX, -0.67, BACK)), Vector3(0.36, 1.08, 0.02), LINING); st.box(Transform3D(Basis(), Vector3(CX, 0.45, BACK)), Vector3(0.36, 0.23, 0.02), LINING)
-	window([Vector3(x0, -0.13, BACK - 0.012), Vector3(x1, -0.13, BACK - 0.012), Vector3(x1, 0.335, BACK - 0.012), Vector3(x0, 0.335, BACK - 0.012)], {col = WOOD, w = 0.034, r = 0.13, d = 0.016})
-	var d := panel(Vector3(CX, -0.62, BACK - 0.012), 0, 180); module(d, 0, 0, 0.46, 0.80, WALL); st.rod(d * Vector3(0.17, 0.06, 0.0), d * Vector3(0.17, 0.06, 0.05), 0.022, 14, Color(0.60, 0.45, 0.12, 0.8))
+	var d := panel(Vector3(CX, -0.62, BACK - 0.012), 0, 180); module(d, 0, 0.29, 0.46, 1.38, WALL); cutout(d, rounded(0, 0.70, 0.30, 0.42, 0.05), WOOD, 0.010, 0.006); cutout(d, rounded(0, 0.70, 0.262, 0.382, 0.04), WALL, 0.003, 0.008); st.rod(d * Vector3(0.17, 0.06, 0.0), d * Vector3(0.17, 0.06, 0.05), 0.022, 14, Color(0.60, 0.45, 0.12, 0.8))
 ## A club chair. to: +1 it faces the back of the plane, -1 it faces forward. z: its back.
 func _chair(x: float, z: float, to: float):
 	var at := func(y: float, dz: float) -> Vector3: return Vector3(x, y, z + to * dz)

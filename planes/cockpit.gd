@@ -66,7 +66,8 @@ static func flow(normal: Vector3, speed: float, at := Vector3.ZERO) -> Vector3:
 	var nn := normal.normalized(); if at == Vector3.ZERO: at = -nn
 	var side := -1.0 if at.x < 0.0 else 1.0; var out := Vector3(-at.z * side, 0.0, absf(at.x)) if at.z < 0.0 else Vector3.BACK          # the way round, away from the nose
 	var fall := Vector3.DOWN + nn * nn.y; var along := nn.cross(Vector3.UP)
-	if along.length() < 0.05: along = out - nn * out.dot(nn)          # a pane lying flat: nothing runs, the wind still pushes
+	var push := out - nn * out.dot(nn)
+	if push.y <= 0.0 and absf(nn.y) > 0.7 and push.length() > 0.05 or along.length() < 0.05: along = push          # glass lying nearly flat: the wind takes the drops straight along
 	if along.dot(out) < 0.0: along = -along
 	along = along.normalized(); var down := fall.normalized() if fall.length() > 0.05 else Vector3.ZERO; var k := windblown(speed)
 	return (down * (1.0 - k + 0.18 * k) + along * k).normalized()
