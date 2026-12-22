@@ -7,7 +7,7 @@ const FLOOR := -1.20; const BACK := 2.05
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.10, 0.02, -0.06), Vector3(0.30, 0.05, -0.05)]
-	lo = Vector3(-0.42, -1.25, -1.10); hi = Vector3(1.02, 0.42, BACK + 0.05); wear = 1.1
+	lo = Vector3(-0.42, -1.25, -1.10); hi = Vector3(1.02, 0.42, BACK + 0.05); wear = 0.55; screen_look = "old"
 
 func layout():
 	_shell(); _panel(); _controls(); _cabin()
@@ -49,6 +49,8 @@ func _panel():
 	tube(st, range(13).map(func(i): var x: float = -0.60 + 0.10 * i; return p * Vector3(x, arch.call(x) + 0.006, 0.016)), 0.017, Color(0.030, 0.030, 0.032, 0.7), 10)
 	var rows := [[], []]; for i in 19: var t := i / 18.0; var x := -0.612 + 1.224 * t; rows[0].append(p * Vector3(x, arch.call(x), -0.002)); rows[1].append(Vector3(-0.292, -0.142, -0.66).lerp(Vector3(CX, -0.102, -1.00), t * 2.0) if t <= 0.5 else Vector3(CX, -0.102, -1.00).lerp(Vector3(2.0 * CX + 0.292, -0.142, -0.66), t * 2.0 - 1.0))
 	sheet(rows, Color(0.034, 0.034, 0.036, 0.7), Vector3.UP)
+	# the compass hangs on the post between the two front panes
+	var k := panel(Vector3(CX - 0.012, 0.085, -0.735), -4, 14); st.rod(k * Vector3(0, 0, -0.050), k * Vector3(0, 0, -0.004), 0.036, 24, Color(0.022, 0.022, 0.024, 0.4)); st.rod(k * Vector3(0, 0, -0.10), k * Vector3(0, 0, -0.045), 0.010, 10, STEEL); gauge(k, 0, 0, 0.030, "hdg")
 	# in front of the pilot: the six flight instruments on their own plate, a clock and the warning light beside them
 	module(p, -0.330, -0.158, 0.300, 0.212, PANEL.lightened(0.05))
 	for i in 6: gauge(p, -0.426 + 0.096 * (i % 3), -0.108 - 0.100 * (i / 3), 0.0385, ["spd", "hor", "alt", "turn", "hdg", "vs"][i])
