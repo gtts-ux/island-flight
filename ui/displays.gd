@@ -148,11 +148,10 @@ func _map():
 		var mid := Vector2.ZERO
 		for j in Map.lanes(i): var a := Map.to_world(i, -1500, j * Map.LANE); var b := Map.to_world(i, 1500, j * Map.LANE); var A := (Vector2(a.x, a.z) - at) * k + c; var B := (Vector2(b.x, b.z) - at) * k + c; draw_line(A, B, Color.WHITE, 4.0 if j == 0 else 2.5); if j == 0: mid = (A + B) * 0.5
 		txt(mid + Vector2(0, -11), Map.ISLANDS[i].code, 18, col, 1, true)
+	if m.regions: _map_weather(at, k, c)
 	if m.others.tr:
 		for o in m.others.tr.all:
-			var P := (Vector2(o.pos.x, o.pos.z) - at) * k + c; if not Rect2(Vector2.ZERO, size).grow(10).has_point(P): continue
-			lines([P + Vector2(0, -8), P + Vector2(7, 0), P + Vector2(7, 0), P + Vector2(0, 8), P + Vector2(0, 8), P + Vector2(-7, 0), P + Vector2(-7, 0), P + Vector2(0, -8)], Color.WHITE, 2.0)
-			if o.phase == "fly": txt(P + Vector2(11, 5), "%+d" % roundi((o.pos.y - f.pos.y) * (1.0 if Settings.d.metric else 3.2808) / 100.0), 15)
+			_other(o, (Vector2(o.pos.x, o.pos.z) - at) * k + c, c, at)
 	var h := deg_to_rad(f.heading())          # our plane, seen from above
 	for q in [[[0, -17], [3, -9], [-3, -9]], [[3, -9], [2, 15], [-2, 15], [-3, -9]], [[2, -4], [15, 5], [15, 8], [2, 5]], [[-2, -4], [-15, 5], [-15, 8], [-2, 5]], [[0, 10], [6, 15], [6, 17], [0, 15]], [[0, 10], [-6, 15], [-6, 17], [0, 15]]]:
 		shape(q.map(func(e): return c + Vector2(e[0], e[1]).rotated(h)), Kit.AMBER)
@@ -162,6 +161,33 @@ func _map():
 	if p and p.mode == "route" and p.to == dest and p.end != 0.0: e = p.end; lane = 0.0          # the runway the autopilot is flying to, not the one the nose points at
 	draw_rect(Rect2(0, size.y - 58, size.x, 58), Color(Kit.GLASS, 0.88)); txt(Vector2(10, size.y - 34), Map.ISLANDS[dest].name, 21, Kit.CYAN, 0, true); txt(Vector2(10, size.y - 11), Map.runway_name(dest, e, lane), 18, Kit.DIM)
 	txt(Vector2(size.x - 10, size.y - 34), "%.1f km" % (far / 1000.0) if Settings.d.metric else "%.1f nm" % (far / 1852.0), 21, Kit.INK, 2, true); var v := Vector2(f.vel.x, f.vel.z).length(); if v > 40.0: txt(Vector2(size.x - 10, size.y - 11), "%d:%02d to go" % [int(far / v) / 60, int(far / v) % 60], 18, Kit.DIM, 2)
+
+## Another plane: its shape from above, pointing where it flies, its type, and its height above or below us in hundreds
+## of feet (or metres). Airliners are white, fighters red. One beyond the map's edge is an arrow there with its distance.
+const JETS := {"b737": 1.0, "e190": 0.9, "crj100": 0.8, "b747": 1.35, "a380": 1.45, "conc": 1.1}
+func _other(o, P: Vector2, c: Vector2, at: Vector2):
+	var jet: bool = not JETS.has(o.id); var col := Color(1.0, 0.42, 0.34) if jet else Color.WHITE; var edge := size.x * 0.5 - 16.0; var in_air: bool = o.phase != "taxi" and o.phase != "deck" and o.phase != "wait"
+	if P.distance_to(c) > edge or P.y > size.y - 64.0 or P.y < 40.0:
+		if not in_air: return
+		var d := (P - c).normalized(); var e := c + d * minf(edge, minf((size.y - 72.0 - c.y) / d.y if d.y > 0.01 else 1e9, (c.y - 46.0) / -d.y if d.y < -0.01 else 1e9)); var s := Vector2(-d.y, d.x)
+		shape([e + d * 9, e - d * 5 + s * 7, e - d * 5 - s * 7], col); txt(e - d * 20 + Vector2(0, 5), "%d" % roundi(Vector2(o.pos.x, o.pos.z).distance_to(at) / (1000.0 if Settings.d.metric else 1852.0)), 14, col, 1); return
+	var fw: Vector3 = o.q * Vector3.FORWARD; var h := atan2(fw.x, -fw.z); var K: float = 0.78 * JETS.get(o.id, 0.8) * (1.0 if in_air else 0.7)
+	var parts := [[[0, -14], [5, 4], [-5, 4]], [[5, 4], [5, 10], [-5, 10], [-5, 4]], [[0, -4], [11, 8], [-11, 8]]] if jet else [[[0, -17], [3, -9], [-3, -9]], [[3, -9], [2, 15], [-2, 15], [-3, -9]], [[2, -4], [15, 5], [15, 8], [2, 5]], [[-2, -4], [-15, 5], [-15, 8], [-2, 5]], [[0, 10], [6, 15], [6, 17], [0, 15]], [[0, 10], [-6, 15], [-6, 17], [0, 15]]]
+	for back in [true, false]:          # a dark rim first, so it stands out over land
+		for q in parts: shape(q.map(func(e): return P + (Vector2(e[0], e[1]) * K * (1.25 if back else 1.0)).rotated(h)), Kit.GLASS if back else col)
+	if not in_air: return
+	txt(P + Vector2(15, -1), Specs.ALL[o.id].short, 15, col, 0, true); txt(P + Vector2(15, 14), "%+d" % roundi((o.pos.y - f.pos.y) * (1.0 if Settings.d.metric else 3.2808) / 100.0), 14, col)
+## Rain and storms as shaded rounds over their island, a tornado as a red whirl.
+func _map_weather(at: Vector2, k: float, c: Vector2):
+	for i in m.regions.places.size():
+		var p = m.regions.places[i]; var W := (Vector2(Map.ISLANDS[i].center) - at) * k + c; var r: float = Regions.radius(i) * k
+		if p.kind in ["Rain", "Storm", "Tornado"] and W.distance_to(c) < r + size.x: draw_circle(W, r, Color(0.25, 0.65, 0.35, 0.20) if p.kind == "Rain" else Color(0.95, 0.65, 0.10, 0.20))
+		if p.kind != "Tornado": continue
+		var T: Vector2 = (p.funnel - at) * k + c; var red := Color(1.0, 0.16, 0.12); draw_circle(T, maxf(Regions.CORE * 4.0 * k, 11.0), Color(red, 0.35))
+		var ln := PackedVector2Array()
+		for a in 2:
+			for j in 10: for z in [j, j + 1]: ln.append(T + Vector2.from_angle(a * PI + z * 0.42 + Time.get_ticks_msec() * 0.003) * (2.0 + z * 1.1))
+		lines(ln, red, 2.5)
 
 # ---- engines and systems
 func _eng():

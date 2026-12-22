@@ -52,6 +52,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Easy / Realistic | M | |
 | Hide instruments | H | |
 | Weather: clear, rain, storm | P | |
+| Map range | O | |
 | Watch the replay, after landing or a crash | L | |
 | Restart / pause | R / Esc | Back / Start |
 

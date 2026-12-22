@@ -31,7 +31,9 @@ func _ready():
 	splash_fx = _particles(Color(1, 1, 1, 0.7), 70, 1.8, 22.0, 5.0); splash_fx.gravity = Vector3(0, -9.0, 0); splash_fx.spread = 55.0; splash_fx.damping_min = 0.0; splash_fx.damping_max = 4.0
 	sparks = _particles(Color(1.0, 0.75, 0.3, 1.0), 40, 0.5, 9.0, 0.35, true); sparks.one_shot = false; sparks.explosiveness = 0.0; sparks.spread = 60.0; sparks.gravity = Vector3(0, -9.0, 0); sparks.damping_min = 0.0; sparks.damping_max = 0.0
 	dmg = DamageLevel.new(); add_child(dmg); dmg.setup(_particles)
-	funnel = _funnel(); add_child(funnel)
+	DamageLevel.ragged(fire, true, 0.5); DamageLevel.ragged(boom, false, 0.30)
+	dmg.splash.connect(_splash); dmg.bang.connect(func(): snd.one("crash", 0); shake = 1.0)
+	isles = IslandSky.new(); add_child(isles); isles.setup(world)
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
 	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
@@ -146,7 +148,7 @@ func spawn():
 	if s.get("liv", false): model.set_livery(d.livery)
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; f.gusts = Gusts.new(randi()); hud.dest = to; home = i
 	pax.board(f, d.plane, job.def.get("cargo", 0.0) if job else 0.0); s = f.s          # heavier with people and freight on board
-	atc.reset(d.start != "Runway"); dmg.reset(); wx_at = -1
+	atc.reset(d.start != "Runway"); dmg.reset(); isles.reset(); wx_at = -1; torn = 0.0; warned_t = 0.0
 	if Settings.d.regional and job == null: regions = Regions.new(randi()); regions.reset(i if d.start == "Runway" else to, d.weather)
 	else: regions = null
 	match d.start:
@@ -179,7 +181,7 @@ var pax := Passengers.new()      # the people and freight on board
 var atc := Atc.new()             # the tower's clearances
 var regions: Regions             # weather of its own over each island; null when switched off or in a mission
 var dmg: DamageLevel             # how much a crash shows, from the graphics quality
-var atc_btn: Button; var funnel: MeshInstance3D; var wx_at := -1
+var atc_btn: Button; var isles: IslandSky; var wx_at := -1
 var job: Missions                # the mission being flown, or null
 var free_land: Missions          # in free flight: rates the landing, the same way the missions do
 func mission(i: int): job = Missions.new(i); start()
@@ -432,6 +434,8 @@ func _unhandled_input(e: InputEvent):
 	if state != FLY: return
 	if e.is_action_pressed("stand"): stand(); return
 	if e.is_action_pressed("weather"): next_weather(); return
+	if e.is_action_pressed("map"):          # near, normal, the neighbouring islands, the whole world
+		var r := [6000.0, 14000.0, 30000.0, 70000.0].filter(func(x): return x > map_range + 1.0); map_range = r[0] if r.size() else 6000.0; hud.say("Map: %d km" % int(map_range / 1000), 1.5); return
 	if e.is_action_pressed("replay"):
 		if f.contact > 0 and f.V < 30.0: replay()
 		else: hud.say("Land first, or pause and choose Watch replay", 3)
@@ -468,25 +472,45 @@ func _ask_atc():
 func _weather(dt: float):
 	if regions == null: f.gusts.power = sky.bumps(); f.gusts.steady = Vector3.ZERO; return
 	regions.update(dt, Settings.d.weather_pace)
-	f.gusts.steady = regions.wind_at(f.pos); f.gusts.power = regions.bumps_at(f.pos.x, f.pos.z)
-	var i := Map.place_at(f.pos.x, f.pos.z); var look_k: String = Regions.LOOK[regions.places[i].kind]
+	f.gusts.steady = regions.wind_at(f.pos); f.gusts.power = regions.bumps_at(f.pos)
+	var i := Map.place_at(f.pos.x, f.pos.z)
+	# the grey sky and the rain begin where the clouds over the place stand; between the islands it is clear
+	var d := Vector2(f.pos.x, f.pos.z).distance_to(Map.ISLANDS[i].center); in_sky = d < Regions.radius(i) + (600.0 if in_sky and wx_at == i else 0.0)
+	var look_k: String = Regions.LOOK[regions.places[i].kind] if in_sky else "Clear"
 	if sky.kind != look_k: sky.choose(look_k, wx_at == -1)
 	if (i != wx_at and wx_at != -1) or regions.changed == i: hud.say(regions.report(i), 5)      # not at the start: the weather there was picked in the menu
 	wx_at = i
-## A grey funnel where a tornado is, the nearest one within 40 km.
-func _funnel() -> MeshInstance3D:
-	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 520.0; c.bottom_radius = 70.0; c.height = 1900.0; c.radial_segments = 24; c.cap_top = false; c.cap_bottom = false
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.32, 0.33, 0.35, 0.72); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.roughness = 1.0
-	c.material = mt; m.mesh = c; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visible = false; return m
-func _show_funnel(dt: float):
-	funnel.visible = false
-	if regions == null: return
-	var best := 40000.0
-	for p in regions.places:
-		if p.kind != "Tornado": continue
-		var d := p.funnel.distance_to(Vector2(cam.position.x, cam.position.z))
-		if d < best: best = d; funnel.visible = true; funnel.position = Vector3(p.funnel.x, maxf(Map.height(p.funnel.x, p.funnel.y), 0.0) + 950.0, p.funnel.y)
-	funnel.rotate_y(dt * 1.6)
+## A tornado close by: a warning far out, the autopilot lets go near it, and inside its grip the plane comes apart:
+## first the wing tips, then engines, tail and more wing. The longer in it, the less is left.
+var torn := 0.0; var warned_t := 0.0; var in_sky := false
+func _tornado(dt: float):
+	warned_t = maxf(warned_t - dt, 0.0); torn = maxf(torn - dt * 0.15, 0.0)
+	if regions == null or f.crashed != "" or f.wreck != "": return
+	var t := regions.tornado(f.pos.x, f.pos.z)
+	if t.is_empty() or f.contact > 0 or f.agl < 15.0 or f.pos.y > Regions.TOP: return
+	var to := Vector2(t[1].x - f.pos.x, t[1].y - f.pos.z); var closing := to.normalized().dot(Vector2(f.vel.x, f.vel.z)) > 20.0
+	if t[0] < 9000.0 and closing and warned_t == 0.0:
+		warned_t = 12.0; hud.say("TORNADO %s, bearing %03d. TURN AWAY" % ["%.1f km" % (t[0] / 1000.0) if Settings.d.metric else "%.1f nm" % (t[0] / 1852.0), roundi(fposmod(rad_to_deg(atan2(to.x, -to.y)), 360.0)) % 360], 5); snd.one("beep", -6)
+	if pilot and t[0] < 1800.0: _ap_off("the tornado is too strong for it")
+	var g := regions.grip(f.pos)
+	if g > 0.05: shake = maxf(shake, 1.8 * g)
+	if g < 0.35: return
+	torn += dt * g * 1.15
+	if torn < 0.7: return
+	var side := 0 if f.cut[0] > f.cut[1] or f.cut[0] == f.cut[1] and randf() < 0.5 else 1
+	var can := []          # what can still go
+	if f.cut[side] > 0.35: can.append("wing"); can.append("wing")
+	for i in f.lost.size(): if not f.lost[i] and absf(f.s.engines[i]) > 1.0: can.append("engine"); break
+	if f.tail_ok > 0.5 and f.cut[side] < 0.75: can.append("tail")
+	if f.fin_ok > 0.5 and f.cut[side] < 0.99: can.append("fin")
+	if can.is_empty(): return
+	torn = 0.0
+	match can[randi() % can.size()]:
+		"wing": f._break_wing(side, f.cut[side] - randf_range(0.18, 0.34), f.tip_at(side), false)
+		"engine":
+			var on_ := range(f.lost.size()).filter(func(i): return not f.lost[i]); var i: int = on_[randi() % on_.size()]; f._tear(i, f.pos + f.q * Vector3(f.s.engines[i], -1.5, 0.0))
+		"tail": f.tail_ok = 0.0; f._ev({t = "tail", at = f.pos, water = false})
+		"fin": f.fin_ok = 0.0; f._ev({t = "fin", at = f.pos, water = false})
 
 func _physics_process(dt: float):
 	if get_tree().paused or state != FLY: return
@@ -520,7 +544,7 @@ func _physics_process(dt: float):
 		if not f.s.fbw and not assist.easy: assist.trim = clampf(assist.trim + Input.get_axis("trim_down", "trim_up") * dt * 0.08, -0.5, 0.5)
 		assist.update(f, stick.x, stick.y, stick.z, dt)
 	var held_by := f.wire > 0.0; var rest := f.cat
-	_weather(dt)
+	_weather(dt); _tornado(dt)
 	f.step(dt); pax.update(f, dt, f.gusts.power)
 	var tower_says := atc.update(f, others.tr, dt); if tower_says != "": hud.say(tower_says, 5); if others.tr and others.tr.hit(f): f._crash("Hit another plane")
 	if not f.events.is_empty(): _hurt()
@@ -578,6 +602,8 @@ func debris_add(d: Debris):
 	if not DamageLevel.pieces(): d.free(); return          # Simple crash detail: broken parts just vanish
 	d.splash.connect(func(at: Vector3, power: float): _splash(at, power)); add_child(d); debris.append(d)
 	debris = debris.filter(func(x): return is_instance_valid(x))
+## A piece of a crashed plane, at every level of crash detail.
+func _piece(d: Debris): d.splash.connect(_splash); add_child(d); debris.append(d)
 func _clear_debris():
 	for d in debris: if is_instance_valid(d): d.queue_free()
 	debris.clear()
@@ -592,7 +618,7 @@ func _wreck_end():
 func _crash():
 	_drop()
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); look = Vector2.ZERO; shake = 1.5
-	dmg.crash(f.pos, boom, fire, model); model.visible = DamageLevel.level() >= 2          # Detailed and Full leave a bent wreck in the fire
+	dmg.crash(f, boom, fire, model, _piece); p0 = dmg.pos; p1 = p0; q0 = dmg.q; q1 = q0
 	for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
 
 func _tower():
@@ -612,7 +638,7 @@ func replay():
 	kept = {f = f, tr = others.tr, state = state, paused = get_tree().paused, time = world.time, hud = hud.visible, cam_i = cam_i, look = look, p = [p0, p1, q0, q1], cam_q = cam_q, zoom = zoom, since = since_crash, page = menu.page, tower = tower, spark = [boom.visible, fire.visible, smoke.visible]}
 	snd.quiet(); others.quiet(); f = ghost; others.tr = tr; state = REPLAY; get_tree().paused = false; hud.visible = false; held = null; rmb = false; shake = 0.0; veil.color.a = 0.0; cam_i = 0; look = Vector2.ZERO
 	if cabin: cabin.visible = false
-	show_t = 0.0; show_v = 1.0; show_on = true; blown = false; for p in [boom, fire, smoke]: p.visible = false
+	_wreckage(false); show_t = 0.0; show_v = 1.0; show_on = true; blown = false; for p in [boom, fire, smoke]: p.visible = false
 	_show(0.0); cam_q = f.q; _tower(); menu.show_page("replay"); _pointer()
 func _show(dt: float):
 	if show_on: show_t = minf(show_t + dt * show_v, film.length())
@@ -620,16 +646,21 @@ func _show(dt: float):
 	var end: bool = kept.state == CRASHED and kept.f.crashed != "" and show_t >= film.length() - 0.02
 	if end and not blown:
 		for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
-		snd.one("crash", 2)
+		snd.one("crash", 2); _wreckage(true)
 	elif blown and not end:
+		_wreckage(false)
 		for p in [boom, fire]: p.visible = false
 	blown = end
+## The wreckage of a crash, put out of sight while the replay shows the time before it.
+func _wreckage(show_: bool):
+	dmg.show_all(show_, model)
+	for d in debris: if is_instance_valid(d) and d.stay: d.visible = show_
 func end_replay():
 	if state != REPLAY: return
 	f = kept.f; others.tr = kept.tr; state = kept.state; world.time = kept.time; hud.visible = kept.hud; cam_i = kept.cam_i; look = kept.look; p0 = kept.p[0]; p1 = kept.p[1]; q0 = kept.p[2]; q1 = kept.p[3]; cam_q = kept.cam_q; zoom = kept.zoom; since_crash = kept.since; tower = kept.tower
 	if cabin: cabin.visible = true
 	for i in 3: [boom, fire, smoke][i].visible = kept.spark[i] and i != 2
-	snd.quiet(); others.quiet(); model.visible = not (state == CRASHED and f.crashed != ""); was_in = not inside(); get_tree().paused = kept.paused
+	snd.quiet(); others.quiet(); model.visible = true; _wreckage(true); was_in = not inside(); get_tree().paused = kept.paused
 	menu.show_page("crash" if state == CRASHED else kept.page, _why()); kept = {}; _pointer()
 func next_show_cam(): cam_i = {0: 2, 2: 3, 3: 0}[cam_i]; look = Vector2.ZERO; _tower()
 
@@ -656,7 +687,8 @@ func _process(dt: float):
 	_fx(dt)
 	if state == CRASHED:
 		since_crash += dt
-		if since_crash > 1.6 and menu.page == "": menu.show_page("crash", _why()); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if dmg.on: p0 = dmg.pos; p1 = p0; q0 = dmg.q; q1 = q0          # the body tumbles on
+		if since_crash > (5.0 if f.crashed != "" else 1.6) and menu.page == "": menu.show_page("crash", _why()); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# high up, only the plane stops casting: switching the light's shadow off would rebuild shaders mid-flight
 	model.cast(f.agl < (420.0 if model.casting else 380.0))
 	var beam := model.landing; world.sea_mat.set_shader_parameter("beam", beam.light_energy if beam.visible else 0.0)
@@ -665,7 +697,7 @@ func _process(dt: float):
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
-	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); _show_funnel(dt)
+	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and menu.page == ""
 	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
 	var c := inside(); pit.visible = c
@@ -709,7 +741,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 			var turn := smoothstep(1.5, 2.6, absf(look.x)) * float(f.s.pit != "airliner"); lean = Vector3(-signf(look.x) * 0.26, 0.07, -0.10) * turn if cabin == null else cabin.head(dt) - f.s.eye
 			eye = pos + q * (f.s.eye + lean); var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.0 if cabin else 0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.8; fov = Settings.d.fov_in * cz
 		"orbit":
-			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - 0.2); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
+			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - (0.42 if state == CRASHED and f.crashed != "" else 0.2)); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
 		"tower":
 			if tower.distance_to(pos) > 1500.0 and Map.to_local(Map.place_at(pos.x, pos.z), pos.x, pos.z).length() > 3000.0 and f.vel.dot(tower - pos) < 0: _tower()
 			eye = tower; fov = clampf(rad_to_deg(2.0 * atan(R * 1.1 / maxf(eye.distance_to(pos), 1.0))), 3.0, 60.0)

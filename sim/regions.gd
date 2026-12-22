@@ -3,7 +3,8 @@ extends RefCounted
 # Weather of its own over each island and over the carrier: sunshine on one, rain on another, strong wind or a tornado on a third.
 # Every few minutes a place's weather moves on to a neighbouring kind. What a plane flies through comes from the
 # nearest place: its wind pushes the plane, its bumps shake it, and close to a tornado the air turns and lifts hard.
-# The picture (rain, clouds, lightning) follows the weather of the place the camera is at, through Weather.
+# The picture right around the camera (rain, grey sky, lightning) is drawn by Weather; the clouds, rain and tornado you see
+# over an island from far away are drawn by IslandSky.
 
 const KINDS := ["Clear", "Wind", "Rain", "Storm", "Tornado"]
 const NAMES := {"Clear": "Sunshine", "Wind": "Strong wind", "Rain": "Rain", "Storm": "Storm", "Tornado": "Tornado"}
@@ -12,8 +13,13 @@ const WIND := {"Clear": [1.0, 4.0], "Wind": [9.0, 14.0], "Rain": [4.0, 8.0], "St
 const BUMPS := {"Clear": 0.0, "Wind": 0.45, "Rain": 0.32, "Storm": 1.0, "Tornado": 1.0}
 const NEXT := {"Clear": ["Wind", "Rain"], "Wind": ["Clear", "Rain"], "Rain": ["Clear", "Storm", "Wind"], "Storm": ["Rain", "Tornado"], "Tornado": ["Storm"]}
 const STAY := [180.0, 420.0]     # seconds one kind of weather lasts, at normal pace
-const FUNNEL_R := 600.0          # the tornado's core, metres
-const REACH := 2500.0            # how far out it still pulls
+# A tornado: the wind round it is strongest at the edge of its core and falls off outwards, so one wing is in much
+# faster air than the other. Close in it also tears the plane apart (see grip, and _tornado in main).
+const CORE := 190.0              # radius where the wind is strongest, metres
+const SPIN := 95.0               # the wind there, m/s
+const LIFT := 48.0               # updraught inside the core, m/s; a ring of falling air lies round it
+const REACH := 3500.0            # how far out it still pulls
+const TOP := 3000.0              # above this the air is calm: you can fly over it
 
 class Place:
 	var kind := "Clear"; var wind := Vector3.ZERO; var left := 300.0
@@ -54,22 +60,38 @@ func update(dt: float, pace: float):
 			if i == Map.SHIP and k == "Tornado": k = "Storm"
 			set_kind(i, k); changed = i
 
+## How far from its middle a place's weather reaches. Farther out the sky is clear, and you see the clouds standing over the place.
+static func radius(i: int) -> float: return 5000.0 if Map.is_ship(i) else Map.size(i) * 0.5 + 4500.0
+## 1 in a place's weather, falling to 0 a few km outside it.
+func near(i: int, x: float, z: float) -> float:
+	var r := radius(i); return 1.0 - smoothstep(r, r + 4000.0, Vector2(x, z).distance_to(Map.ISLANDS[i].center))
+## The nearest tornado to a point: [distance to its middle, m, where it is], or an empty list.
+func tornado(x: float, z: float) -> Array:
+	var best := []; var c := Vector2(x, z)
+	for p in places:
+		if p.kind == "Tornado" and (best.is_empty() or p.funnel.distance_to(c) < best[0]): best = [p.funnel.distance_to(c), p.funnel]
+	return best
+## How hard a tornado holds the plane: 0 outside, 1 in the core.
+func grip(pos: Vector3) -> float:
+	var t := tornado(pos.x, pos.z); if t.is_empty(): return 0.0
+	return (1.0 - smoothstep(CORE * 1.3, CORE * 3.2, t[0])) * (1.0 - smoothstep(TOP * 0.65, TOP, pos.y))
+
 func at(x: float, z: float) -> Place: return places[Map.place_at(x, z)]
 func kind_at(x: float, z: float) -> String: return at(x, z).kind
-func bumps_at(x: float, z: float) -> float:
-	var p := at(x, z); var b: float = BUMPS[p.kind]
-	if p.kind == "Tornado": b += 1.2 * (1.0 - smoothstep(FUNNEL_R, REACH, p.funnel.distance_to(Vector2(x, z))))
+func bumps_at(pos: Vector3) -> float:
+	var i := Map.place_at(pos.x, pos.z); var b: float = BUMPS[places[i].kind] * near(i, pos.x, pos.z); var t := tornado(pos.x, pos.z)
+	if not t.is_empty(): b += (1.0 * (1.0 - smoothstep(CORE * 3.0, REACH, t[0])) + 2.2 * (1.0 - smoothstep(CORE, CORE * 4.0, t[0]))) * (1.0 - smoothstep(TOP * 0.65, TOP, pos.y))
 	return b
 
-## How the air moves at pos, m/s: the place's steady wind, plus the tornado's spin and lift.
+## How the air moves at pos, m/s: the place's steady wind, plus a tornado's spin, pull and lift.
 func wind_at(pos: Vector3) -> Vector3:
-	var p := at(pos.x, pos.z); var w := p.wind
-	if p.kind == "Tornado":
-		var d := Vector2(pos.x, pos.z) - p.funnel; var r := d.length()
-		if r < REACH:
-			var k := 1.0 - smoothstep(FUNNEL_R, REACH, r); var t := Vector2(-d.y, d.x) / maxf(r, 1.0)
-			w += Vector3(t.x, 0.0, t.y) * 55.0 * k - Vector3(d.x, 0.0, d.y) / maxf(r, 1.0) * 12.0 * k + Vector3(0.0, 22.0 * k * (1.0 - smoothstep(0.0, 1500.0, pos.y)), 0.0)
-	return w
+	var i := Map.place_at(pos.x, pos.z); var w := places[i].wind * lerpf(0.25, 1.0, near(i, pos.x, pos.z)); var t := tornado(pos.x, pos.z)
+	if t.is_empty() or t[0] > REACH: return w
+	var r: float = maxf(t[0], 1.0); var d: Vector2 = (Vector2(pos.x, pos.z) - t[1]) / r
+	var k := (1.0 - smoothstep(REACH * 0.6, REACH, r)) * (1.0 - smoothstep(TOP * 0.65, TOP, pos.y))
+	var v := SPIN * (r / CORE if r < CORE else pow(CORE / r, 0.75)) * k          # round it
+	var pull := v * 0.35; var up := (LIFT * (1.0 - smoothstep(CORE * 0.6, CORE * 1.6, r)) - 16.0 * exp(-pow((r - CORE * 2.6) / CORE, 2.0))) * k
+	return w + Vector3(-d.y * v - d.x * pull, up, d.x * v - d.y * pull)
 
 ## "Strong wind, 32 kt from 270" for the HUD.
 func report(i: int) -> String:

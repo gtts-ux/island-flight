@@ -29,6 +29,7 @@ const ACTIONS := {
 	autopilot = ["Autopilot on / off", KEY_Z, 0, JOY_BUTTON_RIGHT_STICK, -1, 0], autoland = ["Autoland on / off", KEY_X, 0, -1, -1, 0],
 	weather = ["Change the weather", KEY_P, 0, -1, -1, 0], replay = ["Watch the replay", KEY_L, 0, -1, -1, 0],
 	stand = ["Stand up / sit down (airliners)", KEY_T, 0, -1, -1, 0], atc = ["Ask the tower for clearance", KEY_K, 0, -1, -1, 0],
+	map = ["Map range", KEY_O, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
 	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
 	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, 0, JOY_BUTTON_START, -1, 0],

@@ -1,9 +1,11 @@
 class_name Debris
 extends Node3D
 # A piece that came off the plane: a copy of the plane's own meshes, painted with the other half of the cut so only the piece shows.
-# It tumbles and falls, splashes into the sea or bounces on land, and goes after 20 seconds.
+# It tumbles and falls, splashes into the sea or bounces on land, lies down flat, and goes after some seconds.
+# A piece of a crashed plane stays until the next flight (stay).
 signal splash(at: Vector3, power: float)
 var vel := Vector3.ZERO; var spin := Vector3.ZERO; var age := 0.0; var ground: Callable
+var stay := false                # never goes by itself
 var mats := []; var _c := Vector3.ZERO; var _wet := false
 
 ## kind: "wing" (a: side 0 left or 1 right, from and to: where it broke, as shares of the half span), "engine" (a: which paint bit), "tail" or "fin"
@@ -48,10 +50,10 @@ func _paint():
 
 func _process(dt: float):
 	age += dt
-	if age > DamageLevel.cfg().life: queue_free(); return       # pieces stay longer at higher crash detail
+	if age > DamageLevel.cfg().life and not stay: queue_free(); return       # pieces stay longer at higher crash detail
 	vel.y -= 9.8 * dt; vel *= 1.0 - 0.12 * dt
 	var p := position + vel * dt
-	var g: float = ground.call(p.x, p.z)
+	var g: float = ground.call(p.x, p.z); var down := false
 	if g < 0.0:
 		if p.y < 0.0:
 			if not _wet: _wet = true; splash.emit(Vector3(p.x, 0.0, p.z), clampf(vel.length() / 40.0, 0.2, 1.5))
@@ -60,8 +62,9 @@ func _process(dt: float):
 		p.y = g + 0.5
 		if vel.y < -1.5: vel.y = -vel.y * 0.3
 		else: vel.y = 0.0
-		vel.x *= 1.0 - 2.5 * dt; vel.z *= 1.0 - 2.5 * dt; spin *= 1.0 - 2.0 * dt
+		vel.x *= 1.0 - 2.5 * dt; vel.z *= 1.0 - 2.5 * dt; spin *= 1.0 - 2.0 * dt; down = true
 	var b := transform.basis
 	if spin.length() > 0.001: b = Basis(spin.normalized(), spin.length() * dt) * b
+	if down: b = DamageLevel.settle(b, ground, p, dt)
 	transform = Transform3D(b.orthonormalized(), p)
 	_paint()

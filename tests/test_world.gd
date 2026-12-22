@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "replay", "missions"]:
+	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "replay", "tornado", "wreckage", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -233,6 +233,41 @@ func _fly(i: int, limit := 2000.0) -> Missions:
 		else: a.update(f, 0, 0, 0, dt)
 		f.step(dt); m.update(f, dt, p.on and p.phase != "done" and not Map.is_ship(d.to) and not d.has("mach")); t += dt
 	return m
+## A tornado pulls hard close in and lets go farther out, and weather stays over its own island.
+func _tornado():
+	var g := Regions.new(3); g.reset(0, "Clear")
+	for i in g.places.size(): g.set_kind(i, "Clear"); g.places[i].wind = Vector3.ZERO
+	g.set_kind(1, "Tornado"); var p: Regions.Place = g.places[1]; p.wind = Vector3.ZERO; var at := func(r: float, h: float) -> Vector3: return Vector3(p.funnel.x + r, h, p.funnel.y)
+	ok(g.grip(at.call(100.0, 800.0)) > 0.95 and g.grip(at.call(700.0, 800.0)) == 0.0, "it grips a plane in its core, not 700 m out")
+	ok(g.wind_at(at.call(Regions.CORE, 800.0)).length() > 80.0 and g.wind_at(at.call(Regions.REACH + 50.0, 800.0)).length() < 1.0, "80 m/s of wind at the edge of the core, none beyond its reach")
+	ok(g.wind_at(at.call(10.0, 800.0)).y > 30.0, "it lifts in the middle")
+	ok(g.wind_at(at.call(200.0, Regions.TOP + 10.0)).length() < 1.0 and g.grip(at.call(0.0, Regions.TOP + 10.0)) == 0.0, "you can fly over it")
+	g.set_kind(1, "Storm"); var c: Vector2 = Map.ISLANDS[1].center
+	ok(g.bumps_at(Vector3(c.x, 800, c.y)) > 0.9 and g.bumps_at(Vector3(c.x, 800, c.y - Regions.radius(1) - 4100.0)) == 0.0, "a storm shakes over its island and is gone 4 km past its clouds")
+	ok(Array(IslandSky.SHOW.keys()) == Array(Regions.KINDS), "every kind of weather can be seen from afar")
+
+## A crash leaves its wreckage lying on the ground, at every level of crash detail, and a new flight clears it away.
+func _wreckage():
+	var old: int = Settings.d.damage; var holder := Node3D.new(); add_child(holder)
+	var make := func(_c: Color, n: int, life: float, _s: float, _z: float, _a := false) -> CPUParticles3D:
+		var p := CPUParticles3D.new(); p.amount = n; p.lifetime = life; p.mesh = QuadMesh.new(); p.mesh.material = StandardMaterial3D.new(); holder.add_child(p); return p
+	var dmg := DamageLevel.new(); holder.add_child(dmg); dmg.set_process(false); dmg.setup(make); var m := PlaneModel.new().build("b737"); holder.add_child(m)
+	for lv in 4:
+		Settings.d.damage = lv; var f := FlightModel.new(Specs.ALL.b737, Map.height); f.place(Map.to_world(0, 300, -250, 3), 90.0, 100.0); f.vel.y = -25.0; m.transform = Transform3D(Basis(f.q), f.pos)
+		var parts := []; dmg.crash(f, make.call(Color.WHITE, 9, 1.0, 1.0, 1.0), make.call(Color.WHITE, 9, 1.0, 1.0, 1.0), m, func(d): holder.add_child(d); d.set_process(false); parts.append(d))
+		for i in 1200:
+			dmg._process(DT)
+			for d in parts: d._process(DT)
+		var low := 1e9; var high := -1e9; var away := 0.0
+		for b in dmg._b: var h: float = b[0].y - Map.height(b[0].x, b[0].z); low = minf(low, h); high = maxf(high, h); away = maxf(away, b[0].distance_to(f.pos))
+		var held := parts.all(func(d): return is_instance_valid(d) and not d.is_queued_for_deletion() and absf(d.position.y - Map.height(d.position.x, d.position.z)) < 1.5)
+		ok(dmg._b.size() >= 45 and low > -0.1 and high < 0.5 and away < 400.0, "%s: %d bits lie on the ground, up to %.0f m away" % [DamageLevel.NAMES[lv], dmg._b.size(), away])
+		ok(held and (parts.size() >= 5 if lv > 0 else parts.is_empty()), "%s: %d large parts lie there after a minute" % [DamageLevel.NAMES[lv], parts.size()])
+		ok(dmg._v.length() < 0.5 and absf(dmg.pos.y - Map.height(dmg.pos.x, dmg.pos.z)) < 4.0, "%s: the body has stopped on the ground" % DamageLevel.NAMES[lv])
+		dmg.reset(); for d in parts: d.free()
+		ok(not dmg.bits.visible and not dmg.on and dmg._b.is_empty(), "%s: a new flight clears it away" % DamageLevel.NAMES[lv])
+	holder.free(); Settings.d.damage = old
+
 func _missions():
 	Missions.path = "user://missions_test.cfg"; DirAccess.remove_absolute(ProjectSettings.globalize_path(Missions.path)); Missions.load_saved()
 	ok(Missions.open(0) and not Missions.open(1), "only the first one is open at the start")
