@@ -61,6 +61,7 @@ func _tub():
 		var top := [_a(), _b(s), _e(s), _g(s), Vector3(0.440 * s, -0.185, END)]
 		var rows := [top, top.map(func(p): return Vector3(p.x + 0.010 * s if p.x != 0.0 else 0.0, p.y - 0.18, p.z)), top.map(func(p): return Vector3(p.x + 0.010 * s if p.x != 0.0 else 0.0, FLOOR, p.z))]
 		sheet(rows, WALL, Vector3(-s, 0, 0))
+		st.quad([_e(s), _e2(s), _g(s), _g(s)], WALL, Vector3(-s, 0, 0))          # the sliver between the wall's straight top and the foot of the pillar
 		# ribs, pipes and the breaker strips of the side walls
 		for z in [-0.50, -0.14, 0.22, 0.58]: st.box(Transform3D(Basis(), Vector3((0.446 if z > -0.3 else 0.420) * s, -0.56, z)), Vector3(0.016, 0.62, 0.028), WALL.lightened(0.06))
 		pipe([Vector3(0.385 * s, -0.285, -0.68), Vector3(0.432 * s, -0.275, -0.25), Vector3(0.438 * s, -0.265, 0.30), Vector3(0.43 * s, -0.27, 0.80)], 0.010, SILVER.darkened(0.3), 8)
