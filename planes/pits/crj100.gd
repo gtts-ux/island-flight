@@ -12,7 +12,7 @@ const SIDE := [Vector3(-0.565, -0.188, -0.340), Vector3(-0.578, -0.190, -0.160),
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.44, 0.02, -0.08), Vector3(2.0 * CX + 0.43, 0.02, -0.08)]
-	lo = Vector3(-0.64, -1.25, -1.05); hi = Vector3(1.48, 0.55, 1.0); wear = 0.8; pages = ["sys", "cdu"]; screen_look = "crj"
+	lo = Vector3(-0.64, -1.25, -1.05); hi = Vector3(1.48, 0.55, 1.0); wear = 0.45; pages = ["sys", "cdu"]; screen_look = "crj"
 
 func layout():
 	_shell(); _coaming(); _panel(); _pedestal(); _overhead(); _columns(); _sides()
@@ -177,14 +177,15 @@ func _sides():
 		var l := panel(_m(s, Vector3(-0.525, -0.282, 0.02)), -90)
 		module(l, 0, -0.20, 0.085, 0.20, PANEL); module(l, 0, 0.05, 0.085, 0.24, PANEL)
 		tube(st, [_m(s, Vector3(-0.55, -0.270, -0.24)), _m(s, Vector3(-0.52, -0.235, -0.23)), _m(s, Vector3(-0.50, -0.235, -0.17)), _m(s, Vector3(-0.52, -0.270, -0.14))], 0.009, BLACK, 8)          # nosewheel tiller grip
-		var bw := panel(_m(s, Vector3(-0.555, -0.02, 0.66)), 0, (90.0 - 3.0) * s)
+		var bw := panel(_m(s, Vector3(-0.540, -0.02, 0.66)), 10.0, (90.0 - 3.0) * s); plate(bw, 0, 0, 0.43, 0.41, EDGE, 0.0, 0.05)
 		module(bw, 0, 0, 0.42, 0.40, EDGE); breakers(bw, 0, 0, 15, 12, 0.024, 0.028)
 		module(panel(_m(s, Vector3(-0.585, -0.65, -0.20)), 0, 90.0 * s), 0, 0, 0.45, 0.36, PANEL.darkened(0.15))
 
 ## A seat covered in white sheepskin, on a dark frame with armrests.
 func _chair(x: float):
 	seat(x, -0.680, -0.085, WOOL, 0.45)
-	for i in 34: st.pillow(Transform3D(Basis(), Vector3(x - 0.14 + fposmod(i * 0.137, 0.28), 0.0, 0.0) + Vector3(0, -0.683 if i < 14 else -0.55 + fposmod(i * 0.071, 0.56), 0.0) + Vector3(0, 0, -0.04 + fposmod(i * 0.091, 0.36) if i < 14 else 0.352 + 0.16 * (fposmod(i * 0.071, 0.56) - 0.13))), Vector3(0.085, 0.060, 0.048), WOOL, 0.9, 5, 8)
+	# the edges of the fleece, rolled over the frame
+	for e in [[Vector3(-0.165, -0.66, 0.02), Vector3(0.165, -0.66, 0.02)], [Vector3(-0.155, -0.02, 0.44), Vector3(0.155, -0.02, 0.44)]]: st.rod(Vector3(x, 0, 0) + e[0], Vector3(x, 0, 0) + e[1], 0.030, 10, WOOL)
 	var k := 1.0 if x < CX else -1.0
 	for side in [-1.0, 1.0]:
 		if side != k: continue

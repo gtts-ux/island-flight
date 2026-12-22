@@ -10,7 +10,7 @@ const FLOOR := -1.20; const DOORZ := 0.82; const BACK := 2.75
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.10, 0.02, -0.06), Vector3(0.30, 0.05, -0.05)]
-	lo = Vector3(-0.46, -1.25, -0.95); hi = Vector3(1.30, 0.48, BACK + 0.05); wear = 1.0; screen_look = "old"
+	lo = Vector3(-0.46, -1.25, -0.95); hi = Vector3(1.30, 0.48, BACK + 0.05); wear = 0.6; screen_look = "old"
 
 func layout():
 	_shell(); _outside(); _panel(); _overhead(); _pedestal(); _wheels(); _seats(); _cabin()

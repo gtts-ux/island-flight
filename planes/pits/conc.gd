@@ -11,7 +11,7 @@ const C := Vector3(-0.445, -0.146, -0.455); const D := Vector3(-0.368, 0.205, -0
 
 func _init():
 	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.10, 0.02, -0.05), Vector3(0.14, 0.02, -0.05)]
-	lo = Vector3(-0.58, -1.25, -1.00); hi = Vector3(1.42, 0.52, 1.0); wear = 0.9; screen_look = "old"
+	lo = Vector3(-0.58, -1.25, -1.00); hi = Vector3(1.42, 0.52, 1.0); wear = 0.6; screen_look = "old"
 
 func layout():
 	_shell(); _coaming(); _panel(); _pedestal(); _overhead(); _engineer(); _columns()
@@ -70,7 +70,7 @@ func _shell():
 	sheet([[Vector3(-0.50, -0.30, -0.46), Vector3(-0.52, -0.30, 0.20)], [Vector3(-0.40, -0.32, -0.44), Vector3(-0.40, -0.32, 0.20)]], EDGE, Vector3.UP); sheet([[Vector3(-0.40, -0.32, -0.44), Vector3(-0.40, -0.32, 0.20)], [Vector3(-0.45, -0.56, -0.44), Vector3(-0.45, -0.56, 0.20)]], PANEL, Vector3.RIGHT)
 	st.box(Transform3D(Basis(), Vector3(-0.465, -0.275, 0.06)), Vector3(0.09, 0.05, 0.16), DARK); pipe([Vector3(-0.45, -0.25, 0.02), Vector3(-0.42, -0.22, 0.05), Vector3(-0.43, -0.24, 0.11), Vector3(-0.47, -0.27, 0.12)], 0.012, BLACK)
 	tube(st, [Vector3(-0.455, -0.285, -0.30), Vector3(-0.42, -0.250, -0.29), Vector3(-0.40, -0.250, -0.23), Vector3(-0.42, -0.285, -0.20)], 0.009, BLACK, 8)
-	var bw := panel(Vector3(-0.485, 0.02, 0.45), 0, 88); module(bw, 0, 0, 0.62, 0.30, EDGE); breakers(bw, 0, 0, 24, 9, 0.024, 0.028)
+	var bw := panel(Vector3(-0.462, 0.02, 0.45), 7.5, 88); plate(bw, 0, 0, 0.63, 0.31, EDGE, 0.0, 0.05); module(bw, 0, 0, 0.62, 0.30, EDGE); breakers(bw, 0, 0, 24, 9, 0.024, 0.028)
 	module(panel(Vector3(-0.515, -0.70, 0.55), 0, 90), 0, 0, 0.55, 0.60, PANEL.darkened(0.2))
 
 ## The deep black coaming with the long autopilot box, its knobs and the row of lamps.
@@ -159,7 +159,7 @@ func _overhead():
 	cap_h = 0.013
 	breakers(r, 0, -0.008, 14, 3, 0.020, 0.022); for i in 7: plate(r, -0.120 + 0.040 * i, -0.092, 0.030, 0.050, BLACK, 0.002, 0.004); plate(r, -0.120 + 0.040 * i, -0.084, 0.018, 0.006, STEEL, 0.004, 0.002)
 	for s in [-1.0, 1.0]:          # side strips of small round fuses
-		var t := panel(Vector3(CX + s * 0.217, 0.368, -0.335), 74); module(t, 0, 0, 0.100, 0.270, EDGE); breakers(t, 0, 0, 4, 11, 0.022, 0.023)
+		var t := panel(Vector3(CX + s * 0.217, 0.352, -0.335), 78); plate(t, 0, 0, 0.104, 0.274, EDGE, 0.0, 0.05); module(t, 0, 0, 0.100, 0.270, EDGE); breakers(t, 0, 0, 4, 11, 0.022, 0.023)
 
 ## The flight engineer's wall: dials, lamps and breakers from the table to the roof, and a third chair turned to it.
 func _engineer():

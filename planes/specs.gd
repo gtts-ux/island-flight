@@ -115,7 +115,7 @@ const ALL := {
 		wheels = [Vector3(0, -2.75, -6.8), Vector3(-4.6, -2.75, 2.4), Vector3(4.6, -2.75, 2.4)], k = [5.0e5, 1.6e6, 1.6e6], steer = 0.8,
 		body = [Vector3(0, -0.6, -9.6), Vector3(0, -1.1, 2.0), Vector3(0, -0.3, 10.4), Vector3(-26.2, 0.0, 7.0), Vector3(26.2, 0.0, 7.0), Vector3(0, -1.4, 0)],
 		nmax = 2.5, nmin = -0.5, dn = 0.5, gam = 20.0, bank = 32.0, pmax = 18.0, amax = 11.0, tail = 8.0, sink_ok = 4.2, fbw = false,
-		vr = 76.0, vref = 74.0, cruise = 150.0, chase = 50.0, eye = Vector3(-0.55, 0.55, -6.3), start_flap = 1, pit = "airliner", see = "wing", wcap = 0.4,
+		vr = 76.0, vref = 74.0, cruise = 150.0, chase = 50.0, eye = Vector3(-0.55, 1.10, -6.3), start_flap = 1, pit = "airliner", see = "wing", wcap = 0.4,
 		ap = {far = 13000.0, bank = 0.45, climb = 0.07, up = 0.10, dn = -0.07, alt = 2600.0, slow = 125.0, slow_d = 9500.0},
 	},
 	"sr71": {
