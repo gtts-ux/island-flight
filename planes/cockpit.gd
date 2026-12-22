@@ -174,7 +174,7 @@ func refresh(dt: float):
 		else: y[0].transform = Transform3D(Basis(Vector3.RIGHT, s.x * 0.17) * Basis(Vector3.BACK, -s.y * 0.17), y[1])
 	for p in pedals: p[0].position = p[1] + Vector3(0, 0, -s.z * p[2] * 0.05)
 	var on: bool = f.battery; power = move_toward(power, m.bright if on else 0.0, dt * 3.0); var nt: float = get_meta("night", 0.0)
-	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); dials.refresh(dt, lerpf(0.85, 0.20, nt) + (0.55 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 0.95, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
+	smat.set_shader_parameter("power", power * lerpf(1.0, 0.75, nt)); lmat.set_shader_parameter("power", lerpf(0.9, 0.25, nt) + (0.6 * nt if m.lights.cabin and on else 0.0)); dials.refresh(dt, lerpf(0.85, 0.20, nt) + (0.55 * nt if m.lights.cabin and on else 0.0)); mat.set_shader_parameter("panel", lerpf(0.30, 1.35, nt) * float(m.lights.cabin and on)); mat.set_shader_parameter("screens", power * lerpf(0.5, 0.8, nt))
 	# one screen is redrawn at a time, so no single frame pays for all of them
 	tick += dt
 	if tick > 0.042 and on: tick = 0.0; turn = (turn + 1) % 4; disp[[0, 1, 0, 2][turn]].queue_redraw()
