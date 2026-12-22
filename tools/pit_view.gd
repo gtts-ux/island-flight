@@ -36,7 +36,7 @@ func _ready():
 		elif q.begins_with("size="): size = float(q.substr(5))
 		else: views.append_array(q.split(","))
 	Settings.d = Settings.DEFAULTS.duplicate()
-	var W := Vector2i(Vector2(896, 560) * size); var vp := SubViewport.new(); vp.size = W; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.msaa_3d = Viewport.MSAA_4X; add_child(vp); vp.own_world_3d = false; vp.world_3d = get_world_3d(); vp.add_child(cam); cam.near = 0.8 if Specs.ALL[id].get("see", "") != "all" else 0.45; cam.far = 60000.0; cam.current = true
+	var W := Vector2i(Vector2(896, 560) * size); var vp := SubViewport.new(); vp.size = W; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.msaa_3d = Viewport.MSAA_4X; add_child(vp); vp.own_world_3d = false; vp.world_3d = get_world_3d(); vp.add_child(cam); cam.near = 0.45; cam.far = 60000.0; cam.current = true
 	DisplayServer.window_set_size(Vector2i(320, 200)); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	world.time = {day = 330.0, sunset = 735.0, night = 1100.0, rain = 330.0}[tod]; world.look = Day.look(world.time); sky.k = 1.0 if tod == "rain" else 0.0; var t := world.look
 	if tod == "rain": t.e *= 0.05; t.hor = Color(0.42, 0.45, 0.49); t.top = Color(0.26, 0.28, 0.31); t.gnd = Color(0.45, 0.47, 0.5)

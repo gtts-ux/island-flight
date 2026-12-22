@@ -884,7 +884,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 				look -= Vector2(signf(v.x) * maxf(absf(v.x) - 0.75, 0.0), signf(v.y) * maxf(absf(v.y) - 0.75, 0.0)) * dt * 7.0; _limit()
 			# turning round you lean to that side, so you can see past the seat
 			lean = pit.leans[0 if look.x > 0.0 else 1] * smoothstep(1.5, 2.6, absf(look.x)) if cabin == null else cabin.head(dt) - f.s.eye
-			eye = pos + q * (f.s.eye + lean); var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.0 if cabin else 0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.45 if f.s.get("see", "") == "all" and absf(look.x) > 0.5 else 0.8; fov = Settings.d.fov_in * cz
+			eye = pos + q * (f.s.eye + lean); var o := Basis(q) * Basis(Vector3.UP, look.x) * Basis(Vector3.RIGHT, look.y - (0.0 if cabin else 0.16 if f.s.b > 20 else 0.11)); target = eye - o.z * 10.0; up = o.y; near = 0.45 if absf(look.x) > 0.5 and f.s.get("see", "") != "wing" or f.s.short == "B-2" else 0.8; fov = Settings.d.fov_in * cz
 		"orbit":
 			var o := Basis(Vector3.UP, look.x + PI * 0.8 + since_crash * 0.1 * float(state == CRASHED)) * Basis(Vector3.RIGHT, look.y - (0.42 if state == CRASHED and f.crashed != "" else 0.2)); eye = pos + o * Vector3(0, 0, R * (2.2 if state == CRASHED else 1.0))
 		"tower":
