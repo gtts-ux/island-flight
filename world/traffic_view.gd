@@ -25,6 +25,9 @@ func _match():
 		var kind: String = Specs.ALL[id].get("sound", "twin"); var a := AudioStreamPlayer3D.new(); a.stream = Sound.stream(Sound.ENGINES[kind].keys()[0]); a.top_level = true; a.unit_size = 45.0; a.max_distance = 3500.0; a.attenuation_filter_cutoff_hz = 3000.0; m.add_child(a); a.play(); a.stream_paused = true; roar.append(a); kinds.append(kind)
 func quiet():
 	for a in roar: a.stream_paused = true
+## Planes that a mode flies (phase "led") move with the physics, 120 times a second, but our own plane is drawn between two of those steps.
+## This is how long ago, in seconds, that moment is: without it a plane close beside us would tremble by a metre.
+static func late() -> float: return (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
 func refresh(dt: float, cam: Vector3, night: bool, haze: float, inside: bool):
 	if tr: _match()
 	ear_v = (cam - ear_was) / dt if dt > 0.0 and ear_was.distance_to(cam) < 40.0 else Vector3.ZERO; ear_was = cam          # how fast the listener moves; a jump of the camera is no speed
@@ -34,7 +37,7 @@ func refresh(dt: float, cam: Vector3, night: bool, haze: float, inside: bool):
 		if tr == null: roar[i].stream_paused = true; continue
 		var p = tr.all[i]; var d := cam.distance_to(p.pos); m.visible = d < reach
 		if not m.visible: roar[i].stream_paused = true; continue
-		shown += 1; m.transform = Transform3D(Basis(p.q), p.pos); m.powered = d * haze < 2.5
+		shown += 1; m.transform = Transform3D(Basis(p.q), p.pos - p.speed() * late() if p.phase == "led" else p.pos); m.powered = d * haze < 2.5
 		if d < 7000.0: m.pose(p.f, dt, night)
 		for l in m.lamps:
 			if l[1] == "land": l[0].visible = p.f.gear > 0.5 and m.powered and (p.q * Vector3.FORWARD).dot(cam - p.pos) > 0.0

@@ -16,6 +16,7 @@ func _ready():
 	elif a[0] == "--spray": await spray(a[1], a[2])
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
+	elif a[0] == "--escort": await escort(a[1])
 	elif a[0] == "--modes": await modes(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--icemenu": await icemenu(a[1])
 	elif a[0] == "--menupics": await menupics(a[1])
@@ -174,6 +175,21 @@ func menupics(dir: String):
 	for at in [0, Map.BIG]:
 		for id in Specs.ALL:
 			Settings.d.plane = id; Settings.d.airport = at; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5); await snap("%s/m_%s_%d.jpg" % [dir, id, at])
+
+## The president's flight with its escort, the tanker and the formation, seen from outside in the air: -- --escort <dir>
+func escort(dir: String):
+	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.cockpit = false; Activity.path = "user://activities_test.cfg"; Settings.d.atc = false
+	main.play(Convoy, "conv_president"); await wait(0.5); main.ap_land = true; var f = main.f; f.place(Map.to_world(4, 3500, 0, 500), 90, 130.0); f.gear_down = false; f.gear = 0.0; f.air_time = 9.0; f.throttle = 0.7; f.n1 = 0.7; main.p0 = f.pos; main.p1 = f.pos; main.toggle_ap(); Engine.time_scale = 3.0; var a: Convoy = main.act; var t := 0.0; var seen := {}
+	while t < 260.0 and not a.over and f.crashed == "":
+		await wait(1.5); t += 1.5
+		if not seen.has(a.state) and a.clock > 14.0 or a.state == "intruder" and a.clock > 25.0 and not seen.has("near"):
+			var nm: String = "near" if seen.has(a.state) else a.state; seen[nm] = true; Engine.time_scale = 1.0; main.hud.visible = false
+			main.spy = [Basis(f.q) * Vector3(-150, 45, -190), Vector3(0, 0, 40)]; await wait(1.2); await snap("%s/pres_%s.jpg" % [dir, nm]); main.spy = []; main.hud.visible = true; await wait(1.0); await snap("%s/pres_%s_hud.jpg" % [dir, nm]); Engine.time_scale = 3.0
+	Engine.time_scale = 1.0; print("  president: ", a.state, " ", t, " s ", f.crashed)
+	for k in ["conv_refuel", "conv_formation"]:
+		main.play(Convoy, k); await wait(4.0); a = main.act; f = main.f; main.set_physics_process(false)
+		for i in 60: a.step(1.0 / 60.0, false)
+		f.pos = a.box_at; f.q = a.box_q; f.vel = a.other.vel; f.V = f.vel.length(); main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; main.cam_q = f.q; await wait(1.0); await snap("%s/%s.jpg" % [dir, k]); main.cam_i = 1; await wait(1.0); await snap("%s/%s_cockpit.jpg" % [dir, k]); main.cam_i = 0; main.set_physics_process(true)
 
 ## Every mode started in the real game, flown by the autopilot for a few seconds, with pictures: -- --modes <dir> [part of the id]
 func modes(dir: String, only: String):

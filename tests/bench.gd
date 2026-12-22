@@ -19,6 +19,7 @@ const SCENES := {
 	hub = ["conc", 4, 1, "Runway", "Morning", 0, "Clear", "Storm", null],
 	palms = ["beaver", 2, 0, "Air", "Midday", 0, "Clear", "Clear", [Vector3(-33000, 60, 47200), 300.0, 45.0]],
 	ice = ["b737", 0, 5, "Approach", "Morning", 0, "Rain", "Clear", null],
+	escort = ["f18", 4, 0, "Air", "Midday", 0, "Clear", "Clear", null],
 	night = ["b747", 0, 4, "Approach", "Night", 1, "Clear", "Clear", null],
 }
 
@@ -37,6 +38,7 @@ func setup(p: String, scene: String):
 	if main.regions and c[8]:
 		var here := Map.place_at(f.pos.x, f.pos.z)
 		for i in main.regions.places.size(): main.regions.set_kind(i, c[6] if i == here else c[7])
+	if scene == "escort": main.play(Convoy, "conv_escort"); main.cam_i = 0; return          # a mode with other planes close by
 	main.pilot = Autopilot.new(f, main.assist, Map, d.to)
 	seed(7); Engine.max_fps = 0
 

@@ -27,6 +27,7 @@ func wants() -> Dictionary:
 		"conv_refuel": return {plane = "f18", airport = 0, to = 4, start = "Air", tod = "Midday", weather = "Clear"}
 		_: return {plane = "e190", airport = 1, to = 0, start = "Runway", tod = "Morning", weather = "Rain"}
 func usual_traffic() -> bool: return false
+func usual_help() -> bool: return id in ["conv_president", "conv_lost"]          # the others are not about landing
 
 var state := ""; var clock := 0.0              # clock: seconds in this state
 var wings: Array[Wing] = []; var guards: Array[Wing] = []; var decoy: Wing; var other: Wing          # other: the unknown plane, the leader, the tanker or the lost plane
@@ -53,6 +54,8 @@ func begin(f_: FlightModel, tr_: Traffic, seed_: int):
 			say("The president is on board. Fly to Verdant Bay, gently.", 8); say_later = [[9.0, "Two fighters and a second 747 wait above. They join you after take-off."]]
 		"conv_escort":
 			state = "guard"; vip = _jet("b747", 4, "president"); vip.to = 0; vip.end = Traffic.USE[4]; tr._depart(vip); vip.along = 7400.0; vip.v = 110.0; vip.phase = "led"; _path(vip, 0.0)
+			# we start beside it, not somewhere over the city with our back to it
+			var va := vip.speed().normalized(); var vr := va.cross(Vector3.UP).normalized(); f.place(vip.pos - va * 320.0 + vr * 130.0 + Vector3(0, 25, 0), rad_to_deg(atan2(va.x, -va.z)), 130.0); f.gear_down = false; f.gear = 0.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 9.0
 			other = _wing("sr71", AWAY, Vector3(0, 0, -150)); away[other] = {}
 			say("Guard the president's plane. Stay within 600 m of it.", 8)
 		"conv_formation":
@@ -365,7 +368,7 @@ func urgent() -> bool:
 func marker():
 	match id:
 		"conv_escort": return other.pos if state == "unknown" else vip.pos
-		"conv_formation", "conv_refuel": return box_at
+		"conv_formation", "conv_refuel": return box_at if f.pos.distance_to(box_at) > 40.0 else null          # once there, the box itself shows the place
 		"conv_lost":
 			if state == "search": return other.pos if f.pos.distance_to(other.pos) < 4000.0 else rough
 			return Map.to_world(_nearest(), 0, 0)
@@ -387,4 +390,4 @@ func scene() -> Node3D:
 	if not id in ["conv_formation", "conv_refuel"]: return null
 	box = Slot.new(BOX if id == "conv_refuel" else Vector3(13, 5, 13)); return box
 func picture(_dt: float, _cam: Vector3):
-	if box: box.transform = Transform3D(Basis(box_q), box_at)
+	if box: box.transform = Transform3D(Basis(box_q), box_at - other.vel * TrafficView.late())

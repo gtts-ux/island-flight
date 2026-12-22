@@ -54,6 +54,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Weather: clear, rain, storm | P | |
 | Map range | O | |
 | Watch the replay, after landing or a crash | L | |
+| Special action in a mode, such as shutting down a burning engine | U | |
 | Restart / pause | R / Esc | Back / Start |
 
 ## First flight
@@ -83,6 +84,21 @@ The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow
 ## Missions
 Ten jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
 The speed record gives its stars for time only. The autopilot may fly, but the landing star needs your own landing.
+
+## Modes
+Main menu > Modes. Each entry gives up to three stars, and best times are kept.
+
+**Emergency.** Pick plane, route and weather in the menu as usual. Some time after take-off something goes wrong: birds in an engine, an engine fire, stuck flaps, wheels that will not come down, a power failure or a sick passenger. "Surprise" picks one, never the same twice in a row; the others are for practice. You get a star for everybody safe, one for doing the right thing and one for a soft touchdown.
+When there is something to do, a green button says so: click it or press U.
+
+**Ring races.** Five courses: along the coast, between the towers of Meridian, through the hills of Stonehaven, round the carrier and along the cliffs of Icefang. The clock runs from the first ring to the last, and a missed ring costs 5 seconds. "Clock" races the ghost of your own best run, "Rivals" three other planes.
+
+**Fly together.**
+- *The president on board:* the 747 from Meridian to Verdant Bay with a fighter at each wing and a second 747 behind. Half way an unknown plane turns up. Fly gently: the president's comfort counts.
+- *Guard the president:* the same flight from a fighter. Stay within 600 m, and fly beside the unknown plane for 10 seconds to find out who it is.
+- *Formation:* hold your marked place beside the leader through turns and climbs.
+- *Refuelling:* stay in the box under the tanker's tail for 60 seconds.
+- *The lost plane:* find an airliner that lost its instruments in the rain, and lead it home.
 
 ## Weather
 With Random in the menu every island draws its own weather for each flight: 50% clear, 25% windy, 15% rain, 5% storm and 5% tornado. Clear, Windy, Rain and Storm set the weather of your own flight, and P changes it in the air, over about 20 seconds.
@@ -214,6 +230,8 @@ godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: tax
 godot --headless --path . res://tests/test_flight.tscn -- damage     # wing tips in the sea, broken wings, belly landings, ditching, torn-off engines
 godot --path . -- --damage /tmp      # every plane with a broken wing and a lost engine, pieces falling
 godot --headless --path . res://tests/test_flight.tscn -- water      # seaplanes: floating, take-off, landing, beaches
+godot --headless --path . res://tests/test_modes.tscn -- race      # also: emergency, convoy: every mode flown to its end
+godot --path . -- --modes /tmp       # every mode started in the real game, with pictures
 godot --path . -- --iceisland /tmp   # the ice island from eight places
 godot --path . -- --water /tmp beaver      # a seaplane in the real game, with pictures
 godot --path . -- --hit /tmp         # three collisions with other planes, with pictures
