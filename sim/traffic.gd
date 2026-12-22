@@ -6,8 +6,6 @@ extends RefCounted
 # All of them fly all the time; TrafficView only draws the ones within the render distance.
 const STEP := 40.0; const FINE := 8.0; const R := 3200.0; const TAXI := 13.0; const HOLD := -88.0      # STEP: metres between path points, HOLD: waiting line beside the runway
 const USE := [1.0, 1.0, 1.0, 1.0, 1.0]          # the runway direction they all use at each airport, so nobody meets head-on
-const HALF := {"b737": [Vector3(2.1, 2.6, 19.5), Vector3(17.0, 1.0, 4.5)], "b747": [Vector3(3.4, 4.6, 35.0), Vector3(32.0, 1.6, 9.0)],
-	"e190": [Vector3(1.7, 2.3, 18.0), Vector3(14.4, 0.8, 3.6)], "f18": [Vector3(1.2, 1.6, 8.5), Vector3(6.8, 0.6, 2.2)]}
 const FIGHTER := "f18"; const PATROL := 2600.0      # the carrier fighter, and the height it patrols at: above the airliners
 const FAST := 135.0; const TURN_R := 4600.0          # its patrol speed, m/s, and turn radius: gentle turns, like the airliners
 const EXTRA := ["e190", "b737", "e190", "b747", "b737", "e190"]   # airliners added to reach the minimum and the extra ones
@@ -16,6 +14,8 @@ class Jet:
 	var id := ""; var s: Dictionary; var at := 0; var to := 1; var end := 1.0       # at: airport it left or stands at. end: runway direction it uses there
 	var phase := "taxi"; var pts := PackedVector3Array(); var along := 0.0; var step := STEP; var v := 0.0; var land_end := 1.0; var aim := 0.0; var checked := false; var rounds := 0
 	var pos := Vector3.ZERO; var q := Quaternion.IDENTITY; var bank := 0.0; var pitch := 0.0; var dodge := 0.0; var cruise := 1200.0; var wait := 0.0; var f: FlightModel; var stopped := 0.0
+	var seen := Vector3.INF; var struck := 0.0; var vel := Vector3.ZERO; var roll := 0.0          # collisions: where the player last saw it, and how it falls
+	func speed() -> Vector3: return vel if phase == "fall" else q * Vector3(0, 0, -v)
 	func left() -> float: return (pts.size() - 1) * step - along
 	func flying() -> bool: return phase in ["fly", "patrol"] and (not f.gear_down or pos.y - s.ground > 25.0)
 
@@ -154,8 +154,19 @@ func _busy(i: int, me: Jet, pp: Vector3, pv: Vector3, far: float) -> bool:
 ## pp, pv: where the player is and how fast.
 func update(dt: float, pp: Vector3, pv: Vector3):
 	for p in all:
+		p.struck = maxf(p.struck - dt, 0.0)
 		match p.phase:
+			"fall": _fall(p, dt); _show_down(p); continue
+			"wreck":          # stands where it was hit until somebody has cleared it away
+				p.v = move_toward(p.v, 0.0, dt * 7.0); p.pos += p.q * Vector3(0, 0, -p.v * dt); p.f.n1 = move_toward(p.f.n1, 0.0, dt * 0.3); p.wait += dt; _show_down(p)
+				if p.wait > 120.0 or p.wait > 45.0 and p.pos.distance_to(pp) > 1500.0: _gone(p)
+				continue
+			"gone":
+				p.wait += dt
+				if p.wait > 40.0: _again_new(p, pp)
+				continue
 			"taxi", "line up":
+				if p.f.is_broken() and p.pos.distance_to(pp) > 1500.0: p.f.cut = [1.0, 1.0]          # a lost wing tip is mended at the airport, when nobody looks
 				var ahead := p.pos + p.q * Vector3(0, 0, -45); var block := Vector2(pp.x - ahead.x, pp.z - ahead.z).length() < 42.0 and absf(pp.y - p.pos.y) < 12.0
 				for o in all: if o != p and Vector2(o.pos.x - ahead.x, o.pos.z - ahead.z).length() < 60.0 and absf(o.pos.y - p.pos.y) < 15.0: block = true
 				var want := 0.0 if block else clampf(p.left() * 0.35, 0.0 if p.left() < 1.0 else 2.0, TAXI); p.v = move_toward(p.v, want, dt * 1.4)
@@ -188,6 +199,7 @@ func update(dt: float, pp: Vector3, pv: Vector3):
 				p.v = move_toward(p.v, clampf(p.left() * 0.35, 0.0 if p.left() < 1.0 else 1.5, 6.0), dt * 1.5)
 				if p.left() < 1.0: p.v = 0.0; p.wait += dt; if p.wait > 5.0: _patrol(p)
 		p.along = minf(p.along + p.v * dt, (p.pts.size() - 1) * p.step); _place(p, dt)
+func _show_down(p: Jet): p.f.pos = p.pos; p.f.q = p.q; p.f.V = p.v
 func _keep_clear(p: Jet, dt: float, pp: Vector3, x: float):
 	var want := 0.0
 	if x > 9000.0 and p.along > 6000.0:
@@ -211,12 +223,61 @@ func _place(p: Jet, dt: float):
 	if p.phase == "patrol": f.burner = p.along < 3000.0 and p.v > 1.0
 	f.n1 = move_toward(f.n1, 0.9 if p.phase in ["fly", "patrol"] and near_ground < 900.0 and p.along < 12000.0 else 0.25 if p.phase != "fly" else 0.5, dt * 0.2); f.da = clampf(-p.bank * 0.2, -1, 1)
 
-## The plane we are touching, or an empty string.
-func hit(f: FlightModel) -> bool:
+# ---- collisions
+const NEAR := 110.0              # metres between two middles: farther apart they cannot touch
+## Every physics step: does the player touch anybody? Both planes are damaged here. Gives back the ones that were hit, each
+## as [plane, where, how fast]; what broke is in the events of both flight models.
+## The others move once a picture and not once a physics step, so the way between is looked at in small steps: nobody slips through.
+func meet(f: FlightModel) -> Array:
+	var out := []; var mine := []
 	for p in all:
-		if p.pos.distance_to(f.pos) > 110.0: continue
-		var inv := p.q.inverse()
-		for b in f.s.body + [Vector3.ZERO]:
-			var l: Vector3 = inv * (f.pos + f.q * b - p.pos)
-			for h in HALF[p.id]: if absf(l.x) < h.x and absf(l.y) < h.y and absf(l.z) < h.z: return true
-	return false
+		var now := p.pos - f.pos
+		if p.phase == "gone" or now.length() > NEAR: p.seen = Vector3.INF; continue
+		var from := p.seen if p.seen != Vector3.INF and p.seen.distance_to(now) < 30.0 else now; p.seen = now
+		if mine.is_empty(): mine = Collide.parts(f.id(), f)
+		p.f.pos = p.pos; p.f.q = p.q; var theirs := Collide.parts(p.id, p.f); var n := clampi(ceili(from.distance_to(now) / 0.7), 1, 16); var c := []
+		for k in n:
+			c = Collide.touching(f, mine, p.f, theirs, from.lerp(now, (k + 1.0) / n))
+			if c.size(): break
+		if c.is_empty(): continue
+		var pv := p.speed(); var v := f.vel.distance_to(pv); p.f.vel = pv
+		if v < Collide.BUMP:          # shoulder to shoulder: hold ours back, away from the other
+			var side := -Vector3(now.x, 0, now.z).normalized(); f.vel -= side * minf((f.vel - pv).dot(side), 0.0); f.vel += side * 0.05; p.v = 0.0 if p.f.contact > 0 else p.v
+			continue
+		p.f._cd = [0.0, 0.0]; var at: Vector3 = c[0][2]
+		for h in c: Collide.break_(f.id(), f, h[0], h[3], h[1], v, h[2]); Collide.break_(p.id, p.f, h[1], h[4], h[0], v, h[2])
+		var fresh := f.events.size() > 0 or p.f.events.size() > 0 or f.crashed != "" or p.f.crashed != ""
+		if not fresh and p.struck > 0.0: continue          # still rubbing along after the first hit
+		var mass: float = f.s.mass; p.struck = 0.5; Collide.push(f, pv, p.f.s.mass, at, 0.22); p.f.w = Vector3.ZERO
+		var kick: Vector3 = (f.vel - pv) * 0.22 * mass / (mass + p.f.s.mass); _down(p, pv + kick.limit_length(20.0), at); out.append([p, at, v]); mine = []
+	return out
+## After a hit: with only a wing tip gone it flies on, otherwise it comes down. On the ground it stops where it is.
+func _down(p: Jet, vel: Vector3, at: Vector3):
+	var f := p.f
+	if f.contact > 0: p.phase = "wreck"; p.wait = 0.0; return
+	if f.crashed == "" and minf(f.cut[0], f.cut[1]) > 0.85 and not f.lost.has(true) and f.tail_ok > 0.5 and f.fin_ok > 0.5: return
+	if p.phase != "fall":
+		var side := (p.q.inverse() * (at - p.pos)).x; p.phase = "fall"; p.vel = vel; p.wait = 0.0; p.roll = -signf(side if side != 0.0 else 1.0) * rng.randf_range(0.15, 0.5)
+## A broken plane on its way down: it rolls towards the shorter wing, the nose follows the way it falls.
+func _fall(p: Jet, dt: float):
+	var f := p.f; var short: float = f.cut[1] - f.cut[0]; p.wait += dt
+	p.roll = move_toward(p.roll, clampf(short * 3.0 + p.roll * 0.5, -1.8, 1.8) if absf(short) > 0.05 else signf(p.roll) * 0.45, dt * 0.5)
+	p.q = (p.q * Quaternion(Vector3.BACK, p.roll * dt)).normalized()
+	var v := p.vel.length(); var lift: float = clampf(0.5 * (f.cut[0] * f.cut[0] + f.cut[1] * f.cut[1]), 0.0, 1.0) * clampf(v * v / 14400.0, 0.0, 1.2) * (0.75 if f.tail_ok > 0.5 and f.crashed == "" else 0.35)
+	p.vel += (Vector3(0, -9.81, 0) + p.q * Vector3.UP * 9.81 * lift) * dt; p.vel -= p.vel * v * 0.00028 * dt
+	var fw := p.q * Vector3.FORWARD; var to := p.vel.normalized(); var ax := fw.cross(to)
+	if ax.length() > 0.001: p.q = (Quaternion(ax.normalized(), minf(fw.angle_to(to), 0.5 * dt)) * p.q).normalized()
+	p.pos += p.vel * dt; p.v = p.vel.length(); f.n1 = move_toward(f.n1, 0.1, dt * 0.2)
+	var g := Map.height(p.pos.x, p.pos.z)
+	if p.pos.y < maxf(g, 0.0) + 2.0: p.pos.y = maxf(g, 0.0); fell.append([p.id, p.pos, p.vel, g < 0.0]); _gone(p)
+var fell := []                   # planes that came down since the last look: [plane, where, how fast, in the sea]. The game reads and clears it
+func _gone(p: Jet): p.phase = "gone"; p.wait = 0.0; p.v = 0.0; p.pos = Vector3(0.0, -900.0, 9.0e5)
+## A new plane takes the place of a lost one, out of sight of the player.
+func _again_new(p: Jet, pp: Vector3):
+	p.f = FlightModel.new(Specs.ALL[p.id], Map.height); p.f.n1 = 0.4; p.dodge = 0.0; p.bank = 0.0; p.pitch = 0.0; p.seen = Vector3.INF; p.struck = 0.0; p.stopped = 0.0
+	if p.id == FIGHTER: _patrol(p); p.along = p.pts.size() * STEP * 0.3; p.v = FAST
+	else:
+		var n := range(Map.LAND); n.sort_custom(func(a, b): return Map.ISLANDS[a].center.distance_to(Vector2(pp.x, pp.z)) > Map.ISLANDS[b].center.distance_to(Vector2(pp.x, pp.z)))
+		p.at = n[0]; p.to = n[1]; p.end = USE[p.at]; _depart(p); p.along = 6000.0; p.v = 125.0
+	_place(p, 0.0)
+	if p.pos.distance_to(pp) < 12000.0: _gone(p); p.wait = 30.0

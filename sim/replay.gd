@@ -12,7 +12,7 @@ func add(f: FlightModel, tr: Traffic, time: float):
 	var a := PackedFloat32Array(_pack(f.pos, f.q)); a.append_array([f.vel.x, f.vel.y, f.vel.z, time, f.contact, f.n1, f.comp[0], f.comp[1], f.comp[2], FlightModel._avg(f.spin)])
 	for k in PARTS: a.append(f.get(k))
 	if tr:
-		for p in tr.all: a.append_array(_pack(p.pos, p.q)); a.append_array([p.f.gear, p.f.flap, p.f.n1, p.f.da])
+		for p in tr.all: a.append_array(_pack(p.pos, p.q)); a.append_array([p.f.gear, p.f.flap, p.f.n1, p.f.da, p.f.cut_l, p.f.cut_r, p.f.tail_ok, p.f.fin_ok, p.f.lost_mask])
 	frames.append(a); if frames.size() > RATE * KEEP: frames.pop_front()
 
 static func _q(a: PackedFloat32Array, i: int) -> Quaternion: return Quaternion(a[i], a[i + 1], a[i + 2], a[i + 3]).normalized()
@@ -27,6 +27,6 @@ func show(t: float, f: FlightModel, tr: Traffic) -> float:
 	var o := 17 + PARTS.size()
 	if tr:
 		for p in tr.all:
-			if a.size() < o + 11 or b.size() < o + 11: break
-			p.pos = _v(a, o).lerp(_v(b, o), k); p.q = _q(a, o + 3).slerp(_q(b, o + 3), k); p.f.gear = a[o + 7]; p.f.flap = a[o + 8]; p.f.n1 = a[o + 9]; p.f.da = a[o + 10]; p.f.V = 60.0; p.f.contact = 0; o += 11
+			if a.size() < o + 16 or b.size() < o + 16: break
+			p.pos = _v(a, o).lerp(_v(b, o), k) if _v(a, o).distance_to(_v(b, o)) < 100.0 else _v(a, o); p.q = _q(a, o + 3).slerp(_q(b, o + 3), k); p.f.gear = a[o + 7]; p.f.flap = a[o + 8]; p.f.n1 = a[o + 9]; p.f.da = a[o + 10]; p.f.V = 60.0; p.f.contact = 0; p.f.cut_l = b[o + 11]; p.f.cut_r = b[o + 12]; p.f.tail_ok = b[o + 13]; p.f.fin_ok = b[o + 14]; p.f.lost_mask = b[o + 15]; o += 16
 	return lerpf(a[10], b[10], k) if b[10] >= a[10] else a[10]

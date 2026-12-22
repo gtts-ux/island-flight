@@ -1,7 +1,7 @@
 class_name Regions
 extends RefCounted
 # Weather of its own over each island and over the carrier: sunshine on one, rain on another, strong wind or a tornado on a third.
-# Every few minutes a place's weather moves on to a neighbouring kind. What a plane flies through comes from the
+# Each place draws its own weather with fixed odds (ODDS), and every few minutes it moves on to a neighbouring kind. What a plane flies through comes from the
 # nearest place: its wind pushes the plane, its bumps shake it, and close to a tornado the air turns and lifts hard.
 # The picture right around the camera (rain, grey sky, lightning) is drawn by Weather; the clouds, rain and tornado you see
 # over an island from far away are drawn by IslandSky.
@@ -11,7 +11,10 @@ const NAMES := {"Clear": "Sunshine", "Wind": "Strong wind", "Rain": "Rain", "Sto
 const LOOK := {"Clear": "Clear", "Wind": "Clear", "Rain": "Rain", "Storm": "Storm", "Tornado": "Storm"}       # what Weather draws for each
 const WIND := {"Clear": [1.0, 4.0], "Wind": [9.0, 14.0], "Rain": [4.0, 8.0], "Storm": [8.0, 12.0], "Tornado": [8.0, 12.0]}   # steady wind, m/s, low and high
 const BUMPS := {"Clear": 0.0, "Wind": 0.45, "Rain": 0.32, "Storm": 1.0, "Tornado": 1.0}
-const NEXT := {"Clear": ["Wind", "Rain"], "Wind": ["Clear", "Rain"], "Rain": ["Clear", "Storm", "Wind"], "Storm": ["Rain", "Tornado"], "Tornado": ["Storm"]}
+const ODDS := {"Clear": 50, "Wind": 25, "Rain": 15, "Storm": 5, "Tornado": 5}      # how likely each kind is, in percent
+# What comes after each kind, in percent. Chosen so that over a long flight every kind also takes up its share in ODDS:
+# between any two kinds as many places change one way as the other (Clear 50 x 40% = Wind 25 x 80%). Keep that when changing them.
+const NEXT := {"Clear": {"Clear": 50, "Wind": 40, "Rain": 10}, "Wind": {"Clear": 80, "Rain": 20}, "Rain": {"Clear": 34, "Wind": 33, "Storm": 16.5, "Tornado": 16.5}, "Storm": {"Rain": 50, "Tornado": 50}, "Tornado": {"Rain": 50, "Storm": 50}}
 const STAY := [180.0, 420.0]     # seconds one kind of weather lasts, at normal pace
 # A tornado: the wind round it is strongest at the edge of its core and falls off outwards, so one wing is in much
 # faster air than the other. Close in it also tears the plane apart (see grip, and _tornado in main).
@@ -31,21 +34,28 @@ var changed := -1                # the place whose weather changed in the last u
 
 func _init(seed_ := 0): rng.seed = seed_
 
-## home gets `first` (the weather picked in the menu); the others draw their own.
+## One kind of weather out of a table of chances.
+static func draw(odds: Dictionary, r: RandomNumberGenerator) -> String:
+	var sum := 0.0
+	for k in odds: sum += odds[k]
+	var x := r.randf() * sum
+	for k in odds:
+		x -= odds[k]
+		if x < 0.0: return k
+	return odds.keys()[0]
+## home gets `first`, the weather picked in the menu ("Random" draws it like all the others).
 func reset(home: int, first: String):
-	places.clear()
-	for i in Map.ISLANDS.size():
-		var p := Place.new(); places.append(p)
-		set_kind(i, first if i == home else ["Clear", "Clear", "Wind", "Rain", "Storm", "Tornado"][rng.randi() % 6] if i != Map.SHIP else ["Clear", "Wind", "Rain"][rng.randi() % 3])
-	# never a tornado right where the flight starts
-	if places[home].kind == "Tornado": set_kind(home, "Storm")
+	places.clear(); var kinds := []
+	for i in Map.ISLANDS.size(): kinds.append(draw(ODDS, rng))          # all drawn before anything else, so they do not depend on where home is
+	if first != "Random": kinds[home] = first
+	for i in kinds.size(): places.append(Place.new()); set_kind(i, "Storm" if i == Map.SHIP and kinds[i] == "Tornado" else kinds[i])
 
 func set_kind(i: int, k: String):
 	var p := places[i]; p.kind = k; p.left = rng.randf_range(STAY[0], STAY[1])
 	var a := rng.randf() * TAU; var w: Array = WIND[k]; p.wind = Vector3(sin(a), 0.0, -cos(a)) * rng.randf_range(w[0], w[1])
-	if k == "Tornado":        # it forms a few km from the runway and wanders across the island
-		var c: Vector2 = Map.ISLANDS[i].center; var b := rng.randf() * TAU
-		p.funnel = c + Vector2(cos(b), sin(b)) * rng.randf_range(2500.0, 4500.0); p.drift = (c - p.funnel).normalized().rotated(rng.randf_range(-0.6, 0.6)) * 9.0
+	if k == "Tornado":        # it forms a few km to one side of the runway, never on it or on the way in, and wanders across
+		var at := Map.to_world(i, rng.randf_range(-2000.0, 2000.0), rng.randf_range(3800.0, 5000.0) * (1.0 if rng.randf() < 0.5 else -1.0)); var c := Map.to_world(i, 0.0, 0.0)
+		p.funnel = Vector2(at.x, at.z); p.drift = (Vector2(c.x, c.z) - p.funnel).normalized().rotated(rng.randf_range(-0.6, 0.6)) * 9.0
 
 ## dt in game seconds. pace from the settings: 0 never changes, 2 twice as often.
 func update(dt: float, pace: float):
@@ -56,8 +66,9 @@ func update(dt: float, pace: float):
 		if pace <= 0.0: continue
 		p.left -= dt * pace
 		if p.left <= 0.0:
-			var n: Array = NEXT[p.kind]; var k: String = n[rng.randi() % n.size()]
+			var k := draw(NEXT[p.kind], rng)
 			if i == Map.SHIP and k == "Tornado": k = "Storm"
+			if k == p.kind: p.left = rng.randf_range(STAY[0], STAY[1]); continue          # it stays as it is a while longer
 			set_kind(i, k); changed = i
 
 ## How far from its middle a place's weather reaches. Farther out the sky is clear, and you see the clouds standing over the place.

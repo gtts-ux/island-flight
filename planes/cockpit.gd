@@ -50,7 +50,7 @@ func _light_setup():
 	for q in scr:
 		if q[1].y > 0.12 and glows.size() < 5: var o: Vector3 = q[0].origin; glows.append(Vector4(o.x, o.y, o.z, q[1].x * q[1].y / 0.05))
 	mat.set_shader_parameter("glow_at", glows); mat.set_shader_parameter("glows", glows.size())
-	mat.set_shader_parameter("wear", {b737 = 0.7, b747 = 1.0, a380 = 0.5, crj100 = 0.8, b2 = 0.7, f18 = 0.6, e190 = 0.5, f16 = 0.95, sr71 = 1.1, conc = 0.9}[id]); mat.set_shader_parameter("under", Vector3(0.40, 0.385, 0.35) if id == "sr71" else Vector3(0.42, 0.42, 0.41))
+	mat.set_shader_parameter("wear", {b737 = 0.7, b747 = 1.0, a380 = 0.5, crj100 = 0.8, b2 = 0.7, f18 = 0.6, e190 = 0.5, f16 = 0.95, sr71 = 1.1, conc = 0.9, beaver = 1.1, mallard = 0.9}[id]); mat.set_shader_parameter("under", Vector3(0.40, 0.385, 0.35) if id == "sr71" else Vector3(0.42, 0.42, 0.41))
 const VOL := Vector3i(48, 32, 48)
 ## Window glass: hardly there, until dust and scratches catch the sun.
 func _panes():

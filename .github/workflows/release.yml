@@ -17,6 +17,8 @@ jobs:
         include:
           - {name: flight first five planes, scene: test_flight, plane: b737 f16 b747 sr71 conc}
           - {name: flight new five planes, scene: test_flight, plane: a380 crj100 e190 f18 b2}
+          - {name: flight seaplanes, scene: test_flight, plane: beaver mallard}
+          - {name: flight on the water, scene: test_flight, plane: water}
           - {name: flight landing lanes, scene: test_flight, plane: lanes}
           - {name: flight taxi, scene: test_flight, plane: taxi}
           - {name: flight damage, scene: test_flight, plane: damage}
@@ -35,6 +37,8 @@ jobs:
           - {name: autopilot E190, scene: test_autopilot, plane: e190}
           - {name: autopilot Super Hornet, scene: test_autopilot, plane: f18}
           - {name: autopilot B-2, scene: test_autopilot, plane: b2}
+          - {name: autopilot Beaver, scene: test_autopilot, plane: beaver}
+          - {name: autopilot Mallard, scene: test_autopilot, plane: mallard}
     name: test ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5

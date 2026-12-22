@@ -80,11 +80,12 @@ func _avoid(h: float, dt: float) -> float:
 		var limit: float = f.s.ap.climb
 		var now := _clear(deg_to_rad(f.heading()))
 		turn = PI
-		var keep := signf(turn)
+		var keep := signf(turn); var least := 1e9; var way := PI
 		for o in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, PI]:
 			var c := _clear(h + o)
 			if c.x < limit: turn = o; safe_alt = maxf(c.y, now.y); break
-		if turn == PI and keep != 0.0: safe_alt = maxf(now.y, f.pos.y + 300.0)
+			if c.x < least: least = c.x; way = o
+		if turn == PI and keep != 0.0: safe_alt = maxf(now.y, f.pos.y + 300.0); if f.s.has("prop"): turn = way          # slow climbers between mountains: the lowest way out
 	return h + turn
 
 func update(dt: float):
@@ -171,7 +172,7 @@ func update(dt: float):
 	a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), hd) * 1.3, -blim, blim)
 	if f.agl < 60.0 and phase == "cruise" and f.agl < 40.0: a.ap_bank = clampf(a.ap_bank, -0.15, 0.15)
 	f.burner = false
-	f.throttle = clampf(0.45 + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0, 0.0, 1.0)
+	f.throttle = clampf(s.ap.get("base", 0.45) + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0, 0.0, 1.0)
 	tell("airbrake", v > want + 15.0 and f.agl > 60.0)
 	a.update(f, 0, 0, yaw, dt)
 

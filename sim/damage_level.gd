@@ -46,7 +46,7 @@ static func settle(b: Basis, ground: Callable, p: Vector3, dt: float) -> Basis:
 func setup(make: Callable):
 	flash = make.call(Color(1.0, 0.55, 0.15, 0.95), 40, 0.9, 16.0, 11.0, true)
 	ragged(flash, true, 0.55)
-	smoke = make.call(Color(0.09, 0.085, 0.08, 0.30), 120, 10.0, 9.0, 17.0); _steady(smoke); smoke.spread = 16.0; smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; smoke.emission_sphere_radius = 2.5; smoke.gravity = Vector3(1.6, 1.4, 0.5); smoke.damping_min = 0.2; smoke.damping_max = 0.6; smoke.initial_velocity_min = 6.0; smoke.initial_velocity_max = 11.0
+	smoke = make.call(Color(0.09, 0.085, 0.08, 0.30), 120, 10.0, 9.0, 17.0); _steady(smoke); smoke.preprocess = smoke.lifetime; smoke.spread = 16.0; smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; smoke.emission_sphere_radius = 2.5; smoke.gravity = Vector3(1.6, 1.4, 0.5); smoke.damping_min = 0.2; smoke.damping_max = 0.6; smoke.initial_velocity_min = 6.0; smoke.initial_velocity_max = 11.0
 	for i in 7:
 		var p: CPUParticles3D = make.call(Color(1.0, 0.42, 0.08, 0.85), 26 if i == 0 else 14, 0.9, 6.0, 6.5 if i == 0 else 2.6, true); _steady(p); p.spread = 22.0; p.damping_min = 0.0; p.damping_max = 1.0; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(2.0, 0.3, 5.0) if i == 0 else Vector3(0.8, 0.1, 0.8)
 		var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0.2)); p.scale_amount_curve = c; ragged(p, true, 0.6); flames.append(p)
@@ -98,9 +98,19 @@ func crash(f: FlightModel, boom: CPUParticles3D, fire: CPUParticles3D, model: Pl
 	on = true; pos = f.pos; q = f.q; _v = go * 0.7 + Vector3(0, 0.0 if high else 3.0, 0); _spin = Vector3(rng.randf_range(-0.5, 0.2), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.8, 0.8)); _hit = not high; _sea = wet; _t = 0.0
 	_low = clampf(f.s.b * 0.05, 0.8, 3.2); pos.y = maxf(pos.y, floor_ + _low * 0.8)
 	_throw(f.pos, go, c.bits, f.s.b, floor_, high)
+	smoke.position = pos; smoke.visible = true; smoke.restart()          # all its puffs start here and are left behind; waiting ones would hang on the body as a black ball
 	for i in c.blasts: _blasts.append([0.35 + i * 0.45, f.pos + go * (0.3 + i * 0.3) + Vector3(rng.randf_range(-12, 12), rng.randf_range(0, 6), rng.randf_range(-12, 12)), 1.0 - i * 0.2])
 	crumple(model, c.crumple)
 	if not high and not wet: _burn(f.pos, go, f.s.b)
+
+## A burst of flame where two planes touch.
+func flare(at: Vector3, size: float): _pop(at, size)
+## Another plane comes down: a fireball and its bits. free: our own wreck does not need the bits.
+func other(at: Vector3, v: Vector3, span: float, free: bool):
+	_pop(at + Vector3(0, 3, 0), 1.6); _blasts.append([0.5, at + Vector3(rng.randf_range(-8, 8), 5, rng.randf_range(-8, 8)), 1.1])
+	if not free or on: return
+	var g := Map.height(at.x, at.z); _t = 0.0; _throw(at, Vector3(v.x, 0, v.z).limit_length(60.0) * 0.4, cfg().bits, span, maxf(g, 0.0), false)
+	if g >= 0.0: _burn(at, Vector3(v.x, 0, v.z).limit_length(60.0) * 0.4, span)
 
 ## An engine torn off or blown up in flight.
 func engine(at: Vector3):
@@ -144,6 +154,7 @@ func _process(dt: float):
 	while _blasts.size() and _blasts[0][0] <= 0.0: var b = _blasts.pop_front(); _pop(b[1], b[2])
 	for i in _b.size(): if not _b[i][5]: _fly(i, dt)
 	if on: _body(dt)
+	else: _t += dt
 
 func _fly(i: int, dt: float):
 	var b: Array = _b[i]; var p: Vector3 = b[0]; var v: Vector3 = b[1]; v.y -= 9.8 * dt; v *= 1.0 - 0.25 * dt; p += v * dt

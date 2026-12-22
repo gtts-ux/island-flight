@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing, 10 seaplanes
 uniform vec3 top_col = vec3(0.58); uniform vec3 belly_col = vec3(0.34, 0.35, 0.36); uniform vec3 tail_col = vec3(0.44, 0.45, 0.46); uniform vec3 stripe_col = vec3(0.30, 0.31, 0.33);   // the livery
 uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0); uniform vec2 rgd = vec2(0.05, 0.85);   // regional jets: where the windows, doors and tail paint go
 uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
@@ -201,6 +201,22 @@ void fragment() {
 				float m = fillm(d); c = mix(c, vec3(0.02, 0.025, 0.035), m); rough = mix(0.55, 0.04, m);
 			}
 		}
+	} else if (mode == 10) {     // seaplanes: rg = (cabin windows from z, to z, middle y, half height), rg2 = (windscreen from z, to z, from y, to y), rgd = (stripe y, window spacing)
+		float fz = max(fwidth(p.z), fwidth(p.y)); float w = max(fz, 0.008); float far = smoothstep(0.12, 0.35, fz);
+		float line = rgd.x + 0.05 * max(-p.z - 2.0, 0.0);      // the stripe rises a little towards the nose
+		c = mix(belly_col, top_col, smoothstep(-w, w, p.y - line)); c = mix(c, stripe_col, 1.0 - smoothstep(0.0, w, abs(p.y - line - 0.06) - 0.06));
+		c = mix(c, stripe_col, 1.0 - smoothstep(0.0, w, abs(p.y - line - 0.20) - 0.018));
+		if (p.z > rg.x && p.z < rg.y && abs(p.x) > 0.25) {
+			float n = floor((p.z - rg.x) / rgd.y); float d = rbox(vec2(p.z - rg.x - (n + 0.5) * rgd.y, p.y - rg.z), vec2(rgd.y * 0.5 - 0.05, rg.w), 0.09); float m = fillm(d);
+			c = mix(c, vec3(0.02, 0.028, 0.036), m); rough = mix(rough, 0.05, m); c = mix(c, vec3(0.30), fillm(abs(d) - 0.012) * 0.6 * (1.0 - far));
+			e = vec3(1.0, 0.75, 0.45) * m * night * 0.5;
+		}
+		if (p.z > rg2.x && p.z < rg2.y && p.y > rg2.z) {
+			float slant = (p.y - rg2.z) * 0.35; float d = max(max(rg2.z + 0.05 * abs(p.x) - p.y, p.y - rg2.w), max(rg2.x + slant - p.z, p.z - rg2.y + 0.06)); float a = abs(p.x);
+			float bars = min(abs(a - 0.0), abs(a - rg2.w * 0.0 - 0.46)) - 0.03; float m = fillm(max(d, -bars)); c = mix(c, vec3(0.014, 0.02, 0.026), m); rough = mix(rough, 0.04, m);
+		}
+		float seam = abs(fract(p.z / 1.1) - 0.5) * 1.1; c *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.008 + fz, seam)) * (1.0 - far);
+		c *= mix(0.93, 1.03, g);
 	} else if (mode == 5) {
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y)); float w = max(fz, 0.012); float far = smoothstep(0.10, 0.30, fz);
 		if (COLOR.r > 0.9) {

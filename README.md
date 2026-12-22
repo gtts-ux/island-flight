@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Ten planes including Concorde, the A380 and the B-2, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, five islands with airports, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
@@ -85,11 +85,17 @@ Ten jobs, from a first landing to a storm at night. Finishing one opens the next
 The speed record gives its stars for time only. The autopilot may fly, but the landing star needs your own landing.
 
 ## Weather
-Pick Clear, Rain or Storm in the menu, or press P in flight. It changes over about 20 seconds.
+With Random in the menu every island draws its own weather for each flight: 50% clear, 25% windy, 15% rain, 5% storm and 5% tornado. Clear, Windy, Rain and Storm set the weather of your own flight, and P changes it in the air, over about 20 seconds.
 A storm has lightning, thunder and strong bumps. The bumps alone never break the plane, and the autopilot can land in them. Above the clouds it is dry and calmer.
 
 ## Other planes
-Up to three airliners fly between the islands and show on your map screen. They go around if you block the runway. Hitting one is a crash. Settings > Game turns them off.
+Up to three airliners fly between the islands and show on your map screen. They go around if you block the runway. Settings > Game turns them off.
+They are solid. Clip one with a wing and both planes lose that part; hit it head-on and both are lost. The other plane falls, burns or floats like yours would, and after a while a new one takes its place.
+
+## Seaplanes
+The DHC-2 Beaver (one propeller, on floats) and the Grumman Mallard (two propellers, a flying boat) use runways and the sea. Choose "On water" as the start.
+Wheels down for the runway, wheels up for the water. In Easy, wheels down on the water only slow you down; in Realistic the plane flips over. Take-off needs about 500 to 800 m of water: full throttle, keep it straight, lift off at the cyan mark.
+On the water, steer with Q and E. To get ashore, lower the wheels while floating and drive slowly up a beach.
 
 ## Replay
 The last 60 seconds are always recorded. Open the replay from the pause, crash or mission screen, or press L after landing. Drag the bar to move in time. Closing it takes you back to the same moment.
@@ -184,6 +190,11 @@ godot --path . -- --mapclick         # clicking places on the route map
 godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: taxi, engines, ship, voice, conc, stunts
 godot --headless --path . res://tests/test_flight.tscn -- damage     # wing tips in the sea, broken wings, belly landings, ditching, torn-off engines
 godot --path . -- --damage /tmp      # every plane with a broken wing and a lost engine, pieces falling
+godot --headless --path . res://tests/test_flight.tscn -- water      # seaplanes: floating, take-off, landing, beaches
+godot --path . -- --water /tmp beaver      # a seaplane in the real game, with pictures
+godot --path . -- --hit /tmp         # three collisions with other planes, with pictures
+godot --headless --path . -- --ghost  # the plane is visible again after every way out of a replay
+godot --headless --path . res://tests/test_autopilot.tscn -- beaver part=1/4      # one quarter of a test, to run the parts side by side
 godot --headless --path . res://tests/test_autopilot.tscn -- conc near storm      # storm landings at Meridian
 ```
 

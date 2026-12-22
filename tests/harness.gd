@@ -3,7 +3,7 @@ extends Node
 var main
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Settings.path = "user://harness.cfg"; Settings.d = Settings.DEFAULTS.duplicate(); Settings.d.hints = true
+	Settings.path = "user://harness.cfg"; Settings.d = Settings.DEFAULTS.duplicate(); Settings.d.hints = true; Settings.d.weather = "Clear"          # the same every run
 	await get_tree().create_timer(1.0).timeout
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
@@ -11,6 +11,8 @@ func _ready():
 	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--ground": await ground(a[1], a[2])
 	elif a[0] == "--cabinholes": await cabin_holes(a.slice(1))
+	elif a[0] == "--water": await water(a[1], a[2])
+	elif a[0] == "--spray": await spray(a[1], a[2])
 	elif a[0] == "--closeup": await closeup(a[1], a[2], Vector3(float(a[3]), float(a[4]), float(a[5])), float(a[6]))
 	elif a[0] == "--hang": await hang(a[1], int(a[2]), float(a[3]) if a.size() > 3 else 1.0)
 	elif a[0] == "--menupics": await menupics(a[1])
@@ -29,6 +31,8 @@ func _ready():
 	elif a[0] == "--hitch": await hitch()
 	elif a[0] == "--jobs": await jobs(a[1])
 	elif a[0] == "--replay": await replay(a[1])
+	elif a[0] == "--ghost": await ghost()
+	elif a[0] == "--hit": await hit(a[1])
 	elif a[0] == "--planes": await planes_pics(a[1])
 	elif a[0] == "--icon": await icon_pics(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--sky": await sky_pics(a[1], a[2] if a.size() > 2 else "")
@@ -48,6 +52,7 @@ func _ready():
 		elif a[0] == "--trip": await t.trip()
 		else: await t.mouse()
 		if not a[0] in ["--pit", "--ring"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
+	elif a[0] == "--race": await race(a[1], int(a[2]), int(a[3]))
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
 	get_tree().quit()
 func snap(p: String):
@@ -86,6 +91,43 @@ func liveries(dir: String, only: String):
 			for v in [["r", Vector3(R, R * 0.1, 0.0), Vector3.ZERO], ["l", Vector3(-R, R * 0.1, 0.0), Vector3.ZERO], ["q", Vector3(R * 0.7, R * 0.3, -R * 0.7), Vector3.ZERO], ["t", tg + Vector3(R * 0.45, 0.0, -R * 0.12), tg], ["b1", tg + Vector3(R * 0.5, -R * 0.1, R * 0.45), tg], ["b2", tg + Vector3(R * 0.2, -R * 0.15, R * 0.7), tg], ["b3", tg + Vector3(-R * 0.5, -R * 0.1, R * 0.4), tg]]:
 				main.spy = [v[1], v[2]]; await wait(0.3); await snap("%s/l_%s_%s_%s.jpg" % [dir, id, k, v[0]])
 			main.spy = []; main.set_physics_process(true)
+## Only the spray of the take-off run, from the side and from behind
+func spray(dir: String, id: String):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.start = "Water"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.plane = id; main.apply(); main.start(); main.cam_i = 0; main.hud.visible = false; var f = main.f; await wait(1.0); Input.action_press("throttle_up")
+	for v in [9.0, 24.0]:
+		var t := 0.0
+		while f.V < v and t < 40.0: await wait(0.05); t += 0.05
+		main.spy = [f.q * Vector3(16, 1.5, 3), Vector3(0, -1, 0)]; await wait(0.4); await snap("%s/s_%s_%d_side.jpg" % [dir, id, v]); main.spy = []; await wait(0.3); await snap("%s/s_%s_%d_back.jpg" % [dir, id, v])
+		for e in main.spray: print("%s emitting %s visible %s at %s from the plane, colour %s" % [v, e.emitting, e.is_visible_in_tree(), (e.global_position - f.pos).round(), e.color])
+	Input.action_release("throttle_up")
+## A seaplane in the real game: menu, start on the water near every island, take-off with the keys, and back down on the water
+func water(dir: String, id: String):
+	Settings.d.hints = true; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.start = "Water"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.plane = id; Settings.d.easy = true
+	main.menu.show_page("main"); await wait(1.2); await snap("%s/w_%s_menu.jpg" % [dir, id])
+	for i in Map.LAND:
+		Settings.d.airport = i; Settings.d.to = (i + 1) % Map.LAND; var t0 := Time.get_ticks_msec(); main.apply(); main.start(); var took := Time.get_ticks_msec() - t0; await wait(2.0); var g = main.f; var sp := Map.water_spot(i)
+		ok(sp.size() == 2 and g.on_water and g.crashed == "" and g.wreck == "" and g.pos.y < 4.0, "starts afloat at %s, %.1f km from the runway, heading %03d (started in %d ms) %s%s" % [Map.ISLANDS[i].name, Vector2(g.pos.x - Map.to_world(i, 0, 0).x, g.pos.z - Map.to_world(i, 0, 0).z).length() / 1000.0, roundi(g.heading()), took, g.crashed, g.wreck])
+	Settings.d.airport = 0; Settings.d.to = 1; main.start(); main.cam_i = 0; var f = main.f; await wait(1.5); await snap("%s/w_%s_rest.jpg" % [dir, id]); print("       hint: ", main.hud.hint)
+	main.cam_i = 1; await wait(1.0); await snap("%s/w_%s_pit.jpg" % [dir, id]); main.cam_i = 0
+	Input.action_press("throttle_up"); var t := 0.0
+	while f.V < 14.0 and t < 40.0: await wait(0.1); t += 0.1
+	main.spy = [f.q * Vector3(13, 1.5, -15), Vector3(0, -0.6, 0)]; await wait(0.7); await snap("%s/w_%s_run.jpg" % [dir, id]); main.spy = []
+	Engine.time_scale = 2.0
+	while f.V < f.s.vr and t < 90.0: await wait(0.1); t += 0.1
+	print("       hint: ", main.hud.hint); Input.action_press("pitch_up")
+	while f.agl < 25.0 and t < 120.0: await wait(0.1); t += 0.1
+	Input.action_release("pitch_up"); Input.action_release("throttle_up"); ok(f.agl >= 25.0 and f.crashed == "" and main.atc.faults.is_empty(), "takes off from the water, %s %s" % [main.atc.faults, f.crashed]); Engine.time_scale = 1.0; await snap("%s/w_%s_up.jpg" % [dir, id])
+	# down again: placed low over the open sea, engine idling, wheels first left down for the warning
+	f.place(Vector3(0, 45, 60000), 90, f.s.vref * 1.2); f.flap_i = 2; f.flap = 1.0; f.vel.y = -2.0; f.air_time = 9.0; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q; main.assist.gamma_cmd = -0.05; main.assist.was_ground = false; f.throttle = 0.4; f.n1 = 0.4; Input.action_press("pitch_down"); t = 0.0
+	while main.hud.warning() == "" and t < 6.0: await wait(0.05); t += 0.05
+	Input.action_release("pitch_down"); print("       warning: ", main.hud.warning()); await snap("%s/w_%s_warn.jpg" % [dir, id]); ok("WHEELS" in main.hud.warning(), "warns about wheels down over the sea")
+	main.set_gear(false); f.gear = 0.0; t = 0.0; f.throttle = 0.35
+	while f.contact == 0 and t < 40.0: f.throttle = clampf(0.45 + (f.s.vref * 1.05 - f.V) * 0.08, 0.0, 1.0); await wait(0.1); t += 0.1
+	f.throttle = 0.0; await wait(0.6); await snap("%s/w_%s_down.jpg" % [dir, id])
+	Engine.time_scale = 3.0
+	while f.V > 3.0 and t < 90.0: await wait(0.1); t += 0.1
+	Engine.time_scale = 1.0; ok(f.on_water and f.crashed == "" and f.wreck == "" and main.state == main.FLY, "lands on the sea and stays afloat, %.1f m/s %s%s" % [f.last_sink, f.crashed, f.wreck]); main.set_gear(true); ok(f.gear_down, "the gear lever works on the water")
+	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## One place on a plane from eight sides and from above and below, gear up and down: -- --closeup <dir> <plane> x y z distance
 func closeup(dir: String, id: String, at: Vector3, R: float):
 	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Air"; Settings.d.airport = 0; Settings.d.to = 1
@@ -246,7 +288,7 @@ func look(dir: String):
 		main.apply(); main.start(); main.hud.visible = false; main.cam_i = 2; await wait(0.5)
 		if c[6] != null:
 			var T := Transform3D(Basis(main.f.q), main.f.pos); var eye := T * Vector3(c[6][0], c[6][1], c[6][2]); var to := main.f.pos as Vector3 if c[7] == null else T * Vector3(c[7][0], c[7][1], c[7][2])
-			main.spy = [eye - main.f.pos, to - main.f.pos]
+			main.spy = [eye - main.f.pos, to - _mid()]
 		else: main.cam_i = 1; main.hud.visible = true; await wait(14.0)
 		await wait(2.5); await snap("%s/l_%s.jpg" % [dir, c[0]]); main.spy = []
 ## Standing up, walking everywhere, sitting down, and every case where it must not work
@@ -424,6 +466,49 @@ func replay(dir: String):
 	while main.state == main.FLY: await wait(0.1)
 	await wait(2.0); ok(main.menu.page == "crash", "crashed: " + f.crashed); main.replay(); main.show_t = main.film.length() - 1.0; await wait(0.3); ok(main.model.visible and not main.blown, "the plane is back"); await wait(1.0); await snap(dir + "/r_crash.jpg"); ok(main.blown and not main.model.visible, "and crashes again"); main.end_replay(); await wait(0.3); ok(main.menu.page == "crash" and main.state == main.CRASHED, "back at the crash menu")
 	print("FAILED %d" % bad if bad else "ALL PASSED")
+## The plane has to be there again after a crash replay was closed at its very end, on every way out of the crash menu:
+## godot --headless --path . -- --ghost
+func ghost():
+	for way in ["main menu", "try again"]:
+		for cam_ in [0, 1]:
+			fly_start("f18", "Air"); await wait(3.0); var f = main.f; main.cam_i = cam_
+			f._crash("Hit the ground")
+			while main.state == main.FLY: await wait(0.1)
+			main.replay(); main.show_t = main.film.length(); await wait(0.3); ok(main.blown, "%s, camera %d: the replay stands at the crash" % [way, cam_]); main.end_replay()
+			if way == "main menu": main.go_menu()
+			else: main.start()
+			await wait(0.3); ok(main.model.is_visible_in_tree(), "%s, camera %d: the plane is there" % [way, cam_])
+			main.start(); main.cam_i = 0; await wait(0.3); ok(main.model.is_visible_in_tree(), "%s, camera %d: and in the next flight" % [way, cam_])
+	print("FAILED %d" % bad if bad else "ALL PASSED")
+## Into the other planes: a wing tip, then head-on, with pictures: -- --hit <dir>
+func _bring(id: String, off: Vector3, v: float) -> Traffic.Jet:          # puts one of the others in front of us, flying straight at us; off: seen from us
+	var f: FlightModel = main.f; var p: Traffic.Jet; var d := Vector3(0, 0, -1).rotated(Vector3.UP, -deg_to_rad(f.heading()))
+	for x in main.others.tr.all: if x.id == id and p == null: p = x
+	var at := f.pos + Basis(Vector3.UP, -deg_to_rad(f.heading())) * off - Vector3(0, Traffic._rest(p), 0); p.pts = PackedVector3Array(); for i in 400: p.pts.append(at - d * Traffic.STEP * i)
+	p.step = Traffic.STEP; p.along = 0.0; p.aim = 15000.0; p.checked = true; p.dodge = 0.0; p.v = v; p.phase = "fly"; p.seen = Vector3.INF; return p
+func _mid() -> Vector3: return main.dmg.pos if main.dmg.on else main.f.pos          # what the camera looks at
+func hit(dir: String):
+	Settings.d.hints = false; Settings.d.traffic = true; Settings.d.weather = "Clear"
+	for c in [["f16", "b737", Vector3(-19.5, 0.0, -420.0)], ["b737", "e190", Vector3(0.5, 0.5, -420.0)], ["f16", "b747", Vector3(-14.0, 0.0, -420.0)]]:
+		fly_start(c[0], "Air"); Settings.d.airport = 0; main.apply(); main.start(); main.cam_i = 1 if main.CAMS[1] == "chase" else 0; await wait(1.5); var f: FlightModel = main.f; var p := _bring(c[1], c[2], 110.0); var t := 0.0; var nm := "%s/h_%s_%s" % [dir, c[0], c[1]]
+		f.vel.y = 0.0
+		while not f.is_broken() and f.crashed == "" and t < 5.0:
+			var ax := Vector3(0, 0, -1).rotated(Vector3.UP, -deg_to_rad(f.heading())); var miss_: Vector3 = f.pos + Basis(Vector3.UP, -deg_to_rad(f.heading())) * Vector3(c[2].x, c[2].y, 0) - p.pos; miss_ -= ax * miss_.dot(ax)          # the wind moves us: keep it lined up
+			for k in p.pts.size(): p.pts[k] += miss_
+			await get_tree().process_frame; t += get_process_delta_time()
+		ok(f.is_broken() or f.crashed != "", "%s meets %s after %.1f s: %s %s / %s, %s" % [c[0], c[1], t, f.damage_text(), f.crashed, p.f.damage_text(), p.phase])
+		await wait(0.12); await snap(nm + "_0.jpg"); await wait(0.5); await snap(nm + "_1.jpg"); await wait(1.5); await snap(nm + "_2.jpg")
+		if p.phase == "fall":
+			main.spy = [p.pos - _mid() + Vector3(60, 18, 60), p.pos - _mid()]; main.menu.visible = false; t = 0.0; var shot := 0; var last := p.pos; var g := 0.0
+			while p.phase == "fall" and t < 60.0:
+				last = p.pos; main.spy = [p.pos - _mid() + Vector3(60, 18, 60), p.pos - _mid()]; await get_tree().process_frame; t += get_process_delta_time()
+				if t > 1.0 + shot * 4.0 and shot < 3: await snap(nm + "_f%d.jpg" % shot); shot += 1
+			print("    down after %.0f s at height %.0f" % [t, Map.height(last.x, last.z)]); t = 0.0; shot = 0
+			while t < 3.2:
+				main.spy = [last - _mid() + Vector3(110, 45, 110), last - _mid()]; await get_tree().process_frame; t += get_process_delta_time()
+				if t > 0.4 + shot * 2.4 and shot < 2: await snap(nm + "_g%d.jpg" % shot); shot += 1
+			main.spy = []
+	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Other planes: on the taxiway, landing over us, in the air, at night
 func planes_pics(dir: String):
 	Settings.d.hints = false
@@ -435,7 +520,7 @@ func planes_pics(dir: String):
 		await wait(2.0 if c[0] != "start" else 4.0)
 		if c[3] == -1: main.cam_i = 1; main.hud.visible = true; main.map_range = 14000.0; await wait(1.5); await snap(dir + "/p_pit.jpg"); continue
 		var at: Vector3 = p.pos + p.q * Vector3(38, 8, -42) - main.f.pos
-		main.spy = [at, p.pos - main.f.pos]; await wait(0.3); main.spy = [p.pos + p.q * Vector3(38, 8, -42) - main.f.pos, p.pos - main.f.pos]; await get_tree().process_frame; await snap("%s/p_%s.jpg" % [dir, c[0]]); main.spy = []
+		main.spy = [at, p.pos - _mid()]; await wait(0.3); main.spy = [p.pos + p.q * Vector3(38, 8, -42) - main.f.pos, p.pos - _mid()]; await get_tree().process_frame; await snap("%s/p_%s.jpg" % [dir, c[0]]); main.spy = []
 ## Weather and the clock: [name, plane, start, time (name or second of the day), weather, camera, height, seconds]
 func sky_pics(dir: String, only: String):
 	Settings.d.time_moves = false; Settings.d.hints = false; Settings.d.traffic = false
@@ -612,3 +697,27 @@ func menu1(dir: String, plane: String):
 	var vp := get_viewport().get_visible_rect().size
 	for p in main.menu.find_children("*", "PanelContainer", true, false): if p.is_visible_in_tree(): print("panel %s at %s, screen %s" % [p.size, p.global_position, vp])
 	await snap("%s/m_%s.jpg" % [dir, plane])
+
+## One plane from one airport to another, take-off to stop, for a video: -- --race <plane> <from> <to>
+## SPD=<m/s> raises the autopilot's cruise speed, TS=<n> runs n times faster (not for recording)
+func race(id: String, from: int, to: int):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.start = "Runway"; Settings.d.plane = id; Settings.d.airport = from; Settings.d.to = to
+	get_window().unfocusable = true      # keys typed in other windows must not reach a recording
+	main.apply(); main.start(); main.cam_i = 0; var f = main.f
+	if OS.has_environment("SPD") or OS.has_environment("ALT") or OS.has_environment("FAR"): f.s = f.s.duplicate(true)      # this flight's own copy: the specs are read-only
+	if OS.has_environment("SPD"): f.s.cruise = float(OS.get_environment("SPD"))
+	if OS.has_environment("ALT"): f.s.ap.alt = float(OS.get_environment("ALT"))      # a low cruise: no time lost climbing
+	if OS.has_environment("FAR"): f.s.ap.far = float(OS.get_environment("FAR"))      # a shorter final approach
+	if OS.has_environment("SLOWD"): f.s.ap.slow_d = float(OS.get_environment("SLOWD"))
+	Engine.time_scale = float(OS.get_environment("TS")) if OS.has_environment("TS") else 1.0
+	await wait(2.0); var t := 0.0; f.throttle = 1.0; main.set_flaps(1)
+	while f.V < f.s.vr and t < 120: await wait(0.1); t += 0.1
+	key("pitch_up", true)
+	while f.agl < 45 and t < 200 and f.crashed == "": await wait(0.05); t += 0.05
+	key("pitch_up", false); await wait(0.6); main.set_gear(false); main.set_flaps(0); await wait(6.0); t += 6.6
+	if not main.ap_land: main.toggle_land()
+	main.toggle_ap(); var top := 0.0
+	while main.pilot and f.crashed == "" and t < 1200: await wait(0.5); t += 0.5; top = maxf(top, f.V)
+	await wait(4.0); var L := Map.to_local(to, f.pos.x, f.pos.z)
+	print("RACE %s %s -> %s: %.0f s flight time, top speed %.0f m/s, stopped %s, crash '%s'" % [id, Map.ISLANDS[from].name, Map.ISLANDS[to].name, t, top, L.round(), f.crashed])
+	Engine.time_scale = 1.0

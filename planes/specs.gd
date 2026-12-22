@@ -146,4 +146,37 @@ const ALL := {
 		vr = 98.0, vref = 88.0, cruise = 170.0, chase = 74.0, eye = Vector3(-0.42, 0.62, -27.3), start_flap = 0, pit = "airliner", wcap = 0.016, wfall = 2.6, gear_arm = 2.4, air = [16500.0, 560.0],
 		ap = {far = 14500.0, bank = 0.50, climb = 0.06, up = 0.13, dn = -0.09, alt = 3000.0, slow = 125.0, slow_d = 15000.0, speed_first = true},
 	},
+	# The two seaplanes. float: the points of the floats or the hull that sit in the water, how stiffly the water carries each
+	# (N per metre of depth), how many of them are hull (the rest only stop the wing tips), the keel and how deep it sits at rest.
+	# prop: a propeller pulls less the faster it flies: half as much at this speed, m/s.
+	"beaver": {
+		title = "DHC-2 Beaver", short = "Beaver", kind = "Seaplane", nocabin = true, blurb = "A bush plane on floats, one propeller. Slow and friendly: wheels down for the runway, wheels up for the water.",
+		mass = 2300.0, I = Vector3(8.0e3, 1.05e4, 6.5e3), S = 23.2, b = 14.6, c = 1.6,
+		CL0 = 0.38, CLa = 5.0, stall = 15.0, CD0 = 0.045, K = 0.055, flap_CL = 0.85, flap_CD = 0.07, gear_CD = 0.006,
+		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.7, wave = 12.0, CYb = 0.8,
+		Cm0 = 0.052, Cma = -1.0, Cmq = -24.0, Cmde = 0.55, Clb = -0.10, Clp = -0.5, Clda = 0.065, Cnb = 0.12, Cnr = -0.24, Cndr = 0.065, Cnda = -0.007,
+		engines = [0.0], start_time = 5.0, thrust = 10500.0, ab = 0.0, reverse = 0.0, spool = 0.9, thrust_y = 0.0, prop = 32.0,
+		flaps = [0.0, 0.5, 1.0], flap_names = ["UP", "TAKE-OFF", "LAND"], vfe = 54.0, vle = 75.0, vne = 80.0, gear_time = 5.0,
+		wheels = [Vector3(0, -2.95, -2.75), Vector3(-1.35, -2.95, 0.55), Vector3(1.35, -2.95, 0.55)], k = [3.0e4, 8.6e4, 8.6e4], steer = 0.7, corner = 0.13, hurt = 0.68, gear_arm = 0.55,
+		body = [Vector3(0, -0.1, -4.2), Vector3(0, 0.2, 5.0), Vector3(-7.3, 1.32, 0.1), Vector3(7.3, 1.32, 0.1), Vector3(-1.35, -2.48, 0.3), Vector3(1.35, -2.48, 0.3), Vector3(0, 2.1, 4.8)],
+		nmax = 3.0, nmin = 0.0, dn = 0.9, gam = 20.0, bank = 40.0, pmax = 40.0, amax = 12.5, tail = 9.5, sink_ok = 4.4, fbw = false,
+		vr = 31.0, vref = 35.0, cruise = 60.0, chase = 17.0, eye = Vector3(-0.30, 0.42, -1.25), start_flap = 1, pit = "airliner", wcap = 0.4,
+		float = {pts = [Vector3(-1.35, -2.48, -0.15), Vector3(1.35, -2.48, -0.15), Vector3(-1.35, -2.2, -2.4), Vector3(1.35, -2.2, -2.4), Vector3(-1.35, -2.2, 2.4), Vector3(1.35, -2.2, 2.4)], k = [1.5e4, 1.5e4, 1.5e4, 1.5e4, 1.5e4, 1.5e4], hull = 6, keel = -2.48, draft = 0.42},
+		ap = {far = 8000.0, bank = 0.5, climb = 0.06, up = 0.085, speed_first = true, dn = -0.08, alt = 1500.0, slow = 52.0, slow_d = 4000.0, base = 0.72},
+	},
+	"mallard": {
+		title = "Grumman Mallard", short = "Mallard", kind = "Seaplane", nocabin = true, blurb = "A flying boat with two propellers: the hull itself floats. Wheels down for the runway, wheels up for the water.",
+		mass = 5700.0, I = Vector3(4.8e4, 6.4e4, 4.1e4), S = 41.25, b = 20.3, c = 2.1,
+		CL0 = 0.36, CLa = 5.1, stall = 15.0, CD0 = 0.029, K = 0.048, flap_CL = 0.95, flap_CD = 0.07, gear_CD = 0.022,
+		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.7, wave = 12.0, CYb = 0.8,
+		Cm0 = 0.052, Cma = -1.0, Cmq = -24.0, Cmde = 0.55, Clb = -0.10, Clp = -0.5, Clda = 0.06, Cnb = 0.12, Cnr = -0.24, Cndr = 0.075, Cnda = -0.007,
+		engines = [-2.75, 2.75], start_time = 7.0, thrust = 25000.0, ab = 0.0, reverse = 0.0, spool = 0.8, thrust_y = 0.0, prop = 34.0,
+		flaps = [0.0, 0.5, 1.0], flap_names = ["UP", "TAKE-OFF", "LAND"], vfe = 66.0, vle = 85.0, vne = 105.0, gear_time = 6.0,
+		wheels = [Vector3(0, -2.15, -4.2), Vector3(-1.2, -2.15, 0.6), Vector3(1.2, -2.15, 0.6)], k = [7.0e4, 2.1e5, 2.1e5], steer = 0.8, hurt = 0.74, gear_arm = 0.6,
+		body = [Vector3(0, -0.15, -6.2), Vector3(0, 0.9, 7.9), Vector3(-10.15, 1.85, 0.3), Vector3(10.15, 1.85, 0.3), Vector3(-2.75, 1.05, -1.6), Vector3(2.75, 1.05, -1.6), Vector3(0, -1.4, 0.7), Vector3(0, -1.2, -3.6), Vector3(0, 3.7, 7.6)],
+		nmax = 2.8, nmin = 0.0, dn = 0.75, gam = 20.0, bank = 38.0, pmax = 30.0, amax = 12.5, tail = 9.0, sink_ok = 4.4, fbw = false,
+		vr = 36.0, vref = 41.0, cruise = 78.0, chase = 24.0, eye = Vector3(-0.42, 0.72, -3.3), start_flap = 1, pit = "airliner", wcap = 0.4,
+		float = {pts = [Vector3(-0.55, -1.4, -0.2), Vector3(0.55, -1.4, -0.2), Vector3(-0.4, -1.08, -3.6), Vector3(0.4, -1.08, -3.6), Vector3(-0.3, -1.0, 4.0), Vector3(0.3, -1.0, 4.0), Vector3(-7.4, -1.0, 0.2), Vector3(7.4, -1.0, 0.2)], k = [3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 9.0e3, 9.0e3], hull = 6, keel = -1.4, draft = 0.48},
+		ap = {far = 8500.0, bank = 0.5, climb = 0.06, up = 0.085, speed_first = true, dn = -0.08, alt = 1800.0, slow = 64.0, slow_d = 5000.0, base = 0.66},
+	},
 }

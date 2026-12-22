@@ -130,6 +130,8 @@ func _overlay(W: float, H: float):
 		var p := tip_at + Vector2(18, 26); var w := width(tip, 18, font); p.x = minf(p.x, W - w - 24); p.y = minf(p.y, H - 20)
 		draw_rect(Rect2(p - Vector2(9, 20), Vector2(w + 18, 29)), Color(Kit.GLASS, 0.94)); draw_rect(Rect2(p - Vector2(9, 20), Vector2(w + 18, 29)), Color(Kit.CYAN, 0.6), false, 1.0); txt(p, tip, 18)
 
+## The place this descent ends is water.
+func sea_ahead() -> bool: var p := f.pos + f.vel * clampf(f.agl / maxf(-f.vel.y, 0.5), 0.0, 60.0); return Map.height(p.x, p.z) < 0.0 and not Map.on_pavement(p.x, p.z)
 func warning() -> String: return alert()[1]
 ## The most urgent problem: [voice line, text], or two empty strings.
 func alert() -> Array:
@@ -141,7 +143,8 @@ func alert() -> Array:
 	if down > 6.5 + f.agl * 0.035 and f.agl < 300: return ["sink_rate", "SINK RATE"]
 	if not mode_easy and f.flap > 0.3 and f.ias() > f.s.vfe: return ["overspeed", "TOO FAST for flaps"]
 	if not mode_easy and f.gear > 0.1 and f.ias() > f.s.vle: return ["overspeed", "TOO FAST for landing gear"]
-	if f.agl < 150 and f.gear < 0.5 and down > 1.0 and f.V < f.s.vref * 1.4: return ["too_low_gear", "LANDING GEAR IS UP"]
+	if f.amph and f.agl < 150 and f.gear > 0.5 and down > 1.0 and f.V < f.s.vref * 1.4 and sea_ahead(): return ["too_low_gear", "WHEELS ARE DOWN: raise them for the water"]
+	if not (f.amph and sea_ahead()) and f.agl < 150 and f.gear < 0.5 and down > 1.0 and f.V < f.s.vref * 1.4: return ["too_low_gear", "LANDING GEAR IS UP"]
 	if f.agl < 75 and down > 1.0 and n > 1 and f.flap_i < maxi(n - 2, 1) and f.V < f.s.vref * 1.6 and not f.flaps_broken: return ["too_low_flaps", "FLAPS ARE NOT DOWN"]
 	if not f.s.fbw and absf(f.bank()) > deg_to_rad(42.0 if f.agl > 60 else 25.0): return ["bank_angle", "BANK ANGLE"]
 	if f.ias() > f.s.vne or f.mach > f.s.get("mne", 9.0): return ["overspeed", "OVERSPEED"]

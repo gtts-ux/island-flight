@@ -11,15 +11,17 @@ var faults := []               # what was done without clearance, as text for th
 var waiting := 0.0             # > 0: asked, the runway was busy, asking again in this many seconds
 var prompt := ""               # what the HUD offers to ask for now, "" when nothing
 var was_air := false
+var afloat := false            # a seaplane on the sea: the tower only looks after the runways
 var left_from := -1            # the airport we just took off from: no landing clearance is offered there until we were far away
 
 ## airborne: the flight starts in the air (then no take-off is due).
-func reset(airborne := false): cleared = ""; place = -1; faults.clear(); waiting = 0.0; prompt = ""; was_air = airborne; left_from = -1
+func reset(airborne := false): cleared = ""; place = -1; faults.clear(); waiting = 0.0; prompt = ""; was_air = airborne; left_from = -1; afloat = false
 func on() -> bool: return Settings.d.atc
 
 ## The pilot pressed the button. Gives back what the tower answers.
 func request(f: FlightModel, tr: Traffic) -> String:
 	if not on(): return ""
+	if f.on_water: return "Tower: no clearance needed on the water. Good luck!"
 	var want := "takeoff" if f.contact > 0 else "landing"; var i := Map.place_at(f.pos.x, f.pos.z)
 	if want == "landing" and Map.ISLANDS[i].center.distance_to(Vector2(f.pos.x, f.pos.z)) > NEAR * 1.6: return "Tower: you are too far out. Call again closer to the airport."
 	if tr and not Map.is_ship(i) and _busy(i, tr): waiting = 5.0; return "Tower: hold, traffic on the runway. Stand by."
@@ -36,6 +38,8 @@ func update(f: FlightModel, tr: Traffic, dt: float) -> String:
 	prompt = ""
 	if not on(): return ""
 	var said := ""
+	if f.on_water: afloat = true; was_air = false; cleared = ""; waiting = 0.0; return ""
+	if f.contact > 0: afloat = false
 	if waiting > 0.0:
 		waiting -= dt
 		if waiting <= 0.0: said = request(f, tr)
@@ -43,7 +47,7 @@ func update(f: FlightModel, tr: Traffic, dt: float) -> String:
 	var air := f.contact == 0 and f.agl > 30.0; var ship := Map.is_ship(i)      # the carrier has no tower: its deck crew clears you
 	if air and not was_air:                                       # just took off
 		was_air = true; left_from = i
-		if cleared != "takeoff" and not ship: faults.append("Took off from %s without clearance" % Map.ISLANDS[i].name); said = "Tower: you took off without clearance!"
+		if cleared != "takeoff" and not ship and not afloat: faults.append("Took off from %s without clearance" % Map.ISLANDS[i].name); said = "Tower: you took off without clearance!"
 		cleared = ""
 	elif was_air and f.contact > 0:                               # just landed
 		was_air = false

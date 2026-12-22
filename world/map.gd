@@ -103,6 +103,23 @@ func to_world(i: int, u: float, v: float, y := 0.0) -> Vector3:
 	var d := dir(i)
 	var p: Vector2 = ISLANDS[i].center + ISLANDS[i].rwy + d * u + Vector2(-d.y, d.x) * v
 	return Vector3(p.x, ISLANDS[i].elev + y, p.y)
+## Where a seaplane starts from the sea near island i: the middle of the start of a clear lane 1.8 km long, and its heading.
+var _spots := {}
+func water_spot(i: int) -> Array:
+	if _spots.has(i): return _spots[i]
+	var c := to_world(i, 0, 0)
+	for ring in range(4, 60):
+		for k in 24:
+			var a := TAU * k / 24.0; var x := c.x + sin(a) * ring * 250.0; var z := c.z - cos(a) * ring * 250.0
+			if height(x, z) > -4.0: continue
+			for h in 12:          # first along the runway, then turning away from that
+				var hd: float = deg_to_rad(ISLANDS[i].hdg) + (h + 1) / 2 * (1.0 if h % 2 else -1.0) * PI / 6.0; var free := true; var d := -150.0
+				while free and d < 4500.0:
+					for w in [-70.0, 0.0, 70.0]:
+						if height(x + sin(hd) * d + cos(hd) * w, z - cos(hd) * d + sin(hd) * w) > (-4.0 if d < 1800.0 else 12.0): free = false; break
+					d += 75.0
+				if free: _spots[i] = [Vector3(x, 0, z), rad_to_deg(hd)]; return _spots[i]
+	return []
 ## Transform whose -Z points along the runway heading.
 func frame(i: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -deg_to_rad(ISLANDS[i].hdg)), to_world(i, 0, 0))

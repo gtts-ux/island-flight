@@ -16,6 +16,7 @@ var pits := {}; var pit: Cockpit; var bright := 0.8; var map_range := 14000.0; v
 var helped := false; var vstick := Vector2.ZERO; var mp := Vector2.ZERO; var rmb := false; var held = null; var held_v := 0.0; var held_y := 0.0; var moved := 0.0; var cz := 1.0; var back_to := Vector2.ZERO; var pan := 0.0
 var home := 0                      # the place we took off from, or are standing at
 var smoke: CPUParticles3D; var fire: CPUParticles3D; var boom: CPUParticles3D
+var trails := []                 # smoke: behind our own broken plane, then behind up to two others
 var spray := []; var splash_fx: CPUParticles3D; var sparks: CPUParticles3D; var debris := []; var wreck_t := 0.0
 var slow_n := 0; var fast_n := 0; var ft := 0.0; var ft_n := 0; var scale_k := 1.0; var gear_was := true; var was_air := false; var landed_said := false; var bodies := {}
 
@@ -31,6 +32,7 @@ func _ready():
 	splash_fx = _particles(Color(1, 1, 1, 0.7), 70, 1.8, 22.0, 5.0); splash_fx.gravity = Vector3(0, -9.0, 0); splash_fx.spread = 55.0; splash_fx.damping_min = 0.0; splash_fx.damping_max = 4.0
 	sparks = _particles(Color(1.0, 0.75, 0.3, 1.0), 40, 0.5, 9.0, 0.35, true); sparks.one_shot = false; sparks.explosiveness = 0.0; sparks.spread = 60.0; sparks.gravity = Vector3(0, -9.0, 0); sparks.damping_min = 0.0; sparks.damping_max = 0.0
 	dmg = DamageLevel.new(); add_child(dmg); dmg.setup(_particles)
+	for k in 3: var t := _particles(Color(0.17, 0.165, 0.16, 0.35), 80, 3.2, 3.0, 7.0); t.one_shot = false; t.explosiveness = 0.0; t.damping_min = 0.0; t.damping_max = 0.5; t.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; t.preprocess = 3.2; DamageLevel.ragged(t, false, 0.2); trails.append(t)
 	DamageLevel.ragged(fire, true, 0.5); DamageLevel.ragged(boom, false, 0.30)
 	dmg.splash.connect(_splash); dmg.bang.connect(func(): snd.one("crash", 0); shake = 1.0)
 	isles = IslandSky.new(); add_child(isles); isles.setup(world)
@@ -119,6 +121,17 @@ func apply():
 	if others.tr and not d.traffic: others.tr = null
 	if assist and assist.easy != d.easy and state == FLY: assist.easy = d.easy
 	scale_k = 1.0; _scale()
+var roll := randi()              # this flight's luck with the weather: drawn in the menu, so what you see there is what you fly in
+var same := "Clear"; var same_wind := Vector3.ZERO          # the weather and its wind when it is the same everywhere
+## The weather of a new flight that starts at place `at`.
+func _forecast(d: Dictionary, at: int):
+	regions = null; same = "Clear"; same_wind = Vector3.ZERO
+	if job: same = d.weather
+	else:
+		var g := Regions.new(roll); g.reset(at, d.weather)
+		if Settings.d.regional: regions = g
+		else: same = g.places[at].kind if g.places[at].kind != "Tornado" else "Storm"; if same == "Wind": same_wind = g.places[at].wind          # a tornado belongs to one island
+	sky.choose(Regions.LOOK[regions.places[at].kind if regions else same], true)
 var set_tod := ""                # the time picked in the menu
 var sky: Weather; var others: TrafficView
 func _lit():
@@ -127,7 +140,7 @@ func next_weather():
 	if regions:              # with weather per island, P changes the weather of the place we are at
 		var i := Map.place_at(f.pos.x, f.pos.z); var ks := Regions.KINDS.duplicate(); if Map.is_ship(i): ks.erase("Tornado")
 		regions.set_kind(i, ks[(ks.find(regions.places[i].kind) + 1) % ks.size()]); hud.say(regions.report(i), 4); return
-	var k := Weather.KIND.keys(); sky.choose(k[(k.find(sky.kind) + 1) % k.size()]); hud.say({"Clear": "The sky is clearing", "Rain": "Rain is coming", "Storm": "A storm is coming"}[sky.kind], 3)
+	same = "Clear"; same_wind = Vector3.ZERO; var k := Weather.KIND.keys(); sky.choose(k[(k.find(sky.kind) + 1) % k.size()]); hud.say({"Clear": "The sky is clearing", "Rain": "Rain is coming", "Storm": "A storm is coming"}[sky.kind], 3)
 func _scale():
 	var s := clampf(Settings.d.height / float(maxi(get_window().size.y, 1)), 0.2, 1.0) * scale_k
 	if absf(get_viewport().scaling_3d_scale - s) > 0.004: get_viewport().scaling_3d_scale = s
@@ -135,7 +148,7 @@ func _scale():
 func spawn():
 	Settings.route(); var d: Dictionary = Settings.d
 	if job: d = d.duplicate(); for k in ["plane", "airport", "to", "start", "tod", "weather"]: d[k] = job.def[k]      # a mission brings its own flight
-	sky.choose(d.weather, true); world.set_time(Day.START[d.tod]); var i: int = d.airport; var to: int = d.to; var s: Dictionary = Specs.ALL[d.plane]
+	world.set_time(Day.START[d.tod]); var i: int = d.airport; var to: int = d.to; var s: Dictionary = Specs.ALL[d.plane]
 	if model == null or model.id != d.plane:
 		if model: model.visible = false
 		if not bodies.has(d.plane): 
@@ -148,13 +161,17 @@ func spawn():
 	if s.get("liv", false): model.set_livery(d.livery)
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; f.gusts = Gusts.new(randi()); hud.dest = to; home = i
 	pax.board(f, d.plane, job.def.get("cargo", 0.0) if job else 0.0); s = f.s          # heavier with people and freight on board
-	atc.reset(d.start != "Runway"); dmg.reset(); isles.reset(); wx_at = -1; torn = 0.0; warned_t = 0.0
-	if Settings.d.regional and job == null: regions = Regions.new(randi()); regions.reset(i if d.start == "Runway" else to, d.weather)
-	else: regions = null
+	atc.reset(not d.start in ["Runway", "Water"]); dmg.reset(); isles.reset(); wx_at = -1; torn = 0.0; warned_t = 0.0
+	_forecast(d, to if d.start == "Approach" else i)
 	match d.start:
 		"Runway":
 			if Map.is_ship(i): f.hold_on_cat()
 			else: f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg)
+			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+		"Water":
+			var w := Map.water_spot(i)
+			if w.is_empty(): f.place(Map.to_world(i, -1440, 0, f.rest_height()), Map.ISLANDS[i].hdg)
+			else: f.place(w[0] - Vector3(0, s.float.keel + s.float.draft, 0), w[1]); f.gear_down = false; f.gear = 0.0
 			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
 		"Approach":
 			f.place(Map.to_world(to, Map.aim(to) - 6450, 0, 6450 * tan(Map.glide(to)) - s.wheels[1].y), Map.ISLANDS[to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; assist.trim = 0.06; f.hook = Map.is_ship(to); f.hook_k = float(f.hook)
@@ -164,7 +181,7 @@ func spawn():
 	if d.start == "Air" and s.has("air"): f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	film.clear()
-	if d.traffic: others.tr = Traffic.new(randi()); others.tr.reset(i if d.start == "Runway" else to, to if d.start == "Runway" else i)
+	if d.traffic: others.tr = Traffic.new(randi()); others.tr.reset(i if d.start in ["Runway", "Water"] else to, to if d.start in ["Runway", "Water"] else i)
 	else: others.tr = null
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
 	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
@@ -174,7 +191,7 @@ func spawn():
 	veil.color.a = 0.0
 	if pit: pit.visible = false
 	pit = _cockpit(d.plane); _lit(); sel_h = roundf(f.heading()); sel_a = maxf(roundf(f.pos.y / 30.48), 10) * 30.48; sel_s = s.cruise
-	for p in [boom, fire, smoke]: p.emitting = false; p.visible = false
+	for p in [boom, fire, smoke] + trails: p.emitting = false; p.visible = false
 
 # the systems added in 1.9, each with its own switch in Settings > Systems
 var pax := Passengers.new()      # the people and freight on board
@@ -195,10 +212,11 @@ func _landed():
 func _preview():
 	if state == MENU: spawn()
 func go_menu():
-	job = null; state = MENU; get_tree().paused = false; spawn(); hud.visible = false; snd.quiet(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; menu.show_page("main")
+	job = null; state = MENU; roll = randi(); get_tree().paused = false; spawn(); hud.visible = false; snd.quiet(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; menu.show_page("main")
 func start():
 	if job: job = Missions.new(job.i)
 	free_land = null if job else Missions.free_flight()
+	if state != MENU: roll = randi()          # flying again: new weather
 	get_tree().paused = false; state = FLY; spawn(); hud.f = f; hud.visible = true; hud.msg_t = 0; cam_i = 1 if Settings.d.cockpit else 0; cz = 1.0; menu.show_page(""); _pointer()
 	for m in [job, free_land]: if m: m.pax = pax; m.atc = atc; m.others = others.tr
 	if job: hud.say(job.def.text, 9)
@@ -267,7 +285,7 @@ func _limit(): look.y = clampf(look.y, -1.3, 1.3); if inside() and cabin == null
 
 # ---- actions shared by keys and cockpit controls
 func set_gear(down: bool):
-	if f.contact > 0: hud.say("The gear lever is locked on the ground", 2.5); return
+	if f.gear_locked(): hud.say("The gear lever is locked on the ground", 2.5); return
 	if f.gear_down != down: f.gear_down = down; snd.one("clunk", -6)
 func set_flaps(i: int): f.flap_i = clampi(i, 0, f.s.flaps.size() - 1)
 func set_throttle(i: int, v: float):
@@ -470,7 +488,7 @@ func _ask_atc():
 ## Weather per island: the wind and bumps of the place we fly over, the picture of the place the camera is at,
 ## and a word when we fly into other weather or the weather here changes.
 func _weather(dt: float):
-	if regions == null: f.gusts.power = sky.bumps(); f.gusts.steady = Vector3.ZERO; return
+	if regions == null: f.gusts.power = Regions.BUMPS.Wind if same == "Wind" else sky.bumps(); f.gusts.steady = same_wind; return
 	regions.update(dt, Settings.d.weather_pace)
 	f.gusts.steady = regions.wind_at(f.pos); f.gusts.power = regions.bumps_at(f.pos)
 	var i := Map.place_at(f.pos.x, f.pos.z)
@@ -546,7 +564,9 @@ func _physics_process(dt: float):
 	var held_by := f.wire > 0.0; var rest := f.cat
 	_weather(dt); _tornado(dt)
 	f.step(dt); pax.update(f, dt, f.gusts.power)
-	var tower_says := atc.update(f, others.tr, dt); if tower_says != "": hud.say(tower_says, 5); if others.tr and others.tr.hit(f): f._crash("Hit another plane")
+	var tower_says := atc.update(f, others.tr, dt)
+	if tower_says != "": hud.say(tower_says, 5)
+	if others.tr: _midair()          # on a line of its own: behind the "if" above it would only run when the tower speaks
 	if not f.events.is_empty(): _hurt()
 	p1 = f.pos; q1 = f.q; film_t += dt
 	if film_t > 1.0 / Replay.RATE - 0.001 or f.crashed != "": film_t = 0.0; film.add(f, others.tr, world.time)
@@ -576,6 +596,43 @@ func _touchdown():
 	var r := f.last_sink
 	if f.hook and Map.on_deck(f.pos.x, f.pos.z): hud.say("On deck, %d ft/min" % int(r * 196.85), 3); return
 	hud.say(("Butter! " if r < 0.8 else "Smooth landing " if r < 1.7 else "Good landing " if r < 3.0 else "Hard landing ") + "%d ft/min" % int(r * 196.85), 5)
+## Touching one of the other planes: both are damaged, and the other one may go down.
+func _midair():
+	for h in others.tr.meet(f):
+		var p: Traffic.Jet = h[0]; var at: Vector3 = h[1]; var src: PlaneModel = others.models[others.tr.all.find(p)] if others.models.size() == others.tr.all.size() else null
+		snd.one("crash", -3.0, 1.2); shake = 1.6; sparks.position = at; sparks.restart(); sparks.emitting = true; dmg.flare(at, 0.8); pax.comfort = maxf(pax.comfort - 60.0, 0.0)
+		if src:
+			src.transform = Transform3D(Basis(p.q), p.pos)
+			for e in p.f.events:
+				if e.t == "wing": debris_add(Debris.make(src, p.f, "wing", Map.height, e.side, e.from, e.to))
+				elif e.t in ["tail", "fin"]: debris_add(Debris.make(src, p.f, e.t, Map.height))
+				elif e.t == "engine": var bit := src.bit_of(p.f, e.i); if bit >= 0 and src.bit_all_lost(p.f, bit): debris_add(Debris.make(src, p.f, "engine", Map.height, bit))
+		p.f.events.clear()
+		if f.crashed == "": hud.say("COLLISION with another plane", 4); _ap_off("we hit another plane"); _back("")
+## Planes that were hit come down: a fire on land, a splash at sea, and smoke behind them on the way.
+func _others_down():
+	var tr: Traffic = others.tr
+	if tr:
+		for x in tr.fell:
+			var at: Vector3 = x[1]; var far := cam.position.distance_to(at); dmg.other(at, x[2], Specs.ALL[x[0]].b, f.crashed == "")
+			if x[3]: _splash(at, 1.5)
+			snd.one("crash", clampf(-far / 250.0, -30.0, 0.0), 0.8); shake = maxf(shake, 1.2 - far / 900.0)
+		tr.fell.clear()
+	var hurt := tr.all.filter(func(p): return p.phase == "fall" or p.phase == "wreck" and p.wait < 40.0) if tr and state != REPLAY else []
+	for k in trails.size():
+		var t: CPUParticles3D = trails[k]; var on := false
+		if k == 0:          # our own plane: from a torn-off engine, or from a broken wing
+			on = state == FLY and f.wreck == "" and (f.lost.has(true) or minf(f.cut[0], f.cut[1]) < 0.9)
+			if on: var e := f.lost.find(true); _puff(t, f.pos + f.q * Vector3(f.s.engines[e], f.s.thrust_y * 0.5, 1.0) if e >= 0 else f.tip_at(0 if f.cut[0] < f.cut[1] else 1))
+		elif k <= hurt.size(): on = true; _puff(t, hurt[k - 1].pos + hurt[k - 1].q * Vector3(0, 0.5, 2.0))
+		if on: t.visible = true
+		if on and not t.emitting: t.restart()          # with its preprocess: puffs that wait for their first turn would hang on the plane as a black ball
+		if t.emitting != on: t.emitting = on
+## Spreads the smoke over the way since the last picture, or it comes out in separate balls.
+func _puff(t: CPUParticles3D, at: Vector3):
+	var way: Vector3 = at - t.get_meta("at", at); t.set_meta("at", at); var L := way.length()
+	if L < 0.05 or L > 60.0: t.global_position = at; t.emission_box_extents = Vector3.ONE * 0.1; return
+	t.global_transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.95 * L else Vector3.UP), at - way * 0.5); t.emission_box_extents = Vector3(0.1, 0.1, L * 0.5)
 ## What broke this step: pieces fall off, the water flies up, and the autopilot lets go.
 func _hurt():
 	var said := ""
@@ -660,6 +717,7 @@ func end_replay():
 	f = kept.f; others.tr = kept.tr; state = kept.state; world.time = kept.time; hud.visible = kept.hud; cam_i = kept.cam_i; look = kept.look; p0 = kept.p[0]; p1 = kept.p[1]; q0 = kept.p[2]; q1 = kept.p[3]; cam_q = kept.cam_q; zoom = kept.zoom; since_crash = kept.since; tower = kept.tower
 	if cabin: cabin.visible = true
 	for i in 3: [boom, fire, smoke][i].visible = kept.spark[i] and i != 2
+	blown = false          # or the plane stays hidden in the menu and in every flight after this one
 	snd.quiet(); others.quiet(); model.visible = true; _wreckage(true); was_in = not inside(); get_tree().paused = kept.paused
 	menu.show_page("crash" if state == CRASHED else kept.page, _why()); kept = {}; _pointer()
 func next_show_cam(): cam_i = {0: 2, 2: 3, 3: 0}[cam_i]; look = Vector2.ZERO; _tower()
@@ -669,7 +727,10 @@ func _fx(dt: float):
 	var live := state == FLY or state == CRASHED
 	for k in 2:
 		var em: CPUParticles3D = spray[k]; var on: bool = live and f.wet[k] > 0.0
-		if on: em.global_position = f.tip_at(k); em.initial_velocity_max = clampf(f.V * 0.2, 5.0, 20.0); em.initial_velocity_min = em.initial_velocity_max * 0.4; em.direction = Vector3(0, 1, 0.3)
+		if on: em.global_position = f.tip_at(k); em.initial_velocity_max = clampf(f.V * 0.2, 5.0, 20.0); em.initial_velocity_min = em.initial_velocity_max * 0.4; em.direction = Vector3(0, 1, 0.3); em.color = Color.WHITE; em.scale_amount_max = 1.0; em.scale_amount_min = 0.5
+		if not on and live and f.on_water and f.V > 5.0:          # the floats throw water up and back, most when they plough and less when they skim
+			var a: Vector3 = f.s.float.pts[k]; on = true; em.global_position = f.pos + f.q * (a + Vector3(signf(a.x) * 0.55, 0, -0.6)); em.global_position.y = maxf(em.global_position.y, 0.05)
+			em.direction = f.q * Vector3(signf(a.x) * 0.9, 0.7, 0.8); em.initial_velocity_max = clampf(f.V * 0.28, 2.0, 7.5); em.initial_velocity_min = em.initial_velocity_max * 0.35; em.color = Color(1, 1, 1, 0.6); em.scale_amount_max = 0.7; em.scale_amount_min = 0.15
 		em.emitting = on
 	var slide: bool = live and f.wreck != "" and not f.wreck_sea and f.slide > 2.0
 	if slide: sparks.global_position = f.pos + f.q * Vector3(0, f._low, 0); sparks.initial_velocity_max = clampf(f.slide * 0.2, 3.0, 12.0); sparks.initial_velocity_min = 1.0
@@ -697,6 +758,7 @@ func _process(dt: float):
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
 	if others.tr and state != REPLAY: others.tr.update(minf(dt, 0.1), f.pos, f.vel)
+	_others_down()
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and menu.page == ""
 	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
@@ -762,6 +824,11 @@ func _hints():
 	var s := f.s; var h := ""
 	var sea: bool = Map.is_ship(hud.dest)
 	if f.cat == 1: h = "Hold %s for full throttle" % K.call("throttle_up") if f.throttle < 0.95 or f.n1 < 0.85 else "Press %s to launch, then hold %s" % [K.call("brake"), K.call("pitch_up" if not Settings.d.invert else "pitch_down")]
+	elif f.on_water and not was_air:
+		if f.gear_down: h = "Press %s to raise the wheels" % K.call("gear")
+		elif f.throttle < 0.6 and f.V < 15: h = "Hold %s for full throttle. Steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")]
+		elif f.V < s.vr * 0.97: h = "Keep it straight. Wait for the cyan speed mark"
+		else: h = "Hold %s to lift off the water" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
 		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the cyan speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
@@ -773,10 +840,11 @@ func _hints():
 		elif d > 9000 and not f.gear_down and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
 		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the pink diamonds centred and fly it onto the deck. Missed the wires? Full throttle"
-		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
+		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" (wheels stay up on water)" if f.amph else "") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
 		elif d < 9000 and f.gear_down and f.agl > 60: h = "Keep the pink diamonds centred. Aim for %s" % hud.speed(s.vref)
 		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
 	elif f.contact > 0 and f.V > 45.0 and s.has("chute") and not f.chute: h = "Press %s for the drag parachute" % K.call("hook")
+	elif f.on_water and f.V > 8.0: h = "Cut the throttle: the water slows you down. Lower the wheels only to drive up a beach"
 	elif f.contact > 0 and f.V > 8.0: h = "Hold %s to brake" % K.call("brake")
 	elif f.contact > 0 and not landed_said and f.V < 2.0:
 		var here := Map.place_at(f.pos.x, f.pos.z); landed_said = true; was_air = false

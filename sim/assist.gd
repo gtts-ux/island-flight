@@ -26,11 +26,11 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		return
 	if ground:
 		# rotate at a gentle fixed rate, stop before the tail touches
-		var qc := -0.03 - th * 0.8
+		var qc := -0.03 - th * 0.8 if not f.on_water else (0.055 - th) * 1.5          # on floats the nose is held a little up, or the bows dig in
 		if pitch > 0.05 or (ap and ap_gamma > 0.01 and f.V > s.vr): qc = minf(deg_to_rad(5.0) * maxf(pitch, 0.7 if ap else 0.0), (deg_to_rad(s.tail) - th) * 1.5)
 		elif pitch < -0.05: qc = -0.08
 		var lift_off: float = s.get("gear_arm", 0.0) * maxf(s.mass * f.G - qS * (f.lift0() + s.CLa * f.alpha), 0.0) / s.I.x if qc > 0.0 and f.V > s.vr * 0.9 else 0.0   # weight resting on wheels far behind the middle
-		_pitch(f, qS, (qc - f.w.x) * 3.0 + lift_off)
+		_pitch(f, qS, (qc - f.w.x) * (8.0 if f.on_water else 3.0) + lift_off)
 		_roll(f, qS, (-bank * 1.5 - (-f.w.z)) * 3.0)
 		f.dr = clampf(f.steer, -1, 1)
 		gamma_cmd = gam; was_ground = true
@@ -51,7 +51,7 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		var top := lerpf(deg_to_rad(-9.0), lim, clampf((m - 1.04) / (1.1 if s.fbw and s.b < 20.0 else 0.45), 0.0, 1.0))
 		gamma_cmd = clampf(gamma_cmd, -lim, maxf(top, gam - 0.14 * 2.0))
 		var gc := gamma_cmd
-		if f.gear > 0.9 and f.agl < 22.0 and f.vel.y < 0.0 and pitch > -0.5 and not f.hook:   # soft flare
+		if (f.gear > 0.9 or f.amph) and f.agl < 22.0 and f.vel.y < 0.0 and pitch > -0.5 and not f.hook:   # soft flare
 			gc = maxf(gc, -asin(clampf((0.9 + maxf(f.agl, 0.0) * 0.16) / V, 0, 1)))
 		ncmd = cos(gam) + V / f.G * 1.1 * (gc - gam)
 		ncmd = clampf(ncmd, s.nmin, s.nmax) / maxf(cos(bank), 0.36)

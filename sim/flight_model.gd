@@ -62,11 +62,16 @@ func _init(spec: Dictionary, g: Callable, p := Callable(), b := Callable()):
 	s = spec; ground = g; paved = p; blocked = b
 	for a in [thr, en1, run, spin, lost]: a.resize(s.engines.size())
 	run.fill(true); spin.fill(1.0); thr.fill(0.0); en1.fill(0.0); lost.fill(false)
-	_classify()
+	amph = s.has("float"); _classify()
 static func _avg(a: Array) -> float:
 	var t := 0.0
 	for x in a: t += x
 	return t / a.size()
+func id() -> String:             # which plane this is: the name of its entry in Specs, also for a copy made heavier by passengers
+	if _id == "":
+		for k in Specs.ALL: if Specs.ALL[k].title == s.title: _id = k; break
+	return _id
+var _id := ""
 func lit(i: int) -> bool: return spin[i] > 0.97 and run[i] and not lost[i]
 func any_lit() -> bool:
 	for i in run.size():
@@ -116,7 +121,7 @@ func step(dt: float):
 	if vb.z > 0.0 and V > 2.0: alpha = atan2(-vb.y, -vb.z)
 	beta = asin(clampf(vb.x / maxf(V, 2.0), -1, 1))
 	var gh := maxf(float(ground.call(pos.x, pos.z)), 0.0)
-	agl = pos.y - gh + s.wheels[1].y
+	agl = pos.y - gh + (lerpf(s.float.keel, s.wheels[1].y, gear) if amph else s.wheels[1].y)
 	# ---- lift and drag, blending into a flat plate past the stall
 	var ast := deg_to_rad(stall_deg())
 	var sg := 1.0 / (1.0 + exp(-(absf(alpha) - ast) * 42.0))
@@ -162,9 +167,10 @@ func step(dt: float):
 	# ---- wheels
 	var Fw := B * F + Vector3(0, -s.mass * G, 0)
 	var was := contact
-	contact = 0; scraping = 0.0
+	contact = 0; scraping = 0.0; on_water = false; on_keel = false
 	for i in 3: comp[i] = 0.0
 	if agl < 12.0: 
+		if amph: _floats(B)
 		for i in 3: _wheel(i, B, dt, T, func(f: Vector3, at: Vector3):
 			_acc_f += f; _acc_m += at.cross(f))
 		Fw += _acc_f; M += q.inverse() * _acc_m
@@ -189,6 +195,31 @@ func step(dt: float):
 	if ang > 1e-9: q = (q * Quaternion(w.normalized(), ang)).normalized()
 	_collide()
 
+# ---- seaplanes: floats or a boat hull in the water, and wheels that fold away for it
+var amph := false                # has floats
+var on_water := false; var on_keel := false      # on_keel: slid up a beach, or landed on a runway without wheels
+const PLANE := 9.0               # m/s: from about here on the floats ride up and skim instead of ploughing
+func gear_locked() -> bool: return contact > 0 and not on_water and not ((on_keel or gear < 0.98) and V < 4.0)
+## Each point pushes up by how deep it is. With speed the water carries more, so the floats rise and drag less: first a
+## hump to get over, then it skims. Sideways they hold like a keel, and the rudder turns the plane.
+func _floats(B: Basis):
+	var W: float = s.mass * G; var deep := 0.0
+	for i in s.float.pts.size():
+		var a: Vector3 = s.float.pts[i]; var at: Vector3 = B * a; var p := pos + at; var g: float = ground.call(p.x, p.z); var sea := g < 0.0; var c := maxf(g, 0.0) - p.y
+		if c <= 0.0: continue
+		var vp := vel + B * w.cross(a); var fw := -B.z; fw.y = 0.0; fw = fw.normalized(); var side := Vector3(-fw.z, 0, fw.x); var vl := vp.dot(fw); var vs := vp.dot(side); var hull: bool = i < s.float.hull
+		var k: float = s.float.k[i] * (1.0 if sea else 3.0); var v2 := minf(vl * vl / (PLANE * PLANE), 25.0) if sea and hull else 0.0; var ke := k * (1.0 + v2)
+		var n := clampf(ke * minf(c, 1.2) - 1.2 * sqrt(ke * s.mass / 6.0) * vp.y, 0.0, W * 1.5); var f := Vector3.UP * n
+		if sea:
+			_acc_f -= fw * signf(vl) * (0.16 + 0.25 * gear) * k * minf(c, 1.2) * vl * vl / (PLANE * PLANE) * (1.0 if hull else 0.4)          # without a turn nose down: a real float skims on its front half, which holds that up
+			f -= side * n * clampf(vs * 0.22, -0.8, 0.8)
+			if hull: on_water = true; deep += c
+		else: f -= vp.normalized() * n * 0.45 * minf(vp.length(), 1.0); on_keel = true; scraping = 1.0 if vp.length() > 2.0 else 0.0
+		_acc_f += f; _acc_m += at.cross(f)
+	if on_water or on_keel: contact = 3
+	if on_water:          # the water rudder, and the wash of the propeller on the air rudder when standing still
+		var bite: float = clampf(deep, 0.0, 1.0) * s.I.y; _acc_m += B * Vector3(0, (-steer * (0.10 * n1 + minf(absf(V) * 0.10, 0.45)) - w.y * 1.4) * bite, 0)
+		if not forgiving and gear > 0.5 and V > 18.0: _crash("Flipped over: the wheels were down on the water")
 var _acc_f := Vector3.ZERO
 var _acc_m := Vector3.ZERO
 func thrust_of(i: int) -> float:
@@ -199,6 +230,7 @@ func thrust_of(i: int) -> float:
 	if not lit(i): return -qbar * s.S * 0.0035 / thr.size()      # windmilling drag
 	var t: float = top * (0.025 + 0.975 * n * n * (0.35 + 0.65 * n)) * lapse * ram
 	if s.reverse > 0.0 and reverse > 0.0: t = lerpf(t, -top * s.reverse * clampf(V / 35.0, 0, 1), reverse)
+	if s.has("prop"): t *= s.prop / (s.prop + V)
 	return t + s.ab * ab / thr.size() * pow(rho / 1.225, 0.6) * (1.0 + 0.25 * minf(mach, 1.4)) * ram
 
 func _systems(dt: float):
@@ -212,7 +244,7 @@ func _systems(dt: float):
 	if chute and (contact == 0 and air_time > 1.0 or contact > 0 and V < 16.0): chute = false
 	chute_k = move_toward(chute_k, 1.0 if chute else 0.0, dt * (1.2 if chute else 4.0)); hook_k = move_toward(hook_k, 1.0 if hook else 0.0, dt * 1.2)
 	var gt := 1.0 if gear_down else 0.0
-	if contact == 0 and not gear_broken: gear = move_toward(gear, gt, dt / s.gear_time)
+	if (contact == 0 or amph and not gear_locked()) and not gear_broken: gear = move_toward(gear, gt, dt / s.gear_time)
 	var auto: bool = contact >= 2 and throttle < 0.05 and V > 12.0
 	spoil = move_toward(spoil, 1.0 if airbrake or auto else 0.0, dt * 1.8)
 	if throttle > 0.1 or contact < 2: rev_lever = false
@@ -222,11 +254,12 @@ func _systems(dt: float):
 		if gear > 0.1 and contact == 0 and ias() > s.vle * 1.2: gear_broken = true
 
 func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
-	var at: Vector3 = B * s.wheels[i]
+	var hub: Vector3 = s.wheels[i] + Vector3(0, (1.0 - gear) * 0.8 if amph else 0.0, 0)
+	var at: Vector3 = B * hub
 	var p := pos + at
 	var gr: float = ground.call(p.x, p.z)
 	wheel_h[i] = p.y - gr
-	if gear < 0.98 or gr < 0.0: return
+	if (gear < 0.98 or gr < 0.0) and not amph or gear < 0.05: return          # a seaplane's wheels feel the bottom near a beach, so it can roll out of the water
 	var c := gr - p.y
 	if c <= 0.0: return
 	if c > 0.9 and ship and ship.on_deck(p.x, p.z): _crash("Hit the ship"); return
@@ -238,8 +271,8 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	var n := maxf(k * c - 1.25 * sqrt(k * share) * vp.y, 0.0)
 	n = minf(n, s.mass * G * 5.0)
 	var fwd := -B.z; fwd.y = 0.0; fwd = fwd.normalized()
-	if i == 0:          # the nose wheel turns less the faster we roll: never more than a quarter g sideways, or narrow planes tip over
-		var cap := atan(0.25 * G * (s.wheels[1].z - s.wheels[0].z) / maxf(V * V, 0.01)); fwd = fwd.rotated(Vector3.UP, clampf(-steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012), -cap, cap))
+	if i == 0:          # the nose wheel turns less the faster we roll: never more than a quarter g sideways, less for a tall plane on floats, or narrow planes tip over
+		var cap := atan(s.get("corner", 0.25) * G * (s.wheels[1].z - s.wheels[0].z) / maxf(V * V, 0.01)); fwd = fwd.rotated(Vector3.UP, clampf(-steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012), -cap, cap))
 	var side := Vector3(-fwd.z, 0, fwd.x)
 	var pav: bool = not paved.is_valid() or paved.call(p.x, p.z)
 	var mu_r := 0.014 if pav else 0.06
@@ -256,14 +289,15 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 func _classify():
 	pts.clear(); tips = [Vector3.ZERO, Vector3.ZERO]
 	var half: float = s.b * 0.5; var zmax := 0.0; var nose := 0
+	var top := 0.0
 	for i in s.body.size():
-		var v: Vector3 = s.body[i]; zmax = maxf(zmax, v.z)
+		var v: Vector3 = s.body[i]; zmax = maxf(zmax, v.z); top = maxf(top, v.y)
 		if v.z < (s.body[nose] as Vector3).z: nose = i
 	for i in s.body.size():
 		var v: Vector3 = s.body[i]; var d := {p = v, kind = "belly", side = 0, eng = -1, mid = false}
 		var e := _engine_near(v.x)
 		if i == nose: d.kind = "nose"
-		elif v.y > 2.0 and v.z > 0.0: d.kind = "fin"
+		elif v.y > maxf(2.0, top * 0.4) and v.z > 0.0: d.kind = "fin"
 		elif e >= 0: d.kind = "engine"; d.eng = e
 		elif absf(v.x) > 0.7 * half:
 			d.kind = "wing"; d.side = 0 if v.x < 0.0 else 1; tips[d.side] = v
@@ -282,7 +316,7 @@ func _engine_near(x: float) -> int:
 func _tune():
 	var v: float = 1.3 * s.vref
 	var cl_ref: float = s.mass * G / (0.5 * 1.225 * v * v * s.S) / (0.5 * (1.0 + 4.0 / 9.0))      # the wing that is left has to make up the lift, at a higher angle
-	dmg_k = 0.85 * s.Clda * 0.5 * (1.0 + _ail(2.0 / 3.0)) / _lift_lost(2.0 / 3.0, cl_ref)
+	dmg_k = s.get("hurt", 0.85) * s.Clda * 0.5 * (1.0 + _ail(2.0 / 3.0)) / _lift_lost(2.0 / 3.0, cl_ref)
 static func _lift_lost(c: float, CL: float) -> float: return 0.5 * CL * (1.0 - c * c) * 0.25 * (1.0 + c)      # roll coefficient of the lift a broken wing no longer makes
 static func _ail(c: float) -> float: return clampf((c - 0.45) / 0.45, 0.0, 1.0)                                # the ailerons sit in the outer half of the wing
 func clda() -> float: return s.Clda * maxf(0.5 * (_ail(cut[0]) + _ail(cut[1])), 0.04)
@@ -372,6 +406,9 @@ func _collide():
 		if kind == "tail" and depth < 0.5 and sink < 3.5 and not bld:       # a scrape: sparks and a nose-down nudge, nothing breaks
 			scraping = 1.0; w.x = minf(w.x, 0.0); continue
 		if kind == "nose": _crash(what); return
+		if amph and kind == "belly" and not bld:          # the floats carry it, on water and for once on land
+			if sink >= (8.0 if forgiving else 5.0) or absf(bank()) > 0.6 or pitch() < -0.35: _crash(what); return
+			continue
 		if kind == "belly":
 			if bld or sink >= 4.0 or absf(bank()) > 0.2 or pitch() > 0.35 or pitch() < -0.15:
 				_crash("Landed without landing gear" if not water and not bld and gear < 0.98 and sink < 6.0 and absf(bank()) < 0.3 else what); return
@@ -386,7 +423,7 @@ func _collide():
 		elif kind == "wing":
 			var tilt := maxf(sin(bank()) * (1.0 if side == 1 else -1.0), 0.1)
 			_break_wing(side, fr - clampf(depth / (s.b * 0.5 * tilt), 0.05, 1.0), p, water)
-	if ground.call(pos.x, pos.z) < 0.0 and pos.y + s.wheels[1].y * gear < -0.5:
+	if ground.call(pos.x, pos.z) < 0.0 and pos.y + (s.wheels[1].y * gear if not amph else 0.3) < -0.5:
 		if -vel.y < 4.0 and absf(bank()) < 0.2 and pitch() < 0.35 and pitch() > -0.15: _wreck("Ditched in the sea", true)
 		else: _crash("Crashed into the sea")
 

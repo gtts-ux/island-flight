@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "replay", "tornado", "wreckage", "missions"]:
+	for t in ["clock", "island", "trees", "lightning", "pits", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -168,7 +168,7 @@ func _island():
 		var m := 1e9
 		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
 		return m
-	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2"]:
+	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2", "beaver", "mallard"]:
 		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
 			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
@@ -233,6 +233,29 @@ func _fly(i: int, limit := 2000.0) -> Missions:
 		else: a.update(f, 0, 0, 0, dt)
 		f.step(dt); m.update(f, dt, p.on and p.phase != "done" and not Map.is_ship(d.to) and not d.has("mach")); t += dt
 	return m
+## Random weather: half clear, a quarter windy, 15% rain, 5% storm, 5% tornado, when a flight starts and as it goes on.
+func _weather():
+	var first := {}; var later := {}; var ship := {}; var n := 4000; var close := 1e9
+	for k in Regions.KINDS: first[k] = 0; later[k] = 0.0; ship[k] = 0
+	for s in n:
+		var g := Regions.new(s); g.reset(s % Map.LAND, "Random")
+		for i in Map.LAND:
+			first[g.places[i].kind] += 1
+			if g.places[i].kind == "Tornado":
+				var L: Vector2 = Map.to_local(i, g.places[i].funnel.x, g.places[i].funnel.y); close = minf(close, L.distance_to(Vector2(clampf(L.x, -8000.0, 5500.0), 0.0)))
+		ship[g.places[Map.SHIP].kind] += 1
+	var total := func(d: Dictionary) -> float: return d.values().reduce(func(x, y): return x + y, 0.0)
+	var share := func(d: Dictionary) -> String: return ", ".join(d.keys().map(func(k): return "%s %.1f%%" % [k, d[k] * 100.0 / total.call(d)]))
+	var right := func(d: Dictionary, tol: float) -> bool: return d.keys().all(func(k): return absf(d[k] * 100.0 / total.call(d) - Regions.ODDS[k]) < tol)
+	ok(right.call(first, 0.8), "a new flight: " + share.call(first)); ok(ship.Tornado == 0, "no tornado at the carrier"); ok(close > 3500.0, "a tornado never forms closer than %.0f m to a runway or its approach" % close)
+	var h := Regions.new(1); h.reset(0, "Random"); var told := 0
+	for t in 400000:
+		h.update(5.0, 1.0); told += int(h.changed >= 0)
+		for i in Map.LAND: later[h.places[i].kind] += 1
+	ok(right.call(later, 1.2), "over %d changes: %s" % [told, share.call(later)])
+	var a := Regions.new(9); a.reset(0, "Random"); var b := Regions.new(9); b.reset(3, "Random"); ok(range(6).all(func(i): return a.places[i].kind == b.places[i].kind), "the same luck gives the same weather wherever you start")
+	b.reset(3, "Rain"); ok(b.places[3].kind == "Rain", "picking one kind in the menu still gives that kind")
+
 ## A tornado pulls hard close in and lets go farther out, and weather stays over its own island.
 func _tornado():
 	var g := Regions.new(3); g.reset(0, "Clear")
@@ -267,6 +290,50 @@ func _wreckage():
 		dmg.reset(); for d in parts: d.free()
 		ok(not dmg.bits.visible and not dmg.on and dmg._b.is_empty(), "%s: a new flight clears it away" % DamageLevel.NAMES[lv])
 	holder.free(); Settings.d.damage = old
+
+## Touching another plane: what breaks on both, and what becomes of the other one.
+func _pair(id: String, other: String, off: Vector3, v: Vector3, pv: float, turn := 0.0, y := 1500.0, slow := 1) -> Array:      # flies ours past the other one. off: how far beside it, v: ours, slow: the other moves every so many steps
+	var tr := Traffic.new(3); tr.reset(0, 1); var p: Traffic.Jet
+	for x in tr.all: if x.id == other: p = x
+	tr.all = [p] as Array[Traffic.Jet]; p.phase = "fly"; p.pos = Vector3(-20000.0, y, 60000.0); p.q = Quaternion.IDENTITY; p.v = pv
+	var f := FlightModel.new(Specs.ALL[id], Map.height); var dt := 1.0 / 120.0; f.place(p.pos + off - (v + Vector3(0, 0, pv)) * 1.0, 0.0, 0.0); f.vel = v; f.contact = 0; f.q = Quaternion(Vector3.UP, turn); var got := []; f.gear_down = false
+	for i in 240:
+		f.pos += f.vel * dt
+		if i % slow == slow - 1: p.pos.z -= p.v * dt * slow if p.phase == "fly" else 0.0
+		got += tr.meet(f)
+		if f.crashed != "": break
+	return [f, p, got, tr]
+func _collide():
+	var r := _pair("f16", "b737", Vector3(-20.6, -0.1, 0), Vector3(0, 0, 130), 120.0, PI); var f: FlightModel = r[0]; var p: Traffic.Jet = r[1]
+	ok(r[2].size() == 1 and f.crashed == "" and minf(f.cut[0], f.cut[1]) < 0.95 and minf(f.cut[0], f.cut[1]) > 0.4 and maxf(f.cut[0], f.cut[1]) == 1.0, "wing against wing: ours is %.0f%% / %.0f%%, and we still fly" % [f.cut[0] * 100, f.cut[1] * 100])
+	ok(p.f.cut[0] < 0.97 and p.f.cut[1] == 1.0 and p.f.crashed == "", "the airliner lost part of its left wing: %.0f%%, now %s" % [p.f.cut[0] * 100, p.phase])
+	r = _pair("f16", "b737", Vector3(-24.5, 0, 0), Vector3(0, 0, 130), 120.0, PI); ok(r[2].is_empty() and not r[0].is_broken() and not r[1].f.is_broken(), "three metres apart: nothing happens")
+	r = _pair("f16", "b737", Vector3(0, 9.5, 0), Vector3(0, 0, 130), 120.0, PI); ok(r[2].size() <= 1 and r[0].crashed == "", "just over its back: hits the fin at most (fin %s, ours %s)" % [r[1].f.fin_ok, r[0].damage_text()])
+	r = _pair("b737", "b737", Vector3.ZERO, Vector3(0, 0, 130), 120.0, PI); ok(r[0].crashed == "Hit another plane" and r[1].phase == "fall", "nose to nose: both are lost")
+	var miss := 0
+	for k in 40: r = _pair("sr71", "f18", Vector3(sin(k) * 1.0, cos(k * 1.7) * 0.7, k * 0.31), Vector3(0, 0, 600 + k * 7), 150.0, PI, 1500.0, 2); miss += int(r[2].is_empty())
+	ok(miss == 0, "at three times the speed of sound nobody slips through: %d of 40 missed" % miss)
+	r = _pair("b737", "b747", Vector3(0, 0, 57), Vector3(0, 0, -122.5), 120.0); ok(not r[0].is_broken() and r[0].crashed == "" and r[0].vel.z > -122.0, "a slow bump from behind only holds us back (%.1f m/s)" % -r[0].vel.z)
+	for id in Specs.ALL:          # each plane has all its parts, and meets each of the others
+		var g := FlightModel.new(Specs.ALL[id], Map.height); var kinds := Collide.parts(id, g).map(func(x): return x.kind); var dead := []
+		for o in ["b737", "b747", "e190", "f18"]: r = _pair(id, o, Vector3.ZERO, Vector3(0, 0, 100), 100.0, PI); if r[2].is_empty() or r[0].crashed == "": dead.append(o)
+		ok(kinds.count("wing") == 2 and kinds.count("body") == 1 and dead.is_empty(), "%s: %s%s" % [id, ", ".join(kinds), "" if dead.is_empty() else ", not stopped by " + str(dead)])
+	# the one we hit comes down, and another takes its place later, far from us
+	for o in ["b737", "b747", "e190", "f18"]:
+		r = _pair("f16", o, Vector3(Specs.ALL[o].b * -0.28, -0.1, 0), Vector3(0, 0, 130), 120.0, PI); p = r[1]; var tr: Traffic = r[3]; var t := 0.0; var me := Vector3(-20000, 900, 60000); var fell := -1.0; var fast := 0.0; var back := -1.0
+		while t < 400.0:
+			tr.update(DT, me, Vector3.ZERO); t += DT
+			if p.phase == "fall": fast = maxf(fast, p.vel.length())
+			if tr.fell.size(): fell = t; tr.fell.clear()
+			if fell > 0.0 and p.phase in ["fly", "patrol"] and back < 0.0: back = t; ok(p.pos.distance_to(me) >= 12000.0 and not p.f.is_broken() and p.f.crashed == "", "a whole new one, %.0f km away" % (p.pos.distance_to(me) / 1000.0))
+		ok(fell > 8.0 and fell < 120.0 and back > fell + 30.0 and fast < 330.0, "%s falls for %.0f s, up to %.0f m/s; the next one flies after %.0f s" % [o, fell, fast, back])
+	# on the ground: it stands there broken until it is cleared away
+	var tr := Traffic.new(4); tr.reset(0, 1); p = tr.all[0]; tr.all = [p] as Array[Traffic.Jet]; tr.update(DT, Vector3(0, 9000, 0), Vector3.ZERO); f = FlightModel.new(Specs.ALL.b737, Map.height); f.place(p.pos + p.q * Vector3(14, 0, 30), 0.0, 0.0); f.q = p.q; f.vel = p.q * Vector3(0, 0, -14.0); p.f.contact = 3
+	for i in 600: f.pos += f.vel / 120.0; tr.meet(f)
+	ok(p.phase == "wreck" and f.crashed == "" and f.is_broken() and p.f.is_broken(), "into a taxiing plane at 14 m/s: %s; the other one: %s" % [f.damage_text(), p.f.damage_text()])
+	var t := 0.0
+	while p.phase == "wreck" and t < 300.0: tr.update(DT, f.pos, Vector3.ZERO); t += DT
+	ok(t > 60.0 and t < 200.0, "cleared away after %.0f s" % t)
 
 func _missions():
 	Missions.path = "user://missions_test.cfg"; DirAccess.remove_absolute(ProjectSettings.globalize_path(Missions.path)); Missions.load_saved()
