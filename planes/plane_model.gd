@@ -28,6 +28,10 @@ func layer(n: GeometryInstance3D) -> int:
 	var s: Dictionary = Specs.ALL[id]
 	if s.pit == "fighter": return 1
 	return 2 if n.material_override == body_mat or titles.has(n) else 1 if s.has("see") else 4
+## The pilot looks out (or no longer): the skin ahead of the eye is left out, and in the small planes the wing is drawn right up to the window.
+func look_out(on: bool):
+	body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on else -1e9); var d := 0.45 if on and Specs.ALL[id].get("see", "") == "all" else 1.5
+	for m in mats: m.set_shader_parameter("nearest", d)
 var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
 var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
 # Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.
