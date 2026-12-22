@@ -1,6 +1,6 @@
 extends Node3D
 # One cockpit without the rest of the game, on one picture, in a few seconds:
-#   godot --path . res://tools/pit_view.tscn -- <plane> <file.jpg> [day|sunset|night|rain] [speed=0] [clock=2.5] [views] [size=1]
+#   godot --path . res://tools/pit_view.tscn -- <plane> <file.jpg> [day|sunset|night|rain] [speed=0] [clock=2.5] [look=boeing] [views] [size=1]
 # clock: stops the rain at that second, to compare two moments
 # views, joined by commas, default "all": all, front, copilot, or your own yaw/pitch/fov[/x/y/z] in degrees and metres from the eye.
 #   yaw: 0 ahead, 90 left, -90 right, 180 back. pitch: up is positive. Example: 0/-60/60,90/0/75,150/-5/75
@@ -27,10 +27,11 @@ func sel_text(_w) -> String: return "250"
 func sel_angle(_w) -> float: return 0.4
 const ALL := [["front", 0, -9, 68], ["left", 70, -8, 68], ["right", -70, -8, 68], ["down", -25, -58, 68], ["up", -10, 55, 68], ["back left", 140, -5, 75], ["back right", -140, -5, 75], ["low left", 60, -55, 68], ["behind", 180, -12, 80]]
 func _ready():
-	var a := OS.get_cmdline_user_args(); var id: String = a[0]; var out: String = a[1]; var tod := "day"; var views := []; var speed := 90.0; var size := 1.0; var clock := -1.0
+	var a := OS.get_cmdline_user_args(); var id: String = a[0]; var out: String = a[1]; var tod := "day"; var views := []; var speed := 90.0; var size := 1.0; var clock := -1.0; var look := "-"
 	for q in a.slice(2):
 		if q in ["day", "sunset", "night", "rain"]: tod = q
 		elif q.begins_with("speed="): speed = float(q.substr(6))
+		elif q.begins_with("look="): look = q.substr(5)
 		elif q.begins_with("clock="): clock = float(q.substr(6))
 		elif q.begins_with("size="): size = float(q.substr(5))
 		else: views.append_array(q.split(","))
@@ -49,6 +50,7 @@ func _ready():
 	for n in model.find_children("*", "GeometryInstance3D", true, false): n.layers = model.layer(n)
 	model.pose(f, 0.016, t.night > 0.5)
 	var t0 := Time.get_ticks_msec(); var pit := Cockpit.make(self, id); add_child(pit); print("%s: built in %d ms, %d controls, %d triangles, %d round instruments, %d windows" % [id, Time.get_ticks_msec() - t0, pit.ctl.size(), pit.solid.get_faces().size() / 3, pit.dials.list.size(), pit.panes])
+	if look != "-": for d in pit.disp: d.look = look
 	pit.light(t, t.dir, t.gnd); model.look_out(true)
 	var list := []
 	for q in (views if views.size() else ["all"]):
