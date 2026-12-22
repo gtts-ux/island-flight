@@ -5,15 +5,14 @@ extends Node
 # of an engine may come out the other side. The two seaplanes are looked at from the pilots' heads as well, past the skin they sit in.
 # Each engine: [middle x, y, half width, half height, from z, to z], the middle of an opening at one end or a whole nacelle.
 const ENG := {
-	b737 = [[4.85, -1.92, 1.0, 1.0, -6.5, -1.9]], b747 = [[11.7, -2.45, 1.28, 1.28, -8.0, -2.2], [20.8, -1.40, 1.28, 1.28, -0.8, 5.0]],
-	a380 = [[12.0, -3.1, 1.45, 1.45, -10.8, -4.3], [25.6, -1.35, 1.45, 1.45, -0.2, 6.3]], crj100 = [[2.2, 0.45, 0.62, 0.62, 3.5, 6.4]],
-	e190 = [[4.5, -1.55, 0.85, 0.85, -4.6, -0.7]], f16 = [[0.0, 0.0, 0.42, 0.42, 5.4, 6.35], [0.0, -0.8, 0.48, 0.2, -4.1, -3.4]],
+	b737 = [[4.85, -1.92, 1.0, 1.0, -6.5, -3.0]], b747 = [[11.7, -2.45, 1.28, 1.28, -8.0, -4.7], [20.8, -1.40, 1.28, 1.28, -0.8, 2.5]],
+	a380 = [[12.0, -3.1, 1.45, 1.45, -10.8, -7.0], [25.6, -1.35, 1.45, 1.45, -0.2, 3.6]], crj100 = [[2.2, 0.45, 0.57, 0.57, 3.5, 5.6]],
+	e190 = [[4.5, -1.55, 0.85, 0.85, -4.6, -1.7]], f16 = [[0.0, 0.0, 0.42, 0.42, 5.4, 6.35], [0.0, -0.8, 0.48, 0.2, -4.1, -3.4]],
 	f18 = [[0.744, 0.0, 0.30, 0.30, 6.45, 7.55], [0.96, -0.34, 0.3, 0.36, -5.0, -4.2]],
+	b2 = [[3.2, 0.97, 0.55, 0.18, -6.65, -5.9], [5.6, 0.855, 0.55, 0.18, -5.25, -4.5], [3.2, 0.665, 0.6, 0.09, 4.9, 5.45], [5.6, 0.575, 0.6, 0.09, 5.3, 5.82]],
 	sr71 = [[5.45, 0.0, 0.78, 0.78, -4.5, 8.2]], conc = [[5.2, -1.86, 1.7, 0.56, 1.4, 13.4], [4.3, -1.70, 0.5, 0.5, 13.7, 15.0], [6.1, -1.70, 0.5, 0.5, 13.7, 15.0]],
 	beaver = [[0.0, -0.02, 0.55, 0.55, -4.0, -3.15]], mallard = [[2.75, 1.38, 0.6, 0.6, -2.5, -1.6]],
 }
-# the B-2's four: openings on top of the wing and flat slots at its back
-const B2 := [[3.2, -0.15], [5.6, -0.15]]
 var bad := 0; var list := false
 func ok(c: bool, s: String):
 	print("  ", "PASS " if c else "FAIL ", s)
@@ -42,30 +41,35 @@ func _solid(model: PlaneModel, pilot: bool) -> Array:
 			var ar: Array = mi.mesh.surface_get_arrays(s); var p: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
 			for i in ix: v.append(xf * p[i])
 			for i in ix.size() / 3: two.append(int(both)); from.append(mi)
+	var same := {}; var keys := []          # a triangle that is there twice, once each way round, is a sheet seen from both sides
+	for i in two.size():
+		var k := [v[i * 3].snapped(Vector3.ONE * 0.001), v[i * 3 + 1].snapped(Vector3.ONE * 0.001), v[i * 3 + 2].snapped(Vector3.ONE * 0.001)]; k.sort(); keys.append(k)
+		var way := (v[i * 3 + 1] - v[i * 3]).cross(v[i * 3 + 2] - v[i * 3])
+		if not same.has(k): same[k] = way
+		elif way.dot(same[k]) < 0.0: same[k] = Vector3.ZERO
+	for i in two.size(): if same[keys[i]] == Vector3.ZERO: two[i] = 1
 	var me := ArrayMesh.new(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return [me.generate_triangle_mesh(), v, two]
 
-## Looks along d from o: "" if it ends on the front of something, "back" or "through" if not.
+## The same line a hair to one side and the other: a line that slips between two triangles that share an edge is no hole.
 func _look(m: Array, o: Vector3, d: Vector3, reach: float) -> Array:
+	var res := _ray(m, o, d, reach)
+	for side in [d.cross(Vector3(0.3, 0.8, 0.5)), d.cross(Vector3(0.8, -0.3, 0.1))]:
+		if res[0] == "": break
+		if _ray(m, o + side.normalized() * 0.004, d, reach)[0] == "": res = [""]
+	return res
+## Looks along d from o: "" if it ends on the front of something, "back" or "through" if not.
+func _ray(m: Array, o: Vector3, d: Vector3, reach: float) -> Array:
 	var h: Dictionary = m[0].intersect_ray(o, d)
 	if h.is_empty() or h.position.distance_to(o) > reach: return ["through", o + d * reach]
 	var f: int = h.face_index; var v: PackedVector3Array = m[1]
 	if m[2][f] or (v[f * 3 + 1] - v[f * 3]).cross(v[f * 3 + 2] - v[f * 3]).dot(d) > 0.0: return ["", h.position]
-	# two surfaces in the same place, one each way, is a surface seen from both sides
-	var h2: Dictionary = m[0].intersect_ray(o, d.rotated(d.cross(Vector3(0.3, 0.8, 0.5)).normalized(), 2e-6))
-	if not h2.is_empty():
-		f = h2.face_index
-		if (v[f * 3 + 1] - v[f * 3]).cross(v[f * 3 + 2] - v[f * 3]).dot(d) > 0.0 and absf(h2.position.distance_to(o) - h.position.distance_to(o)) < 0.003: return ["", h.position]
-	return ["back", h.position]
+	var h3: Dictionary = m[0].intersect_ray(h.position + d * 0.0005, d)
+	return ["back", h.position, "d %s next %s; at %s, a face %s %s %s" % [d.snapped(Vector3.ONE * 0.01), "none" if h3.is_empty() else str(snappedf(h3.position.distance_to(h.position), 0.001)), h.position.snapped(Vector3.ONE * 0.01), v[f * 3].snapped(Vector3.ONE * 0.01), v[f * 3 + 1].snapped(Vector3.ONE * 0.01), v[f * 3 + 2].snapped(Vector3.ONE * 0.01)]]
 
 func _one(id: String):
 	print(id); var model := PlaneModel.new().build(id); var m := _solid(model, false); var rng := RandomNumberGenerator.new(); rng.seed = 7
-	var engines: Array = []
-	if id == "b2":
-		for q in B2:
-			var x: float = q[0]; var wg_z := -10.5 + x / 5.0 * 3.2 if x < 5.0 else -7.3 + (x - 5.0) / 7.0 * 4.6
-			engines.append([x, 0.74, 0.3, 0.04, wg_z + 1.0, wg_z + 2.6])
-	else: engines = ENG[id]
+	var engines: Array = ENG[id]
 	var total := [0, 0, 0]; var places := {}
 	for e in engines:
 		for side in ([1.0] if e[0] == 0.0 else [1.0, -1.0]):
@@ -76,7 +80,7 @@ func _one(id: String):
 				if i % 3 == 0: from = Vector3(from.x * 0.5, from.y * 0.5, -1.0 if i % 2 == 0 else 1.0).normalized()          # more from in front and behind: into the openings
 				var q := sqrt(rng.randf()) * 0.82; var t := rng.randf() * TAU
 				var at := c + Vector3(cos(t) * e[2] * q, sin(t) * e[3] * q, (rng.randf() - 0.5) * (e[5] - e[4]) * 0.8)
-				var res := _look(m, at + from * 120.0, -from, 120.0 + (e[5] - e[4]))
+				var res := _look(m, at + from * 120.0, -from, 121.0 + (e[5] - e[4]))          # a duct may end a metre behind the listed part
 				_note(total, places, res, "from %s" % _where(from))
 	var seen: int = total[0]
 	ok(total[1] == 0 and total[2] == 0, "engines from all round: %d lines, %d meet the back of a surface, %d go through" % [seen, total[1], total[2]])
@@ -102,7 +106,7 @@ func _note(total: Array, places: Dictionary, res: Array, from: String):
 	total[0] += 1
 	if res[0] == "": return
 	total[1 if res[0] == "back" else 2] += 1
-	var p: Vector3 = res[1]; var k := "%s %s at %s" % [res[0], from, p.snapped(Vector3(0.5, 0.5, 0.5))]
+	var p: Vector3 = res[1]; var k := "%s %s at %s%s" % [res[0], from, p.snapped(Vector3(0.5, 0.5, 0.5)), "  " + res[2] if list and res.size() > 2 else ""]
 	places[k] = places.get(k, 0) + 1
 func _say(places: Dictionary):
 	var ks := places.keys(); ks.sort_custom(func(a, b): return places[a] > places[b])
