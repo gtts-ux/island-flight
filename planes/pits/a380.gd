@@ -34,7 +34,7 @@ func _shell():
 		shade(mx(s, A0), mx(s, A1), 0.030); shade(mx(s, E0), mx(s, E1), 0.032); shade(mx(s, F0), mx(s, F1), 0.045)
 		var to := Vector3(s, 0, 0)          # seen from inside
 		sheet([[mx(s, A0), mx(s, E0), mx(s, F0), mx(s, Vector3(-0.750, -0.185, 0.97))], [mx(s, Vector3(-0.42, -0.60, -1.02)), mx(s, Vector3(-0.715, -0.60, -0.52)), mx(s, Vector3(-0.755, -0.60, -0.02)), mx(s, Vector3(-0.765, -0.60, 0.97))], [mx(s, Vector3(-0.42, FLOOR, -1.14)), mx(s, Vector3(-0.68, FLOOR, -0.52)), mx(s, Vector3(-0.73, FLOOR, -0.02)), mx(s, Vector3(-0.75, FLOOR, 0.97))]], PANEL, to)
-		sheet([[mx(s, F1), mx(s, Vector3(-0.610, 0.340, 0.45)), mx(s, Vector3(-0.620, 0.390, 0.97))], [mx(s, F0), mx(s, Vector3(-0.740, -0.185, 0.45)), mx(s, Vector3(-0.750, -0.185, 0.97))]], LINING, to)
+		sheet([[mx(s, F1), mx(s, Vector3(-0.610, 0.340, 0.45)), mx(s, Vector3(-0.620, 0.390, 0.97))], [mx(s, F0), mx(s, Vector3(-0.73424, -0.185, 0.45)), mx(s, Vector3(-0.750, -0.185, 0.97))]], LINING, to)
 		st.quad([mx(s, A0), mx(s, Vector3(-0.42, -0.60, -1.02)), mx(s, Vector3(-0.42, FLOOR, -1.14)), mx(s, Vector3(-0.30, -0.23, -1.15))], PAD, to)
 		pipe([mx(s, Vector3(-0.375, -0.222, -0.955)), mx(s, Vector3(-0.645, -0.222, -0.520)), mx(s, Vector3(-0.705, -0.208, -0.02))], 0.014, TRIM_)
 	var top := [F1, E1, A1, C1, mx(-1.0, A1), mx(-1.0, E1), mx(-1.0, F1)]
