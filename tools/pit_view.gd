@@ -1,6 +1,7 @@
 extends Node3D
 # One cockpit without the rest of the game, on one picture, in a few seconds:
-#   godot --path . res://tools/pit_view.tscn -- <plane> <file.jpg> [day|sunset|night|rain] [speed=0] [views] [size=1]
+#   godot --path . res://tools/pit_view.tscn -- <plane> <file.jpg> [day|sunset|night|rain] [speed=0] [clock=2.5] [views] [size=1]
+# clock: stops the rain at that second, to compare two moments
 # views, joined by commas, default "all": all, front, copilot, or your own yaw/pitch/fov[/x/y/z] in degrees and metres from the eye.
 #   yaw: 0 ahead, 90 left, -90 right, 180 back. pitch: up is positive. Example: 0/-60/60,90/0/75,150/-5/75
 #   lean/yaw/pitch/fov looks from where the head goes when you turn round. out/yaw/pitch/dist shows the plane from outside.
@@ -26,10 +27,11 @@ func sel_text(_w) -> String: return "250"
 func sel_angle(_w) -> float: return 0.4
 const ALL := [["front", 0, -9, 68], ["left", 70, -8, 68], ["right", -70, -8, 68], ["down", -25, -58, 68], ["up", -10, 55, 68], ["back left", 140, -5, 75], ["back right", -140, -5, 75], ["low left", 60, -55, 68], ["behind", 180, -12, 80]]
 func _ready():
-	var a := OS.get_cmdline_user_args(); var id: String = a[0]; var out: String = a[1]; var tod := "day"; var views := []; var speed := 90.0; var size := 1.0
+	var a := OS.get_cmdline_user_args(); var id: String = a[0]; var out: String = a[1]; var tod := "day"; var views := []; var speed := 90.0; var size := 1.0; var clock := -1.0
 	for q in a.slice(2):
 		if q in ["day", "sunset", "night", "rain"]: tod = q
 		elif q.begins_with("speed="): speed = float(q.substr(6))
+		elif q.begins_with("clock="): clock = float(q.substr(6))
 		elif q.begins_with("size="): size = float(q.substr(5))
 		else: views.append_array(q.split(","))
 	Settings.d = Settings.DEFAULTS.duplicate()
@@ -67,6 +69,7 @@ func _ready():
 		else: cam.global_transform = Transform3D(b, f.pos + f.q * (f.s.eye + o))
 		pit.transform = Transform3D(x * Basis.from_scale(Vector3.ONE * Cockpit.K), cam.global_position - f.q * o * Cockpit.K); pit.mat.set_shader_parameter("head", o)
 		for k in 6: if not outside: pit.refresh(0.05); await get_tree().process_frame
+		if clock >= 0.0: pit.drip = clock; pit.run = clock * Cockpit.rain_run(speed); pit.refresh(0.0); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; var im := vp.get_texture().get_image()
 		if sheet == null: sheet = Image.create(W.x * cols, W.y * rows, false, im.get_format())
 		sheet.blit_rect(im, Rect2i(Vector2i.ZERO, W), Vector2i(i % cols * W.x, i / cols * W.y))

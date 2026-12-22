@@ -44,14 +44,33 @@ func _light_setup():
 	mat.set_shader_parameter("glow_at", glows); mat.set_shader_parameter("glows", glows.size())
 	mat.set_shader_parameter("wear", wear); mat.set_shader_parameter("under", under)
 const VOL := Vector3i(48, 32, 48)
-## Window glass: hardly there, until dust and scratches catch the sun.
+## Window glass: a faint tint with a bright edge, dust that catches the sun, and the rain on it.
 func _panes():
 	for q in glass: var k := pane_v.size(); var N: Vector3 = (q[1] - q[0]).cross(q[2] - q[0]) + (q[2] - q[0]).cross(q[3] - q[0]); N = N.normalized() * (1.0 if N.dot(q[0] + q[1] + q[2] + q[3]) < 0.0 else -1.0); pane_v.append_array(q); for i in 4: pane_n.append(N); pane_uv.append(Vector2(1.0, panes))
 	for i in glass.size(): var k := pane_v.size() - 4 * (glass.size() - i); pane_ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	if pane_v.is_empty(): return
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pane_v; a[Mesh.ARRAY_NORMAL] = pane_n; a[Mesh.ARRAY_TEX_UV] = pane_uv; a[Mesh.ARRAY_INDEX] = pane_ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.render_priority = -1; pane = MeshInstance3D.new(); pane.mesh = me; pane.material_override = gmat; add_child(pane)
-var drip := 0.0; var gmat: ShaderMaterial; var pane: MeshInstance3D
+	gmat = ShaderMaterial.new(); gmat.shader = load("res://planes/glass.gdshader"); gmat.set_shader_parameter("tex", layers); gmat.set_shader_parameter("mid_x", eyes.reduce(func(t, e): return t + e.x, 0.0) / eyes.size()); gmat.render_priority = -1; pane = MeshInstance3D.new(); pane.mesh = me; pane.material_override = gmat; add_child(pane)
+var drip := 0.0; var run := 0.0; var gmat: ShaderMaterial; var pane: MeshInstance3D
+
+# ---- which way the drops go (planes/glass.gdshader does the same with its two layers)
+## 0 while rain only falls, 1 when the wind has taken it over. V in m/s.
+static func windblown(speed: float) -> float: return smoothstep(12.0, 55.0, speed)
+## Where a place on the glass stands in the rain pattern: x the way round from the nose (m, to the left is negative), y the way down. mid: the middle of the cockpit.
+static func chart(p: Vector3, mid := 0.0) -> Vector2: return Vector2(atan2(p.x - mid, -p.z) * 0.75, -p.y)
+## The way a drop moves on a pane, in cockpit axes and in the pane's own plane. normal: of the pane. at: the place from the middle of the
+## cockpit; left out, the pane is taken to stand where a flat canopy would have it, opposite its normal. It never points up.
+static func flow(normal: Vector3, speed: float, at := Vector3.ZERO) -> Vector3:
+	var nn := normal.normalized(); if at == Vector3.ZERO: at = -nn
+	var side := -1.0 if at.x < 0.0 else 1.0; var out := Vector3(-at.z * side, 0.0, absf(at.x))          # the way round, away from the nose
+	var fall := Vector3.DOWN + nn * nn.y; var along := nn.cross(Vector3.UP)
+	if along.length() < 0.05: along = out - nn * out.dot(nn)          # a pane lying flat: nothing runs, the wind still pushes
+	if along.dot(out) < 0.0: along = -along
+	along = along.normalized(); var down := fall.normalized() if fall.length() > 0.05 else Vector3.ZERO; var k := windblown(speed)
+	return (down * (1.0 - k + 0.18 * k) + along * k).normalized()
+
+## How fast the wind drives the drops along the glass, m/s on the glass.
+static func rain_run(speed: float) -> float: return clampf(0.05 + speed * 0.0065, 0.05, 0.9)
 
 func _quads(list: Array, mt: Material):
 	var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
@@ -135,12 +154,12 @@ func refresh(dt: float):
 	var inv := global_basis.orthonormalized().inverse(); var sd: Vector3 = inv * (get_meta("sun") as Vector3); mat.set_shader_parameter("to_pit", inv); mat.set_shader_parameter("sun_dir", sd)
 	var si := func(x: float) -> float: return 1.0 / (x if absf(x) > 0.0001 else 0.0001)
 	var up := smoothstep(-0.05, 0.25, (get_meta("sun") as Vector3).y); mat.set_shader_parameter("sun_inv", Vector3(si.call(sd.x), si.call(sd.y), si.call(sd.z))); mat.set_shader_parameter("sun_up", up)
-	# the glass only shows against the sun, so it is drawn only when the sun is in view
-	var sunny: bool = up > 0.01 and -m.cam.global_basis.z.dot(get_meta("sun")) > 0.35; var wet: float = m.sky.wet(); pane.visible = sunny or wet > 0.02
+	var wet: float = m.sky.wet(); pane.visible = true
+	gmat.set_shader_parameter("wet", wet if wet > 0.02 else 0.0)
 	if wet > 0.02:
-		var h: Color = m.world.look.hor; drip = fposmod(drip + dt, 200.0); gmat.set_shader_parameter("wet", wet); gmat.set_shader_parameter("clock", drip); gmat.set_shader_parameter("blow", clampf(f.V / 60.0, 0.15, 1.6) * 3.0); gmat.set_shader_parameter("drop_col", Vector3(h.r, h.g, h.b) * 0.55)
-	elif pane.visible: gmat.set_shader_parameter("wet", 0.0)
-	if pane.visible: gmat.set_shader_parameter("sun_up", up); gmat.set_shader_parameter("sun_dir", sd); gmat.set_shader_parameter("sun_col", mat.get_shader_parameter("sun_col")); gmat.set_shader_parameter("amb", mat.get_shader_parameter("amb"))
+		var h: Color = m.world.look.hor; var k2 := windblown(f.V); drip = fposmod(drip + dt, 600.0); run = fposmod(run + dt * rain_run(f.V), 420.0)
+		gmat.set_shader_parameter("fast", k2); gmat.set_shader_parameter("drip", drip); gmat.set_shader_parameter("run", run); gmat.set_shader_parameter("stretch", 1.0 + clampf((f.V - 25.0) / 30.0, 0.0, 5.0)); gmat.set_shader_parameter("drop_col", Vector3(h.r, h.g, h.b) * 0.55)
+	gmat.set_shader_parameter("sun_up", up); gmat.set_shader_parameter("sun_dir", sd); gmat.set_shader_parameter("sun_col", mat.get_shader_parameter("sun_col")); gmat.set_shader_parameter("amb", mat.get_shader_parameter("amb"))
 	for c in ctl:
 		c.shown = lerpf(c.shown, c.read.call(), k); c.node.transform = c.rest * c.pose.call(c.shown); c.node.set_instance_shader_parameter("glow", 1.0 if c == hover else 0.0)
 		if c.has("alarm"): c.node.set_instance_shader_parameter("lamp", Vector4(1.0, 0.12, 0.05, 0.9 if m.warn_on() and f.battery else 0.0))
