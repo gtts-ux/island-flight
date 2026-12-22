@@ -42,7 +42,7 @@ func _shell():
 		# side wall under the windows: map case and a fluted padding
 		rows = []; for q in [[-0.395, -0.255], [-0.420, -0.45], [-0.425, -0.85], [-0.400, FLOOR]]: rows.append([-0.84, -0.60, -0.10, 0.36, DOORZ].map(func(zz): return _side(s, q[0], q[1], zz)))
 		sheet(rows, WALL, Vector3(s, 0, 0))
-		st.quad([base, slide_low, _side(s, -0.395, -0.255, -0.60), _side(s, -0.395, -0.255, -0.84)], WALL, Vector3(s, 0, 0)); st.quad([base, _side(s, -0.395, -0.255, -0.84), _side(s, -0.36, -0.21, -0.84), base], WALL, Vector3(s, 0, 0))
+		st.quad([base, slide_low, _side(s, -0.395, -0.255, -0.60), _side(s, -0.395, -0.255, -0.84)], WALL, Vector3(s, 0, 0)); st.quad([base, _side(s, -0.395, -0.255, -0.84), _side(s, -0.36, -0.252, -0.84), base], WALL, Vector3(s, 0, 0))
 		var side := panel(_side(s, -0.418, -0.55, -0.08), 0, 90.0 * s); module(side, 0, -0.04, 0.46, 0.24, LINING); cutout(side, rounded(0.02, -0.08, 0.30, 0.14, 0.03), CREAM.darkened(0.45), 0.004, 0.010)
 		pipe([side * Vector3(-0.18, 0.11, 0.003), side * Vector3(-0.15, 0.11, 0.030), side * Vector3(-0.02, 0.11, 0.030), side * Vector3(0.01, 0.11, 0.003)], 0.008, STEEL)
 	# roof: it starts at the windscreen's upper edge and arches over to the doorway
@@ -50,7 +50,7 @@ func _shell():
 	for i in n + 1: var t := 2.0 * i / n; rows[0].append(_side(1.0, -0.290, 0.265, -0.44).lerp(mid1, t) if t <= 1.0 else mid1.lerp(_side(-1.0, -0.290, 0.265, -0.44), t - 1.0))
 	rows.append(_arch(-0.10, -0.315, 0.266)); for z in [0.36, DOORZ]: rows.append(_arch(z, -0.325, 0.266))
 	sheet(rows, LINING, Vector3.DOWN); post(mid0, mid1, 0.010, FRAME)
-	for z in [-0.10, 0.40]: var a := _arch(z, -0.315, 0.264); tube(st, a, 0.010, FRAME, 8)
+	for z in [-0.10, 0.40]: var a := _arch(z, -0.315, 0.264); a[0] = a[0].lerp(a[1], 0.45); a[-1] = a[-1].lerp(a[-2], 0.45); tube(st, a, 0.010, FRAME, 8)
 	# the compass on the middle post
 	var c := Vector3(CX, 0.270, -0.590); st.pillow(Transform3D(Basis(), c), Vector3(0.085, 0.066, 0.055), BLACK, 0.55); plate(panel(c + Vector3(0, 0, 0.028), 0), 0, 0, 0.055, 0.028, IVORY, 0.001, 0.002); word(panel(c + Vector3(0, 0, 0.030), 0), 0, 0, "W  30  33", 0.011, Color(0.02, 0.02, 0.02))
 	st.quad([Vector3(-0.46, FLOOR, -0.90), Vector3(1.30, FLOOR, -0.90), Vector3(1.30, FLOOR, BACK), Vector3(-0.46, FLOOR, BACK)], Color(0.035, 0.040, 0.055, 0.5), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.76, -0.85)), Vector3(1.80, 0.96, 0.02), DARK)

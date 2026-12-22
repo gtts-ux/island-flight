@@ -29,9 +29,13 @@ func layer(n: GeometryInstance3D) -> int:
 	if s.pit == "fighter": return 1
 	return 2 if n.material_override == body_mat or titles.has(n) else 1 if s.has("see") else 4
 ## The pilot looks out (or no longer): the skin ahead of the eye is left out, and wings, struts and engines are drawn right up to the window.
-func look_out(on: bool):
-	body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on else -1e9); var d := 0.45 if on else 1.5
-	for m in mats: m.set_shader_parameter("nearest", d)
+func look_out(on: bool): body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on else -1e9); keep_off(0.45 if on else 1.45)
+## The paint stops a little further out than the camera's own limit. Right at that limit it would show as thin lines over the cockpit.
+var kept := 0.0
+func keep_off(near: float):
+	if near == kept: return
+	kept = near
+	for m in mats: m.set_shader_parameter("nearest", near * 1.04)
 var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
 var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
 # Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.

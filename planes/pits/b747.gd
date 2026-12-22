@@ -229,7 +229,7 @@ func _sides():
 		st.pillow(Transform3D(Basis(), t.call(Vector3(-0.670, -0.375, 0.02))), Vector3(0.095, 0.060, 0.26), HIDE.darkened(0.2), 0.3)
 		pipe([t.call(Vector3(-0.585, -0.045, -0.44)), t.call(Vector3(-0.555, -0.030, -0.43)), t.call(Vector3(-0.530, 0.070, -0.42)), t.call(Vector3(-0.545, 0.095, -0.41))], 0.011, PAD)          # window handle
 		var wl := panel(t.call(Vector3(-0.694, -0.255, 0.10)), 0, 90.0 * s); plate(wl, 0, 0, 0.34, 0.22, PANEL.darkened(0.3), 0.0, 0.05); module(wl, 0, 0.0, 0.34, 0.22, PANEL); breakers(wl, 0.07, 0.0, 6, 6); vent(wl, -0.09, 0.0)
-		var rv := panel(t.call(Vector3(-0.505, 0.435, -0.06)), 58, 90.0 * s); plate(rv, 0, 0, 0.22, 0.100, PANEL, 0.0, 0.035); _amber(rv, -0.045, 0.0, 0.060, 0.036); st.rod(rv * Vector3(0.050, 0, 0), rv * Vector3(0.050, 0, 0.014), 0.028, 18, FACE); st.rod(rv * Vector3(0.050, 0, 0.014), rv * Vector3(0.050, 0, 0.016), 0.018, 14, PAD)
+		var rv := panel(t.call(Vector3(-0.505, 0.435, 0.17)), 52, 90.0 * s).translated_local(Vector3(0, 0, 0.034)); _flat("plate", rv, 0, 0, 0.108, 0.048); plate(rv, 0, 0, 0.22, 0.100, PANEL, 0.0, 0.035); _amber(rv, -0.045, 0.0, 0.060, 0.036); st.rod(rv * Vector3(0.050, 0, 0), rv * Vector3(0.050, 0, 0.014), 0.028, 18, FACE); st.rod(rv * Vector3(0.050, 0, 0.014), rv * Vector3(0.050, 0, 0.016), 0.018, 14, PAD)
 
 ## Brown leather seats with armrests, broad low yokes on thick columns in round floor boots.
 func _seats():

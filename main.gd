@@ -900,6 +900,7 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	shake = move_toward(shake, 0.0, dt * 1.5); soft = lerpf(soft, f.nz, 1.0 - exp(-dt * 3.0))
 	var sh := shake + (0.35 if state == FLY and f.stalled else 0.0) + (clampf(f.V / 90.0, 0, 1) * 0.10 if state == FLY and f.contact > 0 else 0.0) + (clampf(absf(f.nz - soft) * 1.1, 0.0, 0.8) * minf(sky.bumps() * 2.0, 1.0) if state == FLY and f.contact == 0 else 0.0)
 	if sh > 0.0: var t := Time.get_ticks_msec() * 0.001; cam.rotate_object_local(Vector3.RIGHT, sin(t * 47.0) * sh * 0.006); cam.rotate_object_local(Vector3.BACK, sin(t * 39.0 + 1.0) * sh * 0.006)
+	if c == "cockpit" and near < 1.0: model.keep_off(near)
 	cam.near = near; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 6.0)) if c != "tower" else fov
 
 func _hints():
