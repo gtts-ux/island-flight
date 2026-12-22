@@ -11,7 +11,7 @@ const TOP := [Vector3(-0.450, 0.275, -0.320), Vector3(-0.375, 0.293, -0.425), Ve
 const SIDE := [Vector3(-0.565, -0.188, -0.340), Vector3(-0.578, -0.190, -0.160), Vector3(-0.578, -0.188, 0.040), Vector3(-0.570, -0.170, 0.160), Vector3(-0.560, -0.120, 0.190), Vector3(-0.505, 0.165, 0.190), Vector3(-0.485, 0.232, 0.162), Vector3(-0.475, 0.270, 0.040), Vector3(-0.464, 0.283, -0.140)]
 
 func _init():
-	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.44, 0.02, -0.08), Vector3(2.0 * CX + 0.44, 0.02, -0.08)]
+	eyes = [Vector3.ZERO, Vector3(2.0 * CX, 0, 0)]; leans = [Vector3(-0.44, 0.02, -0.08), Vector3(2.0 * CX + 0.43, 0.02, -0.08)]
 	lo = Vector3(-0.64, -1.25, -1.05); hi = Vector3(1.48, 0.55, 1.0); wear = 0.8; pages = ["sys", "cdu"]; screen_look = "crj"
 
 func layout():
@@ -27,7 +27,7 @@ func _shell():
 		var front := _mir(s, SILL + TOP)
 		window(front, {col = FRAME, w = 0.020, r = 0.075, d = 0.014, bulge = 0.030}); shade(_m(s, SILL[5]), _m(s, TOP[0]), 0.026)
 		var side := _mir(s, [SILL[5]] + SIDE + [TOP[0]])
-		window(side, {col = FRAME, w = 0.021, r = 0.070, d = 0.014, bulge = 0.012}); shade(_m(s, SIDE[4]), _m(s, SIDE[5]), 0.03)
+		window(side, {col = FRAME, w = 0.021, r = 0.070, d = 0.014, bulge = 0.008}); shade(_m(s, SIDE[4]), _m(s, SIDE[5]), 0.03)
 		# a handle on the frame of the side window, which slides open on the real one
 		pipe([_m(s, Vector3(-0.554, 0.01, 0.168)), _m(s, Vector3(-0.530, 0.02, 0.150)), _m(s, Vector3(-0.520, 0.09, 0.150)), _m(s, Vector3(-0.530, 0.10, 0.168))], 0.007, BLACK)
 		# roof: from the tops of the windows to the middle line, and on to the back wall
@@ -39,10 +39,10 @@ func _shell():
 		sheet(rows, IVORY_W, Vector3.DOWN)
 		# the wall behind the side window, with the breaker panel
 		var a := [SIDE[2], SIDE[3], SIDE[4], SIDE[5], SIDE[6], SIDE[7]]
-		sheet([_mir(s, a), _mir(s, [Vector3(-0.60, -0.19, 0.96), Vector3(-0.60, -0.17, 0.96), Vector3(-0.60, -0.12, 0.96), Vector3(-0.53, 0.165, 0.96), Vector3(-0.51, 0.232, 0.96), Vector3(-0.485, 0.270, 0.96)])], IVORY_W.darkened(0.12), Vector3(s, 0, 0))
+		sheet([_mir(s, a.map(func(p): return p + Vector3(-0.003, 0, -0.007))), _mir(s, a), _mir(s, [Vector3(-0.60, -0.19, 0.96), Vector3(-0.60, -0.17, 0.96), Vector3(-0.60, -0.12, 0.96), Vector3(-0.53, 0.165, 0.96), Vector3(-0.51, 0.232, 0.96), Vector3(-0.485, 0.270, 0.96)])], IVORY_W.darkened(0.12), Vector3(s, 0, 0))
 		# side walls under the windows
 		var sill := []; sill.append_array(SILL); sill.append_array([SIDE[0], SIDE[1], SIDE[2], Vector3(-0.60, -0.19, 0.96)])
-		sheet([_mir(s, sill), _mir(s, sill.map(func(p): return Vector3(p.x - 0.01, -0.52, p.z))), _mir(s, sill.map(func(p): return Vector3(p.x + 0.03, FLOOR, p.z)))], WALL, Vector3(s, 0, 0))
+		sheet([_mir(s, sill.map(func(p): return p + Vector3(-0.003, 0.007, 0))), _mir(s, sill), _mir(s, sill.map(func(p): return Vector3(p.x - 0.01, -0.52, p.z))), _mir(s, sill.map(func(p): return Vector3(p.x + 0.03, FLOOR, p.z)))], WALL, Vector3(s, 0, 0))
 		tube(st, _mir(s, [SILL[5], SIDE[0], SIDE[1], SIDE[2], SIDE[3]]).map(func(p): return p + Vector3(s * 0.006, -0.016, 0)), 0.012, PAD, 8)
 	post(Vector3(CX, -0.168, -1.0), Vector3(CX, 0.305, -0.68), 0.012, FRAME)
 	# the standby compass hangs at the top of the middle post
@@ -171,6 +171,9 @@ func _sides():
 	for s in [1.0, -1.0]:
 		sheet([[_m(s, Vector3(-0.575, -0.27, -0.42)), _m(s, Vector3(-0.60, -0.27, 0.60))], [_m(s, Vector3(-0.475, -0.29, -0.38)), _m(s, Vector3(-0.475, -0.29, 0.60))]], EDGE, Vector3.UP)
 		sheet([[_m(s, Vector3(-0.475, -0.29, -0.38)), _m(s, Vector3(-0.475, -0.29, 0.60))], [_m(s, Vector3(-0.52, -0.52, -0.38)), _m(s, Vector3(-0.52, -0.52, 0.60))]], PANEL, Vector3(s, 0, 0))
+		# hidden behind the walls: they close the hair-fine cracks where the walls meet the window frames
+		st.quad([_m(s, Vector3(-0.660, -0.50, 0.46)), _m(s, Vector3(-0.660, -0.50, 0.97)), _m(s, Vector3(-0.580, 0.55, 0.97)), _m(s, Vector3(-0.580, 0.55, 0.46))], WALL, Vector3(s, 0, 0))
+		st.quad([_m(s, Vector3(-0.66, -0.272, -0.30)), _m(s, Vector3(-0.575, -0.272, -0.30)), _m(s, Vector3(-0.575, -0.272, 0.50)), _m(s, Vector3(-0.66, -0.272, 0.50))], EDGE, Vector3.UP)
 		var l := panel(_m(s, Vector3(-0.525, -0.282, 0.02)), -90)
 		module(l, 0, -0.20, 0.085, 0.20, PANEL); module(l, 0, 0.05, 0.085, 0.24, PANEL)
 		tube(st, [_m(s, Vector3(-0.55, -0.270, -0.24)), _m(s, Vector3(-0.52, -0.235, -0.23)), _m(s, Vector3(-0.50, -0.235, -0.17)), _m(s, Vector3(-0.52, -0.270, -0.14))], 0.009, BLACK, 8)          # nosewheel tiller grip

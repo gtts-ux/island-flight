@@ -29,17 +29,20 @@ func _shell():
 		window([slide_low, base, top, slide_top], {col = FRAME, w = 0.024, r = 0.08, d = 0.016}); shade(slide_low, slide_top, 0.030)
 		# the runner and the catch of the sliding window
 		pipe([_side(s, -0.384, -0.262, -0.52), _side(s, -0.384, -0.262, 0.34)], 0.006, STEEL); var k := _side(s, -0.368, -0.070, 0.315); st.rod(k, k + Vector3(s * 0.022, 0, -0.012), 0.007, 8, STEEL); st.pillow(Transform3D(Basis(), k + Vector3(s * 0.026, 0, -0.014)), Vector3(0.018, 0.045, 0.018), BLACK, 0.8)
+		var g := func(y: float, z: float, x: float) -> Vector3: return _side(s, x - 0.005, y, z)
+		st.quad([g.call(0.180, 0.44, -0.347), g.call(0.230, 0.39, -0.340), g.call(0.255, 0.44, -0.332), g.call(0.230, 0.50, -0.340)], LINING, Vector3(s, 0, 0))
 		# the little window over the shoulder
 		window([_side(s, -0.395, -0.190, 0.44), _side(s, -0.340, 0.230, 0.44), _side(s, -0.340, 0.230, 0.73), _side(s, -0.395, -0.190, 0.73)], {col = LINING, w = 0.030, r = 0.11, d = 0.012})
 		var rows := [[slide_top, _side(s, -0.340, 0.230, 0.44), _side(s, -0.340, 0.230, 0.73), _side(s, -0.335, 0.265, DOORZ)], [slide_top, _side(s, -0.325, 0.275, 0.44), _side(s, -0.325, 0.275, 0.73), _side(s, -0.325, 0.280, DOORZ)]]
-		sheet(rows, LINING, Vector3(s, 0, 0))
+		sheet(rows, LINING, Vector3(s, 0, 0)); st.quad([slide_top, _side(s, -0.340, 0.230, 0.44), _side(s, -0.325, 0.275, 0.44), slide_top], LINING, Vector3(s, 0, 0))
+		st.quad([_side(s, -0.340, 0.230, 0.44), _side(s, -0.340, 0.230, 0.73), _side(s, -0.325, 0.275, 0.73), _side(s, -0.325, 0.275, 0.44)], LINING, Vector3(s, 0, 0))
 		st.quad([slide_low, _side(s, -0.395, -0.190, 0.44), _side(s, -0.340, 0.230, 0.44), slide_top], LINING, Vector3(s, 0, 0))
 		st.quad([_side(s, -0.395, -0.190, 0.73), _side(s, -0.395, -0.255, DOORZ), _side(s, -0.335, 0.265, DOORZ), _side(s, -0.340, 0.230, 0.73)], LINING, Vector3(s, 0, 0))
 		st.quad([slide_low, _side(s, -0.395, -0.255, DOORZ), _side(s, -0.395, -0.190, 0.73), _side(s, -0.395, -0.190, 0.44)], LINING, Vector3(s, 0, 0))
 		# side wall under the windows: map case and a fluted padding
 		rows = []; for q in [[-0.395, -0.255], [-0.420, -0.45], [-0.425, -0.85], [-0.400, FLOOR]]: rows.append([-0.84, -0.60, -0.10, 0.36, DOORZ].map(func(zz): return _side(s, q[0], q[1], zz)))
 		sheet(rows, WALL, Vector3(s, 0, 0))
-		st.quad([base, slide_low, _side(s, -0.40, -0.255, -0.60), _side(s, -0.40, -0.255, -0.84)], WALL, Vector3(s, 0, 0)); st.quad([base, _side(s, -0.40, -0.255, -0.84), _side(s, -0.36, -0.21, -0.84), base], WALL, Vector3(s, 0, 0))
+		st.quad([base, slide_low, _side(s, -0.395, -0.255, -0.60), _side(s, -0.395, -0.255, -0.84)], WALL, Vector3(s, 0, 0)); st.quad([base, _side(s, -0.395, -0.255, -0.84), _side(s, -0.36, -0.21, -0.84), base], WALL, Vector3(s, 0, 0))
 		var side := panel(_side(s, -0.418, -0.55, -0.08), 0, 90.0 * s); module(side, 0, -0.04, 0.46, 0.24, LINING); cutout(side, rounded(0.02, -0.08, 0.30, 0.14, 0.03), CREAM.darkened(0.45), 0.004, 0.010)
 		pipe([side * Vector3(-0.18, 0.11, 0.003), side * Vector3(-0.15, 0.11, 0.030), side * Vector3(-0.02, 0.11, 0.030), side * Vector3(0.01, 0.11, 0.003)], 0.008, STEEL)
 	# roof: it starts at the windscreen's upper edge and arches over to the doorway
@@ -177,9 +180,9 @@ func _seats():
 func _cabin():
 	# the doorway with a wooden frame
 	for k in [-1.0, 1.0]:
-		var x0: float = CX + k * 0.29; var x1: float = CX + k * 0.80
+		var x0: float = CX + k * 0.29; var x1: float = CX + k * 0.88
 		st.box(Transform3D(Basis(), Vector3((x0 + x1) * 0.5, -0.49, DOORZ)), Vector3(absf(x1 - x0), 1.45, 0.025), LINING)
-		st.box(Transform3D(Basis(), Vector3((x0 + CX + k * 0.75) * 0.5, 0.33, DOORZ)), Vector3(absf(CX + k * 0.75 - x0), 0.20, 0.025), LINING)
+		st.box(Transform3D(Basis(), Vector3((x0 + x1) * 0.5, 0.33, DOORZ)), Vector3(absf(x1 - x0), 0.20, 0.025), LINING)
 	st.box(Transform3D(Basis(), Vector3(CX, 0.39, DOORZ)), Vector3(0.62, 0.16, 0.025), LINING)
 	pipe([Vector3(CX - 0.30, FLOOR, DOORZ - 0.016), Vector3(CX - 0.30, 0.20, DOORZ - 0.016), Vector3(CX - 0.24, 0.30, DOORZ - 0.016), Vector3(CX + 0.24, 0.30, DOORZ - 0.016), Vector3(CX + 0.30, 0.20, DOORZ - 0.016), Vector3(CX + 0.30, FLOOR, DOORZ - 0.016)], 0.018, WOOD, 10)
 	module(panel(Vector3(CX - 0.52, -0.05, DOORZ - 0.014), 0), 0, 0, 0.20, 0.26, WALL); breakers(panel(Vector3(CX - 0.52, -0.05, DOORZ - 0.013), 0), 0, 0, 6, 7, 0.028, 0.030)
