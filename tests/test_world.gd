@@ -177,17 +177,17 @@ func _island():
 
 ## Trees are planted near the camera and let go far behind it, so a long low flight does not keep collecting them
 func _trees():
-	var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(Map.BIG); var c: Vector2 = Map.ISLANDS[Map.BIG].center; var most := 0; var at_start := 0
+	var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(Map.BIG); var c: Vector2 = Map.ISLANDS[Map.BIG].center; var most := 0; var drawn := 0; var at_start := 0          # most: kept, drawn: seen (a tile keeps up to three groups and shows one or two, by its distance)
 	for lap in 2:
 		for k in 120:
 			var x := lerpf(-11000.0, 11000.0, k / 119.0) * (1.0 if lap == 0 else -1.0); var cam := Vector3(c.x + x, 150.0, c.y - 6000.0 + 3000.0 * float(lap))
 			for i in 40:
 				sc.update(cam); OS.delay_msec(1)
 			await get_tree().process_frame
-			most = maxi(most, sc.get_child_count())
+			most = maxi(most, sc.get_child_count()); drawn = maxi(drawn, sc.get_children().filter(func(n): return n.visible).size())
 			if lap == 0 and k == 3: at_start = sc.get_child_count()
 	await get_tree().process_frame
-	ok(most < 260 and at_start > 0 and sc.get_child_count() > 0, "trees across the big island: never more than %d tree groups at once, %d at the start, %d at the end" % [most, at_start, sc.get_child_count()])
+	ok(most < 390 and drawn < 200 and at_start > 0 and sc.get_child_count() > 0, "trees across the big island: never more than %d tree groups at once, %d of them shown, %d at the start, %d at the end" % [most, drawn, at_start, sc.get_child_count()])
 	sc.queue_free()
 
 ## Lightning over land: each bolt is a few hundred corners. In 1.7.0 a bolt down to a ground height that a Vector3
