@@ -13,8 +13,8 @@ func layout():
 # corners of the glass house on one side: s = -1 left, 1 right
 func _a() -> Vector3: return Vector3(0, -0.232, -1.10)
 func _d() -> Vector3: return Vector3(0, 0.385, -0.56)
-func _b(s: float) -> Vector3: return Vector3(0.375 * s, -0.220, -0.76)
-func _c(s: float) -> Vector3: return Vector3(0.215 * s, 0.328, -0.43)
+func _b(s: float) -> Vector3: return Vector3(0.440 * s, -0.215, -0.62)
+func _c(s: float) -> Vector3: return Vector3(0.062 * s, 0.335, -0.50)
 func _e(s: float) -> Vector3: return Vector3(0.435 * s, -0.200, -0.22)
 func _f(s: float) -> Vector3: return Vector3(0.292 * s, 0.335, -0.20)
 func _e2(s: float) -> Vector3: return Vector3(0.440 * s, -0.195, -0.13)
@@ -25,12 +25,12 @@ func _h(s: float) -> Vector3: return Vector3(0.296 * s, 0.350, 0.36)
 func _canopy():
 	var W := {col = TI, r = 0.018, d = 0.014, seal = 0.006}; var glim := Shape.new()          # the orange lamps glow by themselves
 	for s in [-1.0, 1.0]:
-		window([_a(), _b(s), _c(s), _d()], W.merged({w = [0.018, 0.040, 0.022, 0.015]}))          # the two halves of the V
+		window([_a(), _b(s), _c(s), _d()], W.merged({w = [0.018, 0.040, 0.022, 0.016]}))          # the two halves of the V
 		window([_b(s), _e(s), _f(s), _c(s)], W.merged({w = [0.040, 0.048, 0.040, 0.030]}))          # the small trapezoid beside you
 		window([_e2(s), _g(s), _h(s), _f2(s)], W.merged({w = [0.040, 0.045, 0.040, 0.034], r = 0.05}))          # the quarter light you look back through
 		st.quad([_e(s), _e2(s), _f2(s), _f(s)], TI, Vector3(-s, 0, 0))
 		# the front frames: a broad titanium pillar with its row of orange lamps
-		var inw := Vector3(-0.80 * s, -0.27, 0.53).normalized()
+		var inw := Vector3(-0.50 * s, -0.42, 0.76).normalized()
 		var a := _b(s) + inw * 0.016; var b := _c(s) + inw * 0.016
 		st.rod(a, b, 0.020, 10, TI)
 		for i in 9:
@@ -40,19 +40,19 @@ func _canopy():
 			var p := _b(s).lerp(_c(s), 0.04 + 0.083 * i) + Vector3(0.010 * s, 0.001, 0.012) + inw * 0.008
 			st.rod(p, p + inw * 0.008, 0.0035, 6, STEEL)
 		for i in 7:
-			var p := _c(s).lerp(_h(s), 0.06 + 0.14 * i) + Vector3(-0.012 * s, -0.016, 0); st.rod(p, p + Vector3(-0.004 * s, -0.006, 0), 0.004, 6, STEEL)
+			var p := _f(s).lerp(_h(s), 0.10 + 0.14 * i) + Vector3(-0.012 * s, -0.016, 0); st.rod(p, p + Vector3(-0.004 * s, -0.006, 0), 0.004, 6, STEEL)
 		# sill rails
 		tube(st, [_a() + Vector3(0.02 * s, -0.012, 0.01), _b(s) + Vector3(-0.012 * s, -0.014, 0), _e(s) + Vector3(-0.018 * s, -0.016, 0), _g(s) + Vector3(-0.018 * s, -0.016, 0)], 0.019, TI, 10)
 	var n := glim.node(mat); add_child(n); lamps.append([n, func(): return true, Color(0.55, 0.20, 0.01)])
 	# the centre post, and the metal roof with its ribs
-	st.rod(_a() + Vector3(0, 0, 0.012), _d() + Vector3(0, -0.004, 0.012), 0.013, 10, TI); shade(_a(), _d(), 0.015)
+	st.rod(_a() + Vector3(0, 0, 0.012), _d() + Vector3(0, -0.004, 0.012), 0.0150, 10, TI); shade(_a(), _d(), 0.017)
 	for i in 8: var p := _a().lerp(_d(), 0.10 + 0.11 * i) + Vector3(0, -0.007, 0.022); st.rod(p, p + Vector3(0, -0.004, 0.005), 0.0035, 6, STEEL)
 	var rows := []
 	for s in [-1.0, 1.0]: rows.append([_c(s), _f(s), _f2(s), _h(s)])
 	rows.insert(1, [_d(), Vector3(0, 0.425, -0.24), Vector3(0, 0.435, -0.08), Vector3(0, 0.440, 0.36)])
 	sheet(rows, ROOF, Vector3.DOWN)
 	for i in 4:
-		var t: float = i / 3.0; var z := lerpf(-0.42, 0.355, t); var x := lerpf(0.22, 0.296, t); var y := lerpf(0.325, 0.350, t)
+		var t: float = i / 3.0; var z := lerpf(-0.40, 0.355, t); var x: float = [0.135, 0.294, 0.295, 0.296][i]; var y := lerpf(0.332, 0.350, t)
 		tube(st, [Vector3(-x, y - 0.006, z), Vector3(0, lerpf(0.392, 0.430, t), z), Vector3(x, y - 0.006, z)], 0.010, TI, 8)
 	walls = [[Vector3(-0.27, 0.34, -0.50), Vector3(0.27, 0.48, 0.36)], [Vector3(-2, -2, -1.2), Vector3(-0.445, -0.21, END)], [Vector3(0.445, -2, -1.2), Vector3(2, -0.21, END)], [Vector3(-0.34, -0.46, -1.2), Vector3(0.34, -0.19, -0.66)], [Vector3(-1, -2, END), Vector3(1, -0.18, END + 0.2)]]
 
@@ -76,14 +76,18 @@ func _tub():
 
 func _panel():
 	var p := panel(Vector3(0, -0.190, -0.625), -10)
-	var line := [Vector2(-0.105, 0.0), Vector2(0.105, 0.0), Vector2(0.305, -0.235), Vector2(0.345, -0.395), Vector2(0.095, -0.405), Vector2(0.080, -0.515), Vector2(-0.080, -0.515), Vector2(-0.095, -0.405), Vector2(-0.345, -0.395), Vector2(-0.305, -0.235)]
+	var line := [Vector2(-0.105, 0.0), Vector2(0.105, 0.0), Vector2(0.305, -0.235), Vector2(0.345, -0.395), Vector2(0.110, -0.405), Vector2(0.102, -0.548), Vector2(-0.102, -0.548), Vector2(-0.110, -0.405), Vector2(-0.345, -0.395), Vector2(-0.305, -0.235)]
 	cutout(p, line, PANEL, 0.03)
 	# the shield over the narrow top, and the black metal from the slanted edges out to the window frames
 	var lip := []; for i in 9: var x := -0.112 + 0.028 * i; lip.append(p * Vector3(x, 0.008 - 0.010 * pow(x / 0.112, 4.0), 0.018))
-	tube(st, lip, 0.012, COAM, 8); sheet([lip.map(func(q): return q + Vector3(0, 0.008, -0.006)), lip.map(func(q): return Vector3(q.x * 0.35, -0.232, -1.08))], COAM, Vector3.UP)
+	tube(st, lip, 0.012, COAM, 8); sheet([lip.map(func(q): return q + Vector3(0, 0.008, -0.006)), lip.map(func(q): return Vector3(q.x * 0.10, -0.232, -1.08))], COAM, Vector3.UP)
 	for s in [-1.0, 1.0]:
-		sheet([[p * Vector3(0.110 * s, 0.006, 0.012), p * Vector3(0.205 * s, -0.116, 0.006), p * Vector3(0.308 * s, -0.235, 0.0), p * Vector3(0.348 * s, -0.395, 0.0)],
-			[Vector3(0.05 * s, -0.232, -1.07), _b(s) + Vector3(-0.012 * s, -0.012, 0.012), Vector3(0.366 * s, -0.248, -0.68), Vector3(0.372 * s, -0.43, -0.56)]], COAM, Vector3.BACK)
+		# the black metal beside the panel: its outer edge stays just inside the side wall (the V of the nose) so the two never cross
+		var wx := func(z: float) -> float: return 0.440 * minf((z + 1.10) / 0.48, 1.0) - 0.006
+		var rim := [p * Vector3(0.110 * s, 0.006, 0.012), p * Vector3(0.205 * s, -0.116, 0.006), p * Vector3(0.308 * s, -0.235, 0.0), p * Vector3(0.348 * s, -0.395, 0.0)]
+		var out := [Vector3(wx.call(-0.78) * s, -0.232, -0.78), Vector3(wx.call(-0.63) * s, -0.232, -0.63), Vector3(wx.call(-0.58) * s, -0.36, -0.58), Vector3(wx.call(-0.54) * s, -0.56, -0.54)]
+		sheet([rim, out], COAM, Vector3.BACK)
+		st.quad([rim[0], out[0], Vector3(0.010 * s, -0.233, -1.075), lip[8 if s > 0 else 0] + Vector3(0, 0.008, -0.006)], COAM, Vector3.UP)
 		tube(st, [p * Vector3(0.110 * s, 0.002, 0.010), p * Vector3(0.308 * s, -0.232, 0.010), p * Vector3(0.348 * s, -0.393, 0.010)], 0.007, TI, 8)
 		for i in 5: screw(p, (0.118 + 0.040 * i) * s, -0.022 - 0.047 * i, 0.001)
 	cap_h = 0.0075
@@ -108,10 +112,10 @@ func _panel():
 	# the middle strip: screen brightness, map range and units; the parking brake and two hydraulic dials under them
 	module(p, 0.0, -0.255, 0.150, 0.060, FACE, false)
 	put("bright", "knob", p, -0.050, -0.250, {r = 0.009, capy = -0.021}); put("map", "knob", p, 0.0, -0.250, {r = 0.009, capy = -0.021}); put("units", "button", p, 0.050, -0.250, {w = 0.030, h = 0.016, capy = -0.020})
-	put("park", "pull", p, -0.096, -0.342, {r = 0.012, capy = -0.025})
-	gauge(p, -0.034, -0.320, 0.021, "still HYD 0.7"); gauge(p, 0.020, -0.320, 0.021, "still OIL 0.5"); gauge(p, 0.085, -0.230, 0.015, "still FUEL 0.8"); gauge(p, 0.094, -0.342, 0.024, "still CG 0.55")
-	# one small map low between the knees
-	screen(p, 0, -0.432, 0.100, 0.100, _src("map"))
+	put("park", "pull", p, -0.122, -0.342, {r = 0.012, capy = -0.025})
+	gauge(p, -0.034, -0.320, 0.021, "still HYD 0.7"); gauge(p, 0.020, -0.320, 0.021, "still OIL 0.5"); gauge(p, 0.085, -0.230, 0.015, "still FUEL 0.8"); gauge(p, 0.118, -0.344, 0.022, "still CG 0.55")
+	# the map low between the knees
+	screen(p, 0, -0.447, 0.150, 0.150, _src("map"))
 
 ## A console housing: blue-grey box with a black top that slopes up to the front.
 func _console(s: float) -> Transform3D:
