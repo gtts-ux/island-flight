@@ -83,8 +83,8 @@ func _panel():
 	put("gear", "lever", p, 0.159, 0.012, {sh = g, a = [26, -26], capy = -0.070, caph = 0.010, capc = CREAM}); gear_lamps(p, 0.159, 0.083, [Vector2(-0.021, 0), Vector2(0, 0.012), Vector2(0.021, 0)], 0.012)
 	gauge(p, 0.159, -0.092, 0.022, "flap")
 	for x in [-0.45, -0.20, 0.20, 0.44]: screw(p, x, 0.130, 0.001, 0.005)
-	for x in [-0.700, 0.695]:
-		module(p, x, 0.0, 0.040, 0.230, FACE); for j in 3: st.rod(p * Vector3(x, 0.060 - 0.060 * j, 0), p * Vector3(x, 0.060 - 0.060 * j, 0.012), 0.009, 12, STEEL)
+	for x in [-0.707, 0.702]:          # just outside the frames of the outer screens
+		module(p, x, 0.0, 0.028, 0.230, FACE); for j in 3: st.rod(p * Vector3(x, 0.060 - 0.060 * j, 0), p * Vector3(x, 0.060 - 0.060 * j, 0.012), 0.009, 12, STEEL)
 	_amber(p, -0.445, 0.137, 0.090, 0.012); _amber(p, 0.440, 0.137, 0.090, 0.012)
 
 ## The autopilot panel: very wide, cream letters on brown.
@@ -186,7 +186,8 @@ func _ceiling():
 		var l := _on(U.call(2.05), 0.55); st.rod(l.origin, l * Vector3(0, 0, 0.016), 0.034, 20, FACE); st.pillow(l * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, -0.010, 0.030)), Vector3(0.042, 0.052, 0.040), HORN, 0.8); _amber(l * Transform3D(Basis(), Vector3(0, -0.030, 0.052)), 0, 0, 0.016, 0.012)
 		var a := _on(U.call(2.30), 1.02); st.rod(a.origin, a * Vector3(0, 0, 0.010), 0.052, 26, brass); st.rod(a * Vector3(0, 0, 0.008), a * Vector3(0, 0, 0.013), 0.042, 24, BLACK)
 		for i in 5: var y := -0.028 + 0.014 * i; st.box(a * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, y, 0.015)), Vector3(2.0 * sqrt(0.042 * 0.042 - y * y), 0.008, 0.002), FACE)
-		var g := _on(U.call(1.05), 0.70, 0.35 * k); cutout(g, rounded(0, 0, 0.150, 0.190, 0.014), FACE, 0.016, 0.008)
+		# the grille stands on a box: the lining here is twisted and cut its corner off
+		var g := _on(U.call(1.05), 0.70, 0.35 * k).translated_local(Vector3(0, 0, 0.022)); plate(g, 0, 0, 0.128, 0.168, FACE.darkened(0.3), 0.0, 0.05); cutout(g, rounded(0, 0, 0.150, 0.190, 0.014), FACE, 0.016, 0.008)
 		for i in 11: plate(g, 0, -0.072 + 0.0144 * i, 0.118, 0.005, BLACK, 0.0095, 0.003)
 		for x in [-0.063, 0.063]: screw(g, x, 0.083, 0.009, 0.005); screw(g, x, -0.083, 0.009, 0.005)
 		_joint([Vector2(U.call(0.05), 0.42), Vector2(U.call(1.0), 0.40), Vector2(U.call(2.0), 0.36), Vector2(U.call(2.9), 0.36)], dim, 0.005)
@@ -227,7 +228,7 @@ func _sides():
 			tube(st, ring, 0.010, HORN, 8, false); st.rod(hub + Vector3(-0.058, 0.004, 0), hub + Vector3(0.058, 0.004, 0), 0.007, 8, STEEL)
 		st.pillow(Transform3D(Basis(), t.call(Vector3(-0.670, -0.375, 0.02))), Vector3(0.095, 0.060, 0.26), HIDE.darkened(0.2), 0.3)
 		pipe([t.call(Vector3(-0.585, -0.045, -0.44)), t.call(Vector3(-0.555, -0.030, -0.43)), t.call(Vector3(-0.530, 0.070, -0.42)), t.call(Vector3(-0.545, 0.095, -0.41))], 0.011, PAD)          # window handle
-		var wl := panel(t.call(Vector3(-0.712, -0.255, 0.10)), 0, 90.0 * s); module(wl, 0, 0.0, 0.34, 0.22, PANEL); breakers(wl, 0.07, 0.0, 6, 6); vent(wl, -0.09, 0.0)
+		var wl := panel(t.call(Vector3(-0.694, -0.255, 0.10)), 0, 90.0 * s); plate(wl, 0, 0, 0.34, 0.22, PANEL.darkened(0.3), 0.0, 0.05); module(wl, 0, 0.0, 0.34, 0.22, PANEL); breakers(wl, 0.07, 0.0, 6, 6); vent(wl, -0.09, 0.0)
 		var rv := panel(t.call(Vector3(-0.505, 0.435, -0.06)), 58, 90.0 * s); plate(rv, 0, 0, 0.22, 0.100, PANEL, 0.0, 0.035); _amber(rv, -0.045, 0.0, 0.060, 0.036); st.rod(rv * Vector3(0.050, 0, 0), rv * Vector3(0.050, 0, 0.014), 0.028, 18, FACE); st.rod(rv * Vector3(0.050, 0, 0.014), rv * Vector3(0.050, 0, 0.016), 0.018, 14, PAD)
 
 ## Brown leather seats with armrests, broad low yokes on thick columns in round floor boots.
