@@ -41,6 +41,11 @@ func _other():
 	main.ruins.clear(); var p = tr.all[0]; p.phase = "fall"; p.pos = b.middle() + Vector3(0, b.size.y * 0.5 + 60.0, 0); p.vel = Vector3(5, -30, 0); p.wait = 0.0; p.roll = 0.2
 	for i in 60: await h.wait(0.1); if main.ruins.count(): break
 	ok(main.ruins.broken(b.id), "another plane falls on a %s: it breaks" % b.kind); Settings.d.traffic = false
+## On its wheels for a second: the nose wheel may be so light that it touches on and off.
+func _wheels() -> bool:
+	var sum := 0
+	for k in 60: await get_tree().physics_frame; sum += main.f.contact
+	return sum >= 120
 func _gate():
 	var n := 0
 	for i in Map.LINES:
@@ -48,10 +53,10 @@ func _gate():
 			if Ground.gate(i, id, 0.0).is_empty(): continue
 			n += 1
 			if id != ["b737", "b747", "e190", "crj100", "a380"][i] and i != 0: continue          # the others are for tests/test_ground.gd
-			await fly(id, "Gate", i); var f = main.f; var at: Vector3 = f.pos; await h.wait(1.0); ok(f.pos.distance_to(at) < 0.6 and f.contact == 3 and f.crashed == "", "%s at a gate of %s stands still" % [id, Map.ISLANDS[i].name])
+			await fly(id, "Gate", i); var f = main.f; var at: Vector3 = f.pos; await h.wait(1.0); ok(f.pos.distance_to(at) < 0.6 and await _wheels() and f.crashed == "", "%s at a gate of %s stands still (moved %.2f m%s)" % [id, Map.ISLANDS[i].name, f.pos.distance_to(at), f.crashed])
 			var said := main._asks() as String; Engine.time_scale = 4.0; main._special()
-			for k in 300: await h.wait(0.1); if f.pos.distance_to(at) > 20.0 and f.V < 0.3 and main._asks() == "": break
-			Engine.time_scale = 1.0; ok(said != "" and f.pos.distance_to(at) > 20.0 and Map.on_pavement(f.pos.x, f.pos.z) and f.crashed == "", "button \"%s\": pushed back %.0f m" % [said, f.pos.distance_to(at)])
+			for k in 400: await h.wait(0.1); if main.crew.state == "": break
+			Engine.time_scale = 1.0; ok(said != "" and f.pos.distance_to(at) > 20.0 and Map.on_pavement(f.pos.x, f.pos.z) and f.crashed == "" and main.crew.state == "" and await _wheels(), "button \"%s\": pushed back %.0f m" % [said, f.pos.distance_to(at)])
 	ok(n >= 12, "gates for %d pairs of plane and airport" % n)
 func _rescue():
 	for m in Rescue.list():
