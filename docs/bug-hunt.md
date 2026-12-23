@@ -201,3 +201,15 @@ Known, not new: in the click test, the F/A-18F's Engine 2 switch is reported as 
 ## Where it ended
 
 8 problems found and fixed over 2 rounds (round 15 on the outside of the planes, round 16 on the cockpits from the player's reports), released as 1.8.2. Not done in the time: the paint schemes on every airliner from every side, and the two old click-test failures above.
+
+# Bug hunt after version 1.15.0
+
+Started 23 December 2026, 02:58, no deadline. Asked for: a hunt after the big cockpit update. The new parts come first: twelve new cockpits, the glass and the rain on it, the engines, and your own wing seen from the seat.
+
+## Round 17
+
+How: all twelve cockpits photographed at night, in a storm and parked in the rain, side by side on one sheet each (`--pits`). A new check then measures in the running game which way the drops on the glass really move: it takes pictures a few hundredths of a second apart and finds the shift between them, standing still, slow and fast, ahead and to both sides (`--rain`). The stunt test was run as well.
+
+Nothing new found.
+
+Checked and fine: every panel, screen and dial can be read at night and in the dark of a storm; the drops run down when standing, sideways to the back when fast, and never up, in all twelve cockpits; rolls, loops, spins, dives and engine-off glides (48 checks).

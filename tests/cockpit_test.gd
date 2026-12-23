@@ -1,5 +1,5 @@
 extends Node
-# -- --pit <dir>    pictures of both cockpits
+# -- --pits <dir>   all cockpits at night, at sunset, in a storm and parked in the rain
 # -- --readme <dir> the cockpit pictures of the README
 # -- --clicks       uses every cockpit control with real mouse events and checks that it does something
 # -- --mouse        mouse flying, pointer and autopilot keys
@@ -9,13 +9,47 @@ func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := fa
 	for k in {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = from, to = 1 if from != 1 else 0}.keys(): Settings.d[k] = {plane = id, start = start, tod = tod, cockpit = cockpit, mouse_fly = mouse, airport = from, to = 1 if from != 1 else 0}[k]
 	main.apply(); main.start(); await wait(0.4)
 func ok(c: bool, s: String): print("  PASS " if c else "  FAIL ", s); if not c: bad += 1
-func pics(dir: String):
-	for id in Specs.ALL:
-		for s in [["Air", "Midday"], ["Approach", "Sunset"], ["Approach", "Night"]]:
-			await go(id, s[0], s[1]); await wait(1.5); await h.snap("%s/p_%s_%s.jpg" % [dir, id, s[1]])
-			if s[1] != "Midday": continue
-			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if Specs.ALL[id].pit == "airliner" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
-				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
+## One sheet with all twelve cockpits for each kind of light and weather, to compare them: -- --pits <dir> [what,what]
+func pics(dir: String, only := ""):
+	for c in [["night", "Approach", "Night", "Clear"], ["sunset", "Air", "Sunset", "Clear"], ["storm", "Approach", "Morning", "Storm"], ["stormnight", "Approach", "Night", "Storm"], ["parked", "Runway", "Morning", "Rain"]]:
+		if only and not c[0] in only.split(","): continue
+		var sheet := Image.create(1920, 1400, false, Image.FORMAT_RGB8); var ids: Array = Specs.ALL.keys(); Settings.d.weather = c[3]
+		for i in ids.size():
+			await go(ids[i], c[1], c[2]); main.hud.visible = false; Settings.d.hints = false; var at := Vector2(-0.30 if Specs.ALL[ids[i]].pit == "airliner" else 0.0, -0.22)
+			if c[3] != "Clear" and main.regions: for k in main.regions.places.size(): main.regions.set_kind(k, c[3])
+			main.look = at; await wait(2.5); main.look = at; main.look_idle = 0.0; await wait(0.2); await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image(); im.resize(640, 640 * im.get_height() / im.get_width()); im = im.get_region(Rect2i(0, (im.get_height() - 350) / 2, 640, 350)); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 0, 640, 350), Vector2i(i % 3 * 640, i / 3 * 350))
+		sheet.save_jpg("%s/pits_%s.jpg" % [dir, c[0]], 0.88); Settings.d.weather = "Clear"
+## Which way the drops on the glass really move, measured in the picture: two shots a moment apart, and the shift that lays one over the other. -- --rain [plane,plane]
+func rain(only := ""):
+	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.msaa = 0
+	for id in (only.split(",") if only else Specs.ALL.keys()):
+		await go(id, "Air", "Midday"); main.hud.visible = false; main.set_physics_process(false); main.set_process(false); var c = main.pit
+		for n in main.find_children("*", "GeometryInstance3D", true, false): if n != c.pane: n.visible = false          # only the glass is left
+		c.pane.visible = true; c.gmat.set_shader_parameter("wet", 1.0); c.gmat.set_shader_parameter("drop_col", Vector3.ONE)
+		var fail := []; var seen := []
+		for v in [0.0, 30.0, 90.0]:
+			for yaw in [0.0, 0.9, -0.9]:
+				main.look = Vector2(yaw, 0.12); main._camera(0.0, main.f.pos, main.f.q); var k := Cockpit.windblown(v); c.gmat.set_shader_parameter("fast", k); c.gmat.set_shader_parameter("stretch", 1.0 + clampf((v - 25.0) / 30.0, 0.0, 5.0))
+				var was := PackedByteArray(); var step := lerpf(0.05, 0.012, k); var table := PackedFloat32Array(); table.resize(41 * 25); var drops := 0
+				for t in 9:
+					c.gmat.set_shader_parameter("drip", 200.0 + t * step); c.gmat.set_shader_parameter("run", 40.0 + t * step * Cockpit.rain_run(v)); await get_tree().process_frame; await RenderingServer.frame_post_draw
+					var g := get_viewport().get_texture().get_image(); g.convert(Image.FORMAT_L8); var w := g.get_width(); var hh := g.get_height(); g = g.get_region(Rect2i(w / 2 - 200, int(hh * 0.18), 400, 220)); var now := g.get_data()
+					if t:
+						var gone := PackedInt32Array(); var new_ := PackedByteArray(); new_.resize(88000)
+						for q in 88000:
+							var d: int = now[q] - was[q]
+							if d > 12: new_[q] = mini(d, 90)
+							elif d < -12 and q % 400 > 22 and q % 400 < 377 and q > 5200 and q < 82800: gone.append(q)
+						drops += gone.size(); var every := maxi(gone.size() / 350, 1)
+						for dy in range(-12, 13): for dx in range(-20, 21): for n in range(0, gone.size(), every): table[(dy + 12) * 41 + dx + 20] += new_[gone[n] + dy * 400 + dx]
+					was = now
+				if drops < 300: seen.append("%d m/s %+.1f: hardly any drops there" % [v, yaw]); continue
+				var mx: float = Array(table).max(); var at := table.find(mx); var best := Vector2i(at % 41 - 20, at / 41 - 12)
+				seen.append("%d m/s %+.1f: %s" % [v, yaw, best])
+				if best.y < 0 or v == 0.0 and (best.y < 1 or absi(best.x) > best.y) or v == 90.0 and yaw != 0.0 and best.x * yaw > 0.0: fail.append(seen[-1])
+		ok(fail.is_empty(), "%s: rain on the glass runs down, and back when fast. Right and down is plus: %s" % [Specs.ALL[id].title, ", ".join(seen)])
+		main.set_physics_process(true); main.set_process(true)
 ## The pictures of the cockpits in the README: -- --readme <dir>
 func readme(dir: String):
 	var one := func(id: String, start: String, tod: String, look: Vector2, w: int, hh: int) -> Image:
