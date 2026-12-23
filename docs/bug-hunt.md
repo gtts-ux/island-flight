@@ -216,7 +216,7 @@ Checked and fine: every panel, screen and dial can be read at night and in the d
 
 ## Round 18
 
-How: every start in the game (every plane, island and way to start, 224 of them) in Easy and again in Realistic; every key in ten planes; menus by keyboard and mouse; the autopilot through storms in the 737 and the Beaver; and the tips and README read against what the new cockpits really show.
+How: every start in the game (every plane, island and way to start, 222 of them) in Easy and again in Realistic; every key in ten planes; menus by keyboard and mouse; the autopilot through storms in the 737 and the Beaver; and the tips and README read against what the new cockpits really show.
 
 | # | What was wrong | Fixed |
 |---|---|---|
@@ -226,3 +226,18 @@ How: every start in the game (every plane, island and way to start, 224 of them)
 | 41 | The key test said the A380's gear key does not work: it waited 7 seconds, but that gear takes 9 (a test bug, not a game bug) | It waits as long as each plane's gear takes |
 
 Checked and fine: all other starts, in both flying modes; all other keys; the map and the menus by mouse and by keyboard; the autopilot lands both planes through a storm.
+
+## Round 19
+
+How: menus and screens in three window sizes; every plane photographed with broken wings and lost engines, from outside and, new, from the pilot's seat (`--hurt`), because you can now see your own wings; every key in all twelve planes; nine minutes of play at four times the speed with memory watched; every warning the game printed; and the code the big update changed, read once more.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 42 | When the 737, 747, A380, E190 or CRJ100 lost an engine, the top of its cover stayed hanging under the wing: the paint only cut away what lay below a certain height, so as not to cut the wing | Everything that belongs to the engine is marked, and goes with it; `test_faces` checks it on all five |
+| 43 | The engine screen said ALL NORMAL with a wing broken and an engine gone, or with an engine switched off | It says DAMAGED or ENGINE OFF |
+| 44 | From the Mallard's seats a black disc hung in the air outside the window: the catch of the sliding window stood on the glass, 4 cm away from its frame | It sits on the frame |
+| 45 | The propeller blades of the Beaver and the Mallard looked snapped in two places. Each was made of three pieces with a different twist, which nobody saw until you could look out at them | One smooth blade |
+| 46 | The Beaver's exhaust pipe hung in the air under the belly, and the black walkways lay inside the floats, with only their corners poking out | The pipe comes out of the belly, the walkways lie on the floats |
+| 47 | The game could crash when it was closed in the same moment as a cockpit was being made ready (the lettering of the panels still waited in the way that was fixed for the dials in 1.15.0) | It no longer waits that way |
+
+Checked and fine: menus, map and screens fit in all three window sizes; a broken wing, a lost float and a missing tail are seen the same from inside as from outside; all keys in all planes; memory stays level (236 MB at the start, 237 MB at the end) and the autopilot landed every flight; the only warnings come from Godot itself when the game closes.

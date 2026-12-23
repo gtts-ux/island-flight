@@ -570,9 +570,10 @@ func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 	var h := Node3D.new(); h.position = o; var s := Shape.new(); var K := Color(0.03, 0.032, 0.036)
 	for j in blades:
 		var a := TAU * j / blades; var u := Vector3(cos(a), sin(a), 0); var v := Vector3(-sin(a), cos(a), 0)
-		for q in [[0.10, 0.45, 0.07, 0.10, K], [0.45, 0.88, 0.10, 0.075, K], [0.88, 1.0, 0.075, 0.04, Color(0.75, 0.50, 0.03)]]:
-			var c: Vector3 = v * q[2] + Vector3(0, 0, 0.05); var d: Vector3 = v * q[3] + Vector3(0, 0, 0.025)
-			for out in [-1.0, 1.0]: s.quad([u * R * q[0] - c, u * R * q[1] - d, u * R * q[1] + d, u * R * q[0] + c], q[4], Vector3(0, 0, out))
+		var at := [[0.08, 0.045, 0.060], [0.20, 0.070, 0.058], [0.35, 0.095, 0.048], [0.55, 0.100, 0.037], [0.75, 0.090, 0.028], [0.88, 0.078, 0.022], [0.965, 0.060, 0.017], [1.0, 0.026, 0.012]]          # how far out, half the width, half the depth: less and less twisted
+		for i in at.size() - 1:
+			var c: Vector3 = v * at[i][1] + Vector3(0, 0, at[i][2]); var d: Vector3 = v * at[i + 1][1] + Vector3(0, 0, at[i + 1][2])
+			for out in [-1.0, 1.0]: s.quad([u * R * at[i][0] - c, u * R * at[i + 1][0] - d, u * R * at[i + 1][0] + d, u * R * at[i][0] + c], K if i < 5 else Color(0.75, 0.50, 0.03), Vector3(0, 0, out))
 	s.lathe(Vector3.ZERO, [[0.0, -0.32], [0.09, -0.24], [0.14, -0.10], [0.15, 0.08]], 16, spin_col); h.add_child(s.node(paint))
 	var dn := prop_disc(R); h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
 
@@ -595,7 +596,7 @@ func _beaver():
 	f.loft([[-3.25, -0.02, 0.56, 0.58, 2.0], [-2.75, 0.0, 0.61, 0.62, 2.3], [-2.25, 0.0, 0.62, 0.68, 2.8], [-1.55, 0.14, 0.63, 0.90, 3.4], [-0.5, 0.16, 0.63, 0.92, 3.6], [1.4, 0.16, 0.62, 0.88, 3.4], [2.6, 0.20, 0.45, 0.62, 2.8], [4.2, 0.28, 0.20, 0.36, 2.4], [5.1, 0.32, 0.06, 0.20, 2.0], [5.15, 0.32, 0.0, 0.0, 2.0]], 32, Color.WHITE)
 	add_child(f.node(body_mat))
 	var st := Shape.new(); _radial(st, Vector3(0, -0.02, -4.05), 0.60, 1.0, Y); _prop(Vector3(0, -0.02, -4.28), 1.28, 3, W)
-	st.rod(Vector3(0.34, -0.62, -3.0), Vector3(0.40, -0.80, -2.3), 0.07, 8, Color(0.10, 0.08, 0.07))      # exhaust
+	st.rod(Vector3(0.31, -0.44, -3.0), Vector3(0.40, -0.78, -2.3), 0.07, 10, Color(0.10, 0.08, 0.07))      # exhaust, out of the belly
 	var wg := [[0.0, -0.55, 1.62, 1.12, 0.13], [6.7, -0.55, 1.62, 1.26, 0.12], [7.15, -0.42, 1.36, 1.28, 0.10], [7.3, -0.15, 0.85, 1.29, 0.08]]
 	var ht := [[0.0, 3.75, 1.35, 0.42, 0.09], [2.2, 3.95, 1.05, 0.42, 0.08], [2.42, 4.1, 0.7, 0.42, 0.07]]
 	for m in [1.0, -1.0]:
@@ -606,7 +607,7 @@ func _beaver():
 		# a float: flat deck, deep bow, a step under the middle, a thin stern. x0 puts it under its side
 		var x: float = 1.35 * m
 		st.loft([[-4.15, -1.82, 0.0, 0.0, 2.2], [-3.95, -1.85, 0.16, 0.14, 2.2], [-3.2, -1.98, 0.33, 0.30, 2.6], [-1.8, -2.04, 0.38, 0.40, 2.8], [0.10, -2.06, 0.38, 0.42, 2.8], [0.16, -1.98, 0.37, 0.33, 2.8], [1.6, -1.94, 0.30, 0.27, 2.6], [2.9, -1.86, 0.15, 0.16, 2.4], [3.25, -1.82, 0.0, 0.0, 2.2]], 20, W, 3, x)
-		st.box(Transform3D(Basis.IDENTITY, Vector3(x, -1.70, -1.3)), Vector3(0.34, 0.03, 3.4), Color(0.05, 0.05, 0.055))      # the walkway on the deck
+		st.box(Transform3D(Basis.IDENTITY, Vector3(x, -1.643, -0.95)), Vector3(0.28, 0.03, 1.95), Color(0.05, 0.05, 0.055))      # the walkway on the deck
 		st.box(Transform3D(Basis.IDENTITY, Vector3(x, -2.05, 3.22)), Vector3(0.03, 0.42, 0.26), M)      # water rudder
 		for z in [[-1.7, -2.0], [0.55, 0.95]]:
 			st.rod(Vector3(0.50 * m, -0.66, z[0]), Vector3(x, -1.68, z[1]), 0.045, 8, M); st.rod(Vector3(0.50 * m, -0.66, z[0]), Vector3(-x, -1.70, z[1]), 0.014, 6, M)

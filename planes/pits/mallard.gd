@@ -27,8 +27,8 @@ func _shell():
 		var slide_top := _side(s, -0.325, 0.275, 0.36); var slide_low := _side(s, -0.395, -0.255, 0.36)
 		window([base, mid0, mid1, top], W); shade(base, top, 0.022)
 		window([slide_low, base, top, slide_top], {col = FRAME, w = 0.024, r = 0.08, d = 0.016}); shade(slide_low, slide_top, 0.030)
-		# the runner and the catch of the sliding window
-		pipe([_side(s, -0.384, -0.262, -0.52), _side(s, -0.384, -0.262, 0.34)], 0.006, STEEL); var k := _side(s, -0.368, -0.070, 0.315); st.rod(k, k + Vector3(s * 0.022, 0, -0.012), 0.007, 8, STEEL); st.pillow(Transform3D(Basis(), k + Vector3(s * 0.026, 0, -0.014)), Vector3(0.018, 0.045, 0.018), BLACK, 0.8)
+		# the runner of the sliding window, and its catch on the frame
+		pipe([_side(s, -0.384, -0.262, -0.52), _side(s, -0.384, -0.262, 0.34)], 0.006, STEEL); var k := _side(s, -0.362, -0.070, 0.352); st.pillow(Transform3D(Basis(), k), Vector3(0.008, 0.075, 0.020), STEEL, 0.4); st.rod(k, k + Vector3(s * 0.022, 0, -0.012), 0.007, 8, STEEL); st.pillow(Transform3D(Basis(), k + Vector3(s * 0.026, 0, -0.014)), Vector3(0.018, 0.045, 0.018), BLACK, 0.8)
 		var g := func(y: float, z: float, x: float) -> Vector3: return _side(s, x - 0.005, y, z)
 		st.quad([g.call(0.180, 0.44, -0.347), g.call(0.230, 0.39, -0.340), g.call(0.255, 0.44, -0.332), g.call(0.230, 0.50, -0.340)], LINING, Vector3(s, 0, 0))
 		# the little window over the shoulder
