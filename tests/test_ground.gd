@@ -15,12 +15,13 @@ func _ready():
 		for k in Ground.parked(i):
 			var s: Dictionary = Specs.ALL[k[0]]; var t: Transform3D = (k[1] as Transform3D).translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
 			Map.add_box(t, BOX[k[0]]); standing.append([i, k[0], t])
-	var a := Array(OS.get_cmdline_user_args()); var parts := a.filter(func(x): return x in ["gate", "life", "crash"]); if parts.is_empty(): parts = ["gate", "life", "crash"]
+	var a := Array(OS.get_cmdline_user_args()); var parts := a.filter(func(x): return x in ["gate", "life", "crash", "traffic"]); if parts.is_empty(): parts = ["gate", "life", "crash", "traffic"]
 	var planes := a.filter(func(x): return Ground.NOSE.has(x)); if planes.is_empty(): planes = Ground.NOSE.keys()
 	var places := a.filter(func(x): return x.begins_with("p")).map(func(x): return int(x.substr(1))); if places.is_empty(): places = [0, 1, 2, 3, 4, 5]
 	if "gate" in parts: _gates(planes, places)
 	if "life" in parts: _life(places)
 	if "crash" in parts: _crashes()
+	if "traffic" in parts: _traffic()
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
 func plane(id: String) -> FlightModel:
@@ -170,6 +171,28 @@ func _life(places: Array):
 		u += 8.0 * DT; put(f, Map.BIG, Vector2(u, -180), Vector2(1, 0), 8.0)
 		var a := Time.get_ticks_usec(); g.step(DT, f); us += Time.get_ticks_usec() - a
 	ok(us / 7200.0 < 150.0, "a step costs %.3f ms on average" % (us / 7200.0 / 1000.0))
+
+## Another jet taxies past while we are pushed back at Verdant Bay. It comes from farther or nearer, so one of them arrives just then.
+func _traffic():
+	var blind := 0; var waits := 0
+	for from in [200.0, 350.0, 500.0, 650.0, 800.0, 1000.0]:
+		for sees in [false, true]:
+			var f := plane("b737"); var at := Ground.gate(0, "b737", f.rest_height()); f.place(at[0], at[1]); var g := Ground.new(); g.reset(f, "b737", true)
+			var tr := Traffic.new(3); tr.reset(0, 1); var j = tr.all[0]; tr.all.clear(); tr.all.append(j); tr._taxi(j, from); tr._place(j, 0.0)
+			if sees: g.others = tr
+			g.press(); var hits := 0; var said := false; var t := 0.0; var close := 1e9; var late := 0; var waited := 0.0
+			while t < 200.0 and (t < 100.0 or g.state != "") and f.crashed == "":
+				f.step(DT); g.step(DT, f); tr.update(DT, f.pos, f.vel); var n := tr.meet(f).size(); t += DT
+				if g.state != "": hits += n
+				else: late += n
+				close = minf(close, f.pos.distance_to(j.pos))
+				if g.events.any(func(e): return e.t == "say" and e.text.begins_with("Wait: a plane")): said = true
+				g.events.clear()
+			if not sees: blind += int(hits + late > 0); continue
+			if late: print("    NOTE from %.0f m: it runs into us AFTER the tug has left (traffic.gd stops too late for a plane standing on the taxiway)" % from)
+			waits += int(said)
+			ok(hits == 0 and g.state == "" and f.crashed == "", "a jet from %.0f m: no touch while we are pushed (middles %.0f m apart at least)%s" % [from, close, ", the tug waited" if said else ""])
+	ok(blind > 0 and waits > 0, "it matters: a tug that does not look hits %d of them, ours waited %d times" % [blind, waits])
 
 func _crashes():
 	var sea := Vector3.INF

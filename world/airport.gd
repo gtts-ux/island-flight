@@ -75,7 +75,7 @@ func setup(i: int, bmat: Material):
 		for q in [-1.0, 1.0]: _cone(k[0] + q * (spec.b * 0.5 + 1.5), k[2] + spec.body[3].z); _cone(k[0] + q * 6.0, k[2] - 6.0)
 	_stop_line(Ground.GATE_U, Ground.NOSE_V)
 	# apron light masts
-	for k in 9: whole("mast", -400 + k * 100.0 + 20, -484, Vector3(0.8, 22, 0.8)); mb.cyl(p(-400 + k * 100.0 + 20, -484), 0.35, 0.2, 22, 5, Color(0.4, 0.4, 0.42)); mb.done()
+	for q in masts(i): whole("mast", q.x, q.y, Vector3(0.8, 22, 0.8)); mb.cyl(p(q.x, q.y), 0.35, 0.2, 22, 5, Color(0.4, 0.4, 0.42)); mb.done()
 	var m := mb.build(bmat); m.visibility_range_end = 14000; add_child(m)
 	_lights()
 
@@ -116,7 +116,7 @@ func _hub(bmat: Material):
 		_stop_bar(at.x + k[2] * n, at.y)
 		for q in [-1.0, 1.0]: _cone(at.x - k[2] * spec.body[3].z, at.y + q * (spec.b * 0.5 + 1.5))
 	_stop_bar(-90.0, -500.0)
-	for k in 12: whole("mast", -1210 + k * 220.0, -736, Vector3(0.8, 28, 0.8)); mb.cyl(p(-1210 + k * 220.0, -736), 0.4, 0.25, 28, 5, Color(0.4, 0.4, 0.42)); mb.done()
+	for q in masts(Map.BIG): whole("mast", q.x, q.y, Vector3(0.8, 28, 0.8)); mb.cyl(p(q.x, q.y), 0.4, 0.25, 28, 5, Color(0.4, 0.4, 0.42)); mb.done()
 	var m := mb.build(bmat); m.visibility_range_end = 20000; add_child(m)
 	_lights()
 const PIERS := [-360.0, -120.0, 120.0, 360.0]; const STANDS := [-500.0, -575.0, -650.0]
@@ -136,6 +136,13 @@ func _camp(bmat: Material):
 	var m := mb.build(bmat); m.visibility_range_end = 9000; add_child(m)
 	_lights()
 
+## Where the light masts stand, [along the runway, beside it]: the airport builds them, the ground crew's view lights what is near.
+static func masts(i: int) -> Array:
+	var out := []
+	if i == Map.BIG: for k in 12: out.append(Vector2(-1210.0 + k * 220.0, -736))
+	elif i == Map.ICE: for k in 4: out.append(Vector2(-590.0 + 46.0 * k, -182))
+	else: for k in 9: out.append(Vector2(-380.0 + k * 100.0, -484))
+	return out
 ## A red hall with a hose tower, and a forecourt where the trucks wait.
 func _fire_station(u: float, v: float, deep: float, h: float, front: float, far: float):
 	var red := Color(0.42, 0.10, 0.07)
