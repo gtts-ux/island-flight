@@ -2,10 +2,16 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, towns and a big city in which every building can break, airports where buses, fuel trucks and people are at work, an aircraft carrier, rain and storms, day and night, thirteen missions, and rescue flights to fires and to a president lost at sea.
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
+![A tower after a crash: ruins stay for seven minutes](docs/ruins.jpg)
+![Dropping water on a forest fire](docs/fire.jpg)
+![Picking up the president at sea](docs/president.jpg)
+![At the gate, ready for the tug](docs/gate.jpg)
+![Fire trucks at a wreck](docs/firetrucks.jpg)
+![The village of Frostpeak](docs/village.jpg)
 ![The three runways of Meridian City](docs/runways.jpg)
 ![Concorde](docs/concorde.jpg)
 ![Concorde with its afterburners on](docs/concorde_air.jpg)
@@ -86,7 +92,7 @@ In the air the autopilot takes over and lands by itself if you are still walking
 The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
 ## Missions
-Ten jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
+Thirteen jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
 The speed record gives its stars for time only. The autopilot may fly, but the landing star needs your own landing.
 
 ## Modes
@@ -104,6 +110,11 @@ When there is something to do, a green button says so: click it or press U.
 - *Refuelling:* stay in the box under the tanker's tail for 60 seconds.
 - *The lost plane:* find an airliner that lost its instruments in the rain, and lead it home.
 
+**Rescue.** For the two seaplanes: choose the Mallard or the Beaver on the button.
+- *Forest fire:* the forest of Stonehaven burns. Skim the sea to fill the tank, fly to the smoke and drop the water with U or the green button. A full tank makes the plane heavier. The fire spreads with the wind, and stops at wet and burnt ground.
+- *Save the town:* the same with more wind, and the fire runs towards the houses.
+- *The president at sea:* the president's 747 lies half sunk in the ocean, and you only know roughly where. Look for the orange smoke, land near the raft and stop. The raft comes to you; then fly the president to Meridian City.
+
 ## Weather
 With Random in the menu every island draws its own weather for each flight: 50% clear, 25% windy, 15% rain, 5% storm and 5% tornado. Clear, Windy, Rain and Storm set the weather of your own flight, and P changes it in the air, over about 20 seconds.
 A storm has lightning, thunder and strong bumps. The bumps alone never break the plane, and the autopilot can land in them. Above the clouds it is dry and calmer.
@@ -116,6 +127,15 @@ They are solid. Clip one with a wing and both planes lose that part; hit it head
 The DHC-2 Beaver (one propeller, on floats) and the Grumman Mallard (two propellers, a flying boat) use runways and the sea. Choose "On water" as the start.
 Wheels down for the runway, wheels up for the water. In Easy, wheels down on the water only slow you down; in Realistic the plane flips over. Take-off needs about 500 to 800 m of water: full throttle, keep it straight, lift off at the cyan mark.
 On the water, steer with Q and E. To get ashore, lower the wheels while floating and drive slowly up a beach.
+
+## Life at the airport
+Fuel trucks, buses, baggage trains and people are at work at the airport you are at. They stop for your plane, and they are not solid.
+Airliners can start "At the gate": people board, then press U or the green button and the tug pushes you back. When it lets go, taxi to the runway yourself. Throttle does nothing while the tug holds the plane.
+Crash on or near an airport and fire trucks with blue lights drive to the wreck.
+
+## Ruins and wrecks
+Every building can break, except the carrier. A house is flattened; flats and offices lose the part above the hit. A small plane burns a hole into a tower, a big fast one takes its top off. Other planes that fall on a building break it too.
+Ruins and your own wrecks stay for 7 minutes of playing time, also after Try again, with another plane and in the menu. Pause stops that clock. Old wrecks are not solid.
 
 ## Replay
 The last 60 seconds are always recorded. Open the replay from the pause, crash or mission screen, or press L after landing. Drag the bar to move in time. Closing it takes you back to the same moment.
@@ -142,7 +162,9 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 
 ## Places
 Meridian City is the big island in the middle, twice as wide as the others. The city stands in the middle, its airport by the south beach has three runways side by side (09L, 09C and 09R), a long terminal with four piers, and main roads into town.
+The city has a centre of towers with squares and shops, an old town with a church, flats round courtyards, houses with gardens, factories by the main road, a stadium, a hospital and a station, and thins out into farms.
 Around it lie Verdant Bay and Stonehaven in the north, and Coral Atoll and Frostpeak in the south. The carrier is about 7 km off Meridian's south beach.
+Every island with green on it has a place where people live, with a road to its airport: a small town with a square and a harbour on Verdant Bay, a fishing town on Stonehaven, beach houses on Coral Atoll and a mountain village on Frostpeak.
 Land on any of the three runways: the pink diamonds follow the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
 Pick From and To in the menu, or click a place on its map. In the air, N or the DEST button picks the next destination.
 
@@ -199,6 +221,8 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 - `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `world/city.gd` builds Meridian City, its street lamps and the cars on its roads
+- `world/buildings.gd` numbers every building, `world/ruins.gd` breaks them, `world/wrecks.gd` keeps old crashes, `world/fires.gd` makes all fire and smoke
+- `sim/ground.gd` and `world/ground_view.gd` are the life at the airports
 - `sim/activity.gd` is the base of every mode, `sim/modes.gd` lists them
 - `tools/bake.cpp` makes the islands and sounds in `baked/`. `bake baked e` makes only the big island, `bake baked voices` only the engine sounds
 - `tools/bake_pits.tscn` works out how much light reaches every place in the cockpits, `tools/pack_cockpit.gd` packs their textures
@@ -245,7 +269,11 @@ godot --headless --path . res://tests/test_flight.tscn -- lanes      # also: tax
 godot --headless --path . res://tests/test_flight.tscn -- damage     # wing tips in the sea, broken wings, belly landings, ditching, torn-off engines
 godot --path . -- --damage /tmp      # every plane with a broken wing and a lost engine, pieces falling
 godot --headless --path . res://tests/test_flight.tscn -- water      # seaplanes: floating, take-off, landing, beaches
-godot --headless --path . res://tests/test_modes.tscn -- race      # also: emergency, convoy: every mode flown to its end
+godot --headless --path . res://tests/test_modes.tscn -- race      # also: emergency, convoy, rescue: every mode flown to its end
+godot --headless --path . res://tests/test_ruins.tscn      # every kind of building breaks, and wrecks stay 7 minutes
+godot --headless --path . res://tests/test_ground.tscn     # vehicles, gates, the tug and the fire trucks
+godot --path . -- --stay           # wrecks, ruins, gates and rescue missions in the real game
+godot --path . -- --cam /tmp name:e:0,300,900:0,40,0:Midday   # pictures from anywhere, see tests/cam.gd
 godot --path . -- --modes /tmp       # every mode started in the real game, with pictures
 godot --path . -- --iceisland /tmp   # the ice island from eight places
 godot --path . -- --water /tmp beaver      # a seaplane in the real game, with pictures

@@ -4,9 +4,10 @@ var bad := 0; const DT := 1.0 / 20.0
 func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
-	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "places", "air", "island", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
-		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
+	var a := OS.get_cmdline_user_args(); var ran := 0
+	for t in ["clock", "places", "air", "island", "routes", "towns", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
+		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): ran += 1; print(t.capitalize()); await call("_" + t)
+	ok(ran > 0, "there is a part of that name")
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
 ## A flight that starts in the air has free sky ahead, on every route.
@@ -106,6 +107,81 @@ func _gear():
 		ok(out.is_empty(), "%s: the folded gear does not come out of the top of the plane%s" % [Specs.ALL[id].title, "" if out.is_empty() else ", but wheels do at " + ", ".join(out)]); body.free()
 
 
+## Every town is a place that works: a road to its airport, buildings beside its streets and not on them or in each other, on the ground.
+func _towns():
+	Buildings.forget(); Map.grid.clear(); var world = load("res://tests/stub.gd").new(); add_child(world); var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader")
+	var t0 := Time.get_ticks_msec()
+	for i in Map.LINES:
+		if i == Map.BIG: City.new().setup(world, i, paint)
+		else: Town.build(world, i, paint)
+	print("    all five towns built in %d ms" % (Time.get_ticks_msec() - t0))
+	for i in Map.LINES:
+		var m: Dictionary = Map.ISLANDS[i]; var town: Vector2 = m.town; var seen := []; var todo := []
+		for r in Map.ROADS[i]:          # walk the roads from the town until one comes to the car park behind the terminal
+			for e in [Vector2(r[0], r[1]), Vector2(r[2], r[3])]:
+				if ((e - town) / (m.town_half as Vector2)).length() < 1.3: todo.append(e)
+		var parks := [-620.0, 0.0, 620.0] if i == Map.BIG else [0.0]; var v := -1010.0 if i == Map.BIG else -600.0; var half := Vector2(63, 115) if i == Map.BIG else Vector2(95, 31)
+		var nearest := 1e9
+		while todo.size():
+			var p: Vector2 = todo.pop_back()
+			if p in seen: continue
+			seen.append(p)
+			for r in Map.ROADS[i]:
+				var a := Vector2(r[0], r[1]); var z := Vector2(r[2], r[3])
+				if Geometry2D.get_closest_point_to_segment(p, a, z).distance_to(p) > 30.0: continue
+				todo.append_array([a, z])
+				for k in int(a.distance_to(z) / 10.0) + 2:
+					var w: Vector2 = a.move_toward(z, k * 10.0) + m.center; var l := Map.to_local(i, w.x, w.y)
+					for u in parks: nearest = minf(nearest, Vector2(maxf(absf(l.x - u) - half.x, 0.0), maxf(absf(l.y - v) - half.y, 0.0)).length())
+		ok(nearest < 80.0, "%s: a road goes from the town to the airport's car park (ends %.0f m from it)" % [m.name, nearest])
+		var from: int = Town.ranges[i][0]; var to: int = Town.ranges[i][1]; var road := 0; var wet := 0; var paved := 0; var air := 0; var deep := 0; var bare := 0; var inside := 0; var cells := {}; var where := []
+		for id in range(from, to):
+			var o := Buildings.of(id); var x := Vector2(o.xf.basis.x.x, o.xf.basis.x.z).normalized(); var at := Vector2(o.xf.origin.x, o.xf.origin.z); var me := [at, x, Vector2(-x.y, x.x), o.size.x * 0.5 - 0.15, o.size.z * 0.5 - 0.15]
+			bare += int(o.boxes.is_empty())
+			for k in [1, 2, 3, 4, 0]:
+				var q: Vector2 = at + (me[1] as Vector2) * me[3] * [0, 1, -1, 1, -1][k] + (me[2] as Vector2) * me[4] * [0, 1, 1, -1, -1][k]; var g := Map.height(q.x, q.y)
+				var on := Map.verge(q.x, q.y) < 0.0
+				if i == Map.BIG:
+					var tp: Vector2 = q - m.center - town; var gx := floori(tp.x / City.BX); var gz := floori(tp.y / City.BZ); var f := City.streets(gx, gz)
+					for side in 4:
+						if not f & (1 << side): continue
+						var line: int = gx + int(side == 1) if side < 2 else gz + int(side == 3)
+						var far: float = absf(tp.x - line * City.BX) if side < 2 else absf(tp.y - line * City.BZ)
+						on = on or far < (7.0 if (City.line_x(line) if side < 2 else City.line_z(line)) else 3.2)
+				else: on = on or Town.lane_dist(i, q - m.center) < Town.LANE
+				road += int(on); wet += int(g < 0.2); paved += int(Map.on_pavement(q.x, q.y))
+				if k != 0: air += int(o.xf.origin.y > g + 0.3); deep += int(o.xf.origin.y < g - 6.0)
+				if (on or g < 0.2) and where.size() < 3: where.append("%s at %s" % [o.kind, Vector2i(q - m.center - (town if i == Map.BIG else Vector2.ZERO))])
+			var c := Vector2i(floori(at.x / 150.0), floori(at.y / 150.0))
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					for other in cells.get(c + Vector2i(dx, dy), []):
+						if Town.overlap(me, other):
+							inside += 1
+							if where.size() < 3: where.append("two at %s" % Vector2i(at - m.center - (town if i == Map.BIG else Vector2.ZERO)))
+			cells.get_or_add(c, []).append(me)
+		var least: int = [70, 35, 20, 30, 2000][i]
+		ok(to - from >= least, "%s: %d buildings (at least %d)" % [m.name, to - from, least])
+		ok(road == 0 and wet == 0 and paved == 0, "%s: %d corners on a road, %d in the sea, %d on a runway or taxiway %s" % [m.name, road, wet, paved, where])
+		ok(air == 0 and deep == 0, "%s: %d corners in the air, %d buried deeper than 6 m" % [m.name, air, deep])
+		ok(inside == 0 and bare == 0, "%s: %d pairs of buildings inside each other, %d without a hit box %s" % [m.name, inside, bare, where])
+	_landmarks()
+	world.free(); Map.grid.clear(); Buildings.forget()
+
+## The places a pilot knows from the air each break as one thing: a number, the right kind, and hit boxes that reach over it.
+func _landmarks():
+	var want := {stadium = "hall", cathedral = "hall", station = "hall", townhall = "hall", museum = "hall", hospital = "office", church0 = "hall", church1 = "hall", church3 = "hall", townhall0 = "hall", lighthouse = "tower", hotel = "flat"}
+	var marks := City.marks.merged(Town.marks); var wrong := []
+	for name in want:
+		var o := Buildings.of(marks.get(name, 0))
+		if o == null: wrong.append("%s has no number" % name); continue
+		var box := AABB(); var first := true
+		for b in o.boxes:
+			var t: Transform3D = (b[0] as Transform3D).affine_inverse(); var h: Vector3 = b[1]; var one: AABB = (o.xf.affine_inverse() * t) * AABB(-h, h * 2.0)
+			box = one if first else box.merge(one); first = false
+		if o.kind != want[name] or o.boxes.is_empty() or box.size.x < o.size.x * 0.75 or box.size.z < o.size.z * 0.75 or box.end.y < o.size.y * 0.7: wrong.append("%s: %s, boxes %s for %s" % [name, o.kind, box.size.round(), o.size.round()])
+	ok(wrong.is_empty(), "%d landmarks each have a number, a kind and hit boxes that cover them %s" % [want.size(), wrong])
+
 ## The big airport has to be flat and paved, and nothing may stand in the way.
 func _island():
 	var B := Map.BIG; var e: float = Map.ISLANDS[B].elev; var worst := 0.0; var gaps := 0; var hits := 0; var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader"); City.new().setup(load("res://tests/stub.gd").new(), B, paint)
@@ -120,7 +196,7 @@ func _island():
 		var lane := Map.lane(B, v); var on_rwy := absf(u) < 1560.0 and absf(v - lane) < 26.0; var on_link := absf(v) < 760.0 and v > 0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].any(func(c): return absf(u - c) < 11.0)
 		if not on_rwy and not on_link and v > 40 and absf(v - lane) > 45.0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].all(func(c): return absf(u - c) > 22.0): var p := Map.to_world(B, u, v); grass += int(Map.on_pavement(p.x, p.z))
 	ok(grass == 0, "grass between the runways is grass: %d places roll like tarmac" % grass); var road := 0; var wet := 0; var steep := 0.0
-	for r in Map.ROADS:
+	for r in Map.ROADS[Map.BIG]:
 		var a: Vector2 = Map.ISLANDS[B].center + Vector2(r[0], r[1]); var z: Vector2 = Map.ISLANDS[B].center + Vector2(r[2], r[3]); var last := INF
 		for k in int(a.distance_to(z) / 10.0): var q := a.move_toward(z, k * 10.0); var h := Map.height(q.x, q.y); road += int(Map.hits_building(Vector3(q.x, h + 2, q.y))); wet += int(h < 1.0); steep = maxf(steep, absf(h - last) / 10.0 if last != INF else 0.0); last = h
 	ok(road == 0 and wet == 0 and steep < 0.2, "main roads: %d buildings on them, %d places under water, steepest %.0f%%" % [road, wet, steep * 100]); ok(City.tops.size() >= 50 and City.tops.all(func(t): return t[1] < 260.0), "%d tall towers, the highest %.0f m" % [City.tops.size(), City.tops.map(func(t): return t[1]).max()])
@@ -131,13 +207,18 @@ func _island():
 	var low := 1e9
 	for x in range(400, 12000, 50): for v in [-200.0, 0.0, 200.0]: var p := Map.to_world(Map.SHIP, -x, v); low = minf(low, Map.ISLANDS[Map.SHIP].elev + x * tan(Map.glide(Map.SHIP)) - maxf(Map.height(p.x, p.z), 0.0))
 	ok(low > 20.0 and Map.on_deck(Map.ISLANDS[Map.SHIP].center.x, Map.ISLANDS[Map.SHIP].center.y), "the way to the ship is clear, at least %.0f m" % low)
-	# flying out of or into the big airport, nobody may skim the towers
+## Flying out of or into the big airport, nobody may skim the towers. A long one: "-- routes part=1/4" flies every fourth of them.
+func _routes():
+	var B := Map.BIG; var k := 0; var of := 1; var n := 0
+	for x in OS.get_cmdline_user_args(): if x.begins_with("part="): k = int(x.substr(5).get_slice("/", 0)) - 1; of = int(x.get_slice("/", 1))
+	if City.tops.is_empty(): var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader"); City.new().setup(load("res://tests/stub.gd").new(), B, paint)
 	var over := func(p: Vector3) -> float:
 		var m := 1e9
 		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
 		return m
 	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2", "beaver", "mallard"]:
 		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
+			n += 1; if n % of != k: continue
 			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
 			while t < 900.0 and f.crashed == "" and p.phase != "done": p.update(1.0 / 60.0); f.step(1.0 / 60.0); t += 1.0 / 60.0; close = minf(close, over.call(f.pos))

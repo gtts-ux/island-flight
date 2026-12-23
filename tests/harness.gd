@@ -7,6 +7,8 @@ func _ready():
 	await get_tree().create_timer(1.0).timeout
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
+	elif a[0] == "--stay": var t = load("res://tests/stay_test.gd").new(); t.main = main; t.h = self; add_child(t); await t.run(Array(a.slice(1)))
+	elif a[0] == "--cam": var t = load("res://tests/cam.gd").new(); t.main = main; t.h = self; add_child(t); await t.run(a[1], Array(a.slice(2)))
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--ground": await ground(a[1], a[2])
@@ -74,7 +76,7 @@ func _ready():
 		elif a[0] == "--parked": await t.parked(a[1])
 		elif a[0] == "--edges": await t.edges(a[1], a[2])
 		elif a[0] == "--views": await t.views(a[1], a[2] if a.size() > 2 else "")
-		else: await t.run(a[1].split(","), a[2].split(",") if a.size() > 2 and a[2] != "all" else t.SCENES.keys(), float(a[3]) if a.size() > 3 else 12.0, "fixed" in a)
+		else: await t.run(a[1].split(","), t.NEW if a.size() > 2 and a[2] == "new" else a[2].split(",") if a.size() > 2 and a[2] != "all" else t.SCENES.keys(), float(a[3]) if a.size() > 3 else 12.0, "fixed" in a)
 	get_tree().quit()
 func snap(p: String):
 	await RenderingServer.frame_post_draw

@@ -8,11 +8,12 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	Settings.path = "user://test_modes.cfg"; Settings.d = Settings.DEFAULTS.duplicate(); Activity.path = "user://activities_test.cfg"; DirAccess.remove_absolute(ProjectSettings.globalize_path(Activity.path)); Activity.load_saved()
-	var a := OS.get_cmdline_user_args()
+	var a := OS.get_cmdline_user_args(); var ran := 0
 	for n in DirAccess.get_files_at("res://tests"):
 		if not n.begins_with("mode_") or not n.ends_with(".gd"): continue
 		var nm := n.trim_prefix("mode_").trim_suffix(".gd")
-		if a.is_empty() or a[0] == "" or nm in a: print(nm.capitalize()); await load("res://tests/" + n).new().run(self)
+		if a.is_empty() or a[0] == "" or nm in a: ran += 1; print(nm.capitalize()); await load("res://tests/" + n).new().run(self)
+	ok(ran > 0, "there is a test of that name")
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 ## A plane the way main.gd sets it up: [FlightModel, Assist]. w: as from wants().
 func plane(w: Dictionary, easy := true) -> Array:

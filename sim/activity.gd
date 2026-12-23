@@ -9,7 +9,8 @@ extends RefCounted
 var id := ""; var choice := ""   # which entry of list(), and which of its buttons
 var f: FlightModel; var tr: Traffic; var rng := RandomNumberGenerator.new()
 var t := 0.0; var over := false; var won := false; var why := ""; var count := 0; var notes := []      # like Missions. count: stars 0..3, notes: [text, reached]
-var events := []                 # {t = "say", text, secs} | {t = "sound", n, db, pitch} (a name in Sound.ONCE) | {t = "shake", k}: read and cleared by the game after every step
+var events := []                 # {t = "say", text, secs} | {t = "sound", n, db, pitch} (a name in Sound.ONCE) | {t = "shake", k} | {t = "burn", id} (a building burns down): read and cleared by the game after every step
+var fires: Fires; var ruins: Ruins          # the game's fire and smoke, and its broken buildings. null in tests without a window
 
 ## The tab's name.
 static func tab() -> String: return ""
@@ -67,5 +68,7 @@ static func keep(k: String, n: int, b := -1.0):
 	var c := ConfigFile.new(); for x in stars: c.set_value("stars", x, stars[x])
 	for x in best: c.set_value("best", x, best[x])
 	c.save(path)
+## Gives Warm what scene() will show, so the first flight does not stop the picture. Called once, while the menu is up.
+static func warm_up(_w: Warm): pass
 ## The same thing once more, from the start.
 func again() -> Activity: var a: Activity = get_script().new(); a.id = id; a.choice = choice; return a

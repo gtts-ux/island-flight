@@ -37,11 +37,11 @@ func build():
 		add_child(t); t.setup(i); terrains.append(t)
 	_build_ocean(); _build_clouds(); _build_deck()
 	var bmat := ShaderMaterial.new(); bmat.shader = load("res://world/building.gdshader"); bmat.set_shader_parameter("noise_tex", noise)
-	var AP = load("res://world/airport.gd")
+	var AP = load("res://world/airport.gd"); Buildings.forget()
 	for i in Map.LAND:
 		var a = AP.new(); add_child(a); a.setup(i, bmat); airports.append(a)
 		if i == Map.BIG: City.new().setup(self, i, bmat)
-		else: AP.town(self, i, bmat)
+		else: Town.build(self, i, bmat)
 		var sc = load("res://world/scatter.gd").new(); add_child(sc); sc.setup(i); forests.append(sc)
 	Ice.new().setup(self)
 	var ship = load("res://world/carrier.gd").new(); add_child(ship); ship.setup(bmat, noise)

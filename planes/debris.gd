@@ -1,8 +1,8 @@
 class_name Debris
 extends Node3D
 # A piece that came off the plane: a copy of the plane's own meshes, painted with the other half of the cut so only the piece shows.
-# It tumbles and falls, splashes into the sea or bounces on land, lies down flat, and goes after some seconds.
-# A piece of a crashed plane stays until the next flight (stay).
+# It tumbles and falls, splashes into the sea or bounces on land, lies down flat, and then costs nothing more. It goes after Wrecks.STAY seconds.
+# The next flight hands it to Wrecks. A piece of a crashed plane is marked (stay): the replay hides those.
 signal splash(at: Vector3, power: float)
 var vel := Vector3.ZERO; var spin := Vector3.ZERO; var age := 0.0; var ground: Callable
 var stay := false                # never goes by itself
@@ -50,7 +50,19 @@ func _paint():
 
 func _process(dt: float):
 	age += dt
-	if age > DamageLevel.cfg().life and not stay: queue_free(); return       # pieces stay longer at higher crash detail
+	if age > Wrecks.STAY and not stay: queue_free(); return
+	var down := _step(dt); _paint()
+	if down and age > 3.0 and vel.length() < 0.25 and spin.length() < 0.1: set_process(false)          # at rest
+	elif _wet and position.y < -30.0: queue_free()          # gone into the deep
+## Where it will come to lie: the rest of the way at once, when the next flight begins while it still falls.
+func rest():
+	var was := _wet; _wet = true          # no splash for what nobody watches
+	for i in 2500:
+		age += 0.1
+		if _step(0.1) and vel.length() < 0.6 or position.y < -30.0: break
+	_wet = was or position.y < 0.0; vel = Vector3.ZERO; spin = Vector3.ZERO; _paint()
+## One step of the fall. True: it lies on the ground.
+func _step(dt: float) -> bool:
 	vel.y -= 9.8 * dt; vel *= 1.0 - 0.12 * dt
 	var p := position + vel * dt
 	var g: float = ground.call(p.x, p.z); var down := false
@@ -67,4 +79,4 @@ func _process(dt: float):
 	if spin.length() > 0.001: b = Basis(spin.normalized(), spin.length() * dt) * b
 	if down: b = DamageLevel.settle(b, ground, p, dt)
 	transform = Transform3D(b.orthonormalized(), p)
-	_paint()
+	return down

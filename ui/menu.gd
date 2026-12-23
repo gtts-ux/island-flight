@@ -58,7 +58,7 @@ func _main():
 	for k in Specs.ALL: _plane_row(l, k, g)
 	if s.get("liv", false): v.add_child(Kit.label("Paint", 14, Kit.DIM)); v.add_child(Kit.choice(Livery.ORDER, Settings.d.livery, func(x): Settings.put("livery", x); preview.emit(), Livery.ORDER.map(func(k): return {"plain": "Plain", "american": "American", "ryanair": "Ryanair", "emirates": "Emirates", "lot": "LOT"}[k])))
 	var bl := Kit.label(_about(s), 15, Kit.DIM); bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(372, 40); v.add_child(bl)
-	var sea: bool = s.has("float"); _pick(v, "Start", "start", ["Runway", "Approach", "Air"] + (["Water"] if sea else []), ["Takeoff", "Landing", "In the air"] + (["On water"] if sea else []))
+	var sea: bool = s.has("float"); var gate := not Ground.gate(Settings.d.airport, Settings.d.plane, 0.0).is_empty(); _pick(v, "Start", "start", ["Runway", "Approach", "Air"] + (["Water"] if sea else []) + (["Gate"] if gate else []), ["Takeoff", "Landing", "In the air"] + (["On water"] if sea else []) + (["At the gate"] if gate else []))
 	_pick(v, "Time", "tod", ["Morning", "Midday", "Sunset", "Night"])
 	_pick(v, "Weather", "weather", ["Random", "Clear", "Wind", "Rain", "Storm"], ["Random", "Clear", "Windy", "Rain", "Storm"], true)
 	_pick(v, "Flying", "easy", [true, false], ["Easy", "Realistic"], true)

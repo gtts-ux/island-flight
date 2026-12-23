@@ -8,13 +8,13 @@ const ICE := 5                       # the glacier island: one short runway of i
 const SHIP := 6
 const ISLANDS := [
 	{id = "a", name = "Verdant Bay", code = "VRB", center = Vector2(-11000, 0), rwy = Vector2(0, 2200), hdg = 90.0, elev = 14.0,
-		town = Vector2(-2300, 200), town_half = Vector2(520, 330), rock = Color(0.36, 0.33, 0.29), grass = Color(0.125, 0.158, 0.06), num = [9, 27]},
+		town = Vector2(-2300, 200), town_half = Vector2(520, 330), ports = [[-4470, 1565, 140.0]], rock = Color(0.36, 0.33, 0.29), grass = Color(0.125, 0.158, 0.06), num = [9, 27]},
 	{id = "b", name = "Stonehaven", code = "STH", center = Vector2(11000, -2000), rwy = Vector2(-2500, 2750), hdg = 135.0, elev = 12.0,
-		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.40, 0.37, 0.34), grass = Color(0.155, 0.158, 0.07), num = [13, 31]},
+		town = Vector2(-150, 4350), town_half = Vector2(330, 270), ports = [[-500, 5135, 170.0]], rock = Color(0.40, 0.37, 0.34), grass = Color(0.155, 0.158, 0.07), num = [13, 31]},
 	{id = "c", name = "Coral Atoll", code = "CRL", center = Vector2(-34000, 46000), rwy = Vector2(0, 1500), hdg = 60.0, elev = 6.0, palms = true, sand = 3.4,
-		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.42, 0.38, 0.31), grass = Color(0.115, 0.175, 0.055), num = [6, 24]},
+		town = Vector2(1650, -40), town_half = Vector2(290, 240), ports = [[1640, -430, 110.0], [1540, -420, 90.0], [1740, -370, 90.0]], rock = Color(0.42, 0.38, 0.31), grass = Color(0.115, 0.175, 0.055), num = [6, 24]},
 	{id = "d", name = "Frostpeak", code = "FRP", center = Vector2(38000, 46000), rwy = Vector2.ZERO, hdg = 20.0, elev = 22.0, snow = 150.0,
-		town = Vector2.ZERO, town_half = Vector2.ZERO, rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
+		town = Vector2(-1450, 2450), town_half = Vector2(300, 250), ports = [[-1680, 2352, 50.0], [-1760, 2337, 50.0], [-1840, 2322, 50.0], [-1920, 2307, 50.0], [-2000, 2292, 50.0], [-2080, 2277, 50.0], [-2140, 2266, 55.0]], rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
 	{id = "e", name = "Meridian City", code = "MRD", center = Vector2(0, 24000), rwy = Vector2(0, 6500), hdg = 90.0, elev = 12.0, cell = 16.0, lanes = 3,
 		town = Vector2(0, -200), town_half = Vector2(1768, 1452), rock = Color(0.38, 0.35, 0.31), grass = Color(0.130, 0.162, 0.062), num = [9, 27]},
 	# half: half the runway's length. grip: how much of their usual grip the wheels have. oneway: a mountain stands behind the far end, so planes land along
@@ -35,9 +35,18 @@ const CAT := Vector2(58.0, 6.0); const CAT_LEN := 96.0   # catapult start in the
 const CABLE := -230.0                # the arresting cable on the ice, along the runway from its middle
 var deck_poly := PackedVector2Array(DECK)
 const LANE := 380.0                  # distance between the parallel runways of the big airport
-# Main roads of the big island, metres from its centre: from x, z to x, z. Same numbers as ROAD in tools/bake.cpp
-const ROADS := [[-936, 1200, -936, 5640], [936, 1200, 936, 5640], [-936, 5640, 936, 5640], [-2200, -1900, 2200, -1900], [2200, -1900, 2200, 1500], [2200, 1500, -2200, 1500], [-2200, 1500, -2200, -1900],
-	[-2200, -200, 2200, -200], [0, -1900, 0, 1500], [2200, -200, 7200, 600], [-2200, -200, -7000, -900], [0, -1900, 600, -6200]]
+# Roads of each place, metres from its middle: from x, z to x, z, and the half width of the tar when it is not a main road with two carriageways.
+# Those of the big island are the same numbers as ROAD in tools/bake.cpp, which made the ground level under them. The others follow the ground as it is.
+const MAIN := 11.5; const SMALL := 4.0
+const ROADS := [
+	[[-2300, 530, -696, 1536, SMALL], [-696, 1536, -110, 1536, SMALL], [-2600, 300, -4032, 1344, SMALL], [-4032, 1344, -4512, 1560, SMALL],
+		[-2600, 300, -2380, 232, SMALL], [-2380, 232, -2240, 218, SMALL], [-2240, 218, -2060, 150, SMALL], [-2060, 150, -1920, 72, SMALL], [-2300, 530, -2300, 405, SMALL], [-2300, 405, -2325, 226, SMALL]],          # Verdant Bay: to the airport, to the harbour, and the main street
+	[[-150, 4350, -1032, 3312, SMALL], [-1032, 3312, -1960, 2390, SMALL], [-150, 4350, -480, 5088, SMALL]],          # Stonehaven: to the airport, to the harbour
+	[[1650, -40, 1032, 168, SMALL], [1032, 168, -210, 870, SMALL], [1650, -40, 1625, -200, SMALL], [1625, -200, 1640, -380, SMALL], [1640, -380, 1637, -440, SMALL]],          # Coral Atoll: to the airport, down to the beach
+	[[-1450, 2450, -1104, 1152, SMALL], [-1104, 1152, -662, -110, SMALL]],
+	[[-936, 1200, -936, 5640], [936, 1200, 936, 5640], [-936, 5640, 936, 5640], [-2200, -1900, 2200, -1900], [2200, -1900, 2200, 1500], [2200, 1500, -2200, 1500], [-2200, 1500, -2200, -1900],
+		[-2200, -200, 2200, -200], [0, -1900, 0, 1500], [2200, -200, 7200, 600], [-2200, -200, -7000, -900], [0, -1900, 600, -6200]],
+	[]]
 const RWY_HALF := 1500.0
 const RWY_W := 22.5
 var h: Array[PackedFloat32Array] = []
@@ -77,11 +86,20 @@ func runway_name(i: int, e: float, v := 0.0) -> String:
 	if is_ship(i): return "Flight deck"
 	var k := roundi(lane(i, v) / LANE)
 	return "Runway %02d" % ISLANDS[i].num[0 if e > 0.0 else 1] + ("" if lanes(i) == 1 else "LCR"[k if e > 0.0 else 2 - k])
-## Distance from the middle of the nearest main road.
-func road(x: float, z: float) -> float:
-	var p: Vector2 = Vector2(x, z) - ISLANDS[BIG].center; var best := 1e9
-	for r in ROADS: best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r[0], r[1]), Vector2(r[2], r[3]))))
+## Distance from the middle of the nearest road.
+func road(x: float, z: float) -> float: return _road(x, z, false)
+## Distance from the edge of the nearest road, below zero on its tar.
+func verge(x: float, z: float) -> float: return _road(x, z, true)
+func _road(x: float, z: float, edge: bool) -> float:
+	var i := quarter(x, z); var p: Vector2 = Vector2(x, z) - ISLANDS[i].center; var best := 1e9
+	for r in ROADS[i]: best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r[0], r[1]), Vector2(r[2], r[3]))) - (wide(r) if edge else 0.0))
 	return best
+func wide(r: Array) -> float: return r[4] if r.size() > 4 else MAIN
+## Inside the town of island i or its harbour, or up to `more` times as far from its middle.
+func in_town(i: int, x: float, z: float, more := 1.0) -> bool:
+	for q in ISLANDS[i].get("ports", []): if (Vector2(x, z) - ISLANDS[i].center - Vector2(q[0], q[1])).length() < q[2] * more: return true
+	var h: Vector2 = ISLANDS[i].town_half * more
+	return h.x > 0.0 and ((Vector2(x, z) - ISLANDS[i].center - ISLANDS[i].town) / h).length_squared() < 1.0
 func dist(a: int, b: int) -> float: return ISLANDS[a].center.distance_to(ISLANDS[b].center)
 
 # ---- the ship
@@ -172,11 +190,13 @@ func hits_building(p: Vector3) -> bool:
 	if p.y > 330.0: return false
 	for b in grid.get(Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)), []):
 		var q: Vector3 = b[0] * p
-		if absf(q.x) < b[1].x and absf(q.y) < b[1].y and absf(q.z) < b[1].z: return true
+		if absf(q.x) < b[1].x and absf(q.y) < b[1].y and absf(q.z) < b[1].z: Buildings.last = b[2]; return true
 	return false
-func add_box(t: Transform3D, half: Vector3):
+## id: the number of the building it belongs to (Buildings), 0 for things that never break.
+func add_box(t: Transform3D, half: Vector3, id := 0):
 	var r := Vector2(half.x, half.z).length()
-	var e := [t.affine_inverse(), half]
+	var e := [t.affine_inverse(), half, id]; var o := Buildings.of(id)
+	if o: o.boxes.append(e); o.full.append(e.duplicate())
 	for x in range(floori((t.origin.x - r) / 64.0), floori((t.origin.x + r) / 64.0) + 1):
 		for z in range(floori((t.origin.z - r) / 64.0), floori((t.origin.z + r) / 64.0) + 1):
 			grid.get_or_add(Vector2i(x, z), []).append(e)

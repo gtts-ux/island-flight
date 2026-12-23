@@ -397,7 +397,9 @@ func _collide():
 		var depth := (-p.y) if water else (g - p.y)
 		var bld := false
 		if depth <= 0.0:
-			if blocked.is_valid() and blocked.call(p): bld = true; depth = 0.3
+			if blocked.is_valid() and blocked.call(p):
+				bld = true; depth = 0.3
+				if Buildings.last > 0 and not events.any(func(e): return e.t == "building" and e.id == Buildings.last): _ev({t = "building", id = Buildings.last, at = p, v = vel})
 			else: continue
 		var what := "Hit the ship" if on_deck else "Hit a building" if bld else "Crashed into the sea" if water else "Hit the ground"
 		# a gentle tail scrape is survivable in Easy
