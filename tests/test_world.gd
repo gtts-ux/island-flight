@@ -109,9 +109,11 @@ func _gear():
 ## Every town is a place that works: a road to its airport, buildings beside its streets and not on them or in each other, on the ground.
 func _towns():
 	Buildings.forget(); Map.grid.clear(); var world = load("res://tests/stub.gd").new(); add_child(world); var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader")
+	var t0 := Time.get_ticks_msec()
 	for i in Map.LINES:
 		if i == Map.BIG: City.new().setup(world, i, paint)
 		else: Town.build(world, i, paint)
+	print("    all five towns built in %d ms" % (Time.get_ticks_msec() - t0))
 	for i in Map.LINES:
 		var m: Dictionary = Map.ISLANDS[i]; var town: Vector2 = m.town; var seen := []; var todo := []
 		for r in Map.ROADS[i]:          # walk the roads from the town until one comes to the car park behind the terminal

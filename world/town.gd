@@ -13,7 +13,7 @@ const PLAN := [
 	{lanes = [[[-2420, 230], [-2440, 90], [-2330, 40], [-2190, 70], [-2180, 195]], [[-2190, 70], [-2040, 30], [-1920, 72]], [[-2440, 250], [-2420, 340], [-2305, 370], [-2160, 345], [-2080, 180]], [[-2530, 290], [-2545, 150], [-2440, 100]]],
 		squares = [[-2320, 175, 46, 30]], yards = [], most = 90, reach = 430.0, span = 900.0},
 	{lanes = [[[-200, 4295], [-70, 4245], [50, 4290]], [[-150, 4350], [-10, 4345], [80, 4380]], [[-230, 4405], [-160, 4465], [-60, 4470]], [[-480, 5088], [-485, 5142]], [[-485, 5096], [-600, 5100], [-650, 5120]], [[-485, 5096], [-370, 5120], [-335, 5180]]],
-		squares = [[-175, 4305, 30, 24], [-485, 5140, 60, 14]], yards = [[-590, 5130, 46, 14]], most = 34, reach = 260.0, span = 1250.0, at = [-300, 4700]},
+		squares = [[-175, 4305, 30, 24], [-485, 5140, 60, 14]], yards = [[-590, 5130, 46, 14]], most = 30, reach = 260.0, span = 1250.0, at = [-300, 4700]},
 	{lanes = [[[1637, -440], [1635, -478]], [[1650, -40], [1790, -60], [1860, -150]], [[1625, -200], [1480, -230], [1420, -310]], [[1640, -380], [1770, -350]], [[1640, -380], [1520, -440]]],
 		squares = [[1700, -95, 34, 24]], yards = [[1640, -462, 36, 14]], most = 18, reach = 270.0, span = 900.0},
 	{lanes = [[[-1450, 2450], [-1560, 2480], [-1640, 2400]], [[-1450, 2450], [-1420, 2590], [-1500, 2690]], [[-1450, 2450], [-1330, 2500], [-1250, 2470]], [[-1425, 2360], [-1530, 2300], [-1660, 2320]]],
@@ -32,7 +32,7 @@ static func build(world: Node3D, island: int, mat: Material):
 func _build():
 	var m: Dictionary = Map.ISLANDS[i]; at = m.center; spec = PLAN[i]; rng.seed = 4100 + i; var from := Buildings.all.size()
 	[_verdant, _stonehaven, _coral, _frost][i].call()
-	_rows()
+	_rows(); _lamps()
 	ranges[i] = [from, Buildings.all.size()]
 	b.xf = Transform3D.IDENTITY; var mi := b.build(bmat); mi.visibility_range_end = 9000.0; parent.add_child(mi)
 	_ground()
@@ -200,6 +200,16 @@ func _rows():
 		if not fits(p, d, w, dd): continue
 		homes += 1; house(p, d, w, dd, (2 if rng.randf() < 0.75 else 3) if core else (1 if rng.randf() < (0.85 if i == 2 else 0.45) else 2), core and rng.randf() < 0.65, -side)
 		if i != 1 or rng.randf() < 0.5: _garden(p, (q[6] as Vector2) * side, dd)
+## Street lamps along the streets as far as the town goes, so it can be found at night.
+func _lamps():
+	var mid: Vector2 = Map.ISLANDS[i].town; var lines: Array = spec.lanes.duplicate()
+	for r in Map.ROADS[i]: lines.append([[r[0], r[1]], [r[2], r[3]]])
+	for l in lines:
+		for k in l.size() - 1:
+			var a := Vector2(l[k][0], l[k][1]); var z := Vector2(l[k + 1][0], l[k + 1][1]); var n := (z - a).orthogonal().normalized()
+			for m in int(a.distance_to(z) / 34.0) + 1:
+				var p := a.move_toward(z, m * 34.0 + 6.0) + n * (4.6 if m % 2 else -4.6); var g := Map.height(at.x + p.x, at.y + p.y)
+				if p.distance_to(mid) < spec.reach and g > 0.8: lamps.append([Vector3(at.x + p.x, g + 5.0, at.y + p.y), Color(1.0, 0.72, 0.38), 0.4])
 ## A tree or two behind the house, sometimes a car beside it.
 func _garden(p: Vector2, back: Vector2, d: float):
 	for k in 2:
@@ -340,14 +350,14 @@ func _lift(a: Vector2, z: Vector2):
 	for k in 7:
 		var p := a.lerp(z, k / 6.0); var step := stand(p, (z - a).normalized(), 3.0, 3.0)
 		if k == 0 or k == 6: taken.pop_back(); shed(p, (z - a).normalized(), 9, 8, 4.0, Color(0.34, 0.19, 0.10), Color(0.80, 0.83, 0.88)); tops.append(Vector3(at.x + p.x, Map.height(at.x + p.x, at.y + p.y) + 8.0, at.y + p.y)); continue
-		b.begin("mast", Vector3(2, step + 13, 6)); b.cyl(Vector3(0, -1, 0), 0.6, 0.35, step + 13.0, 6, Color(0.30, 0.32, 0.36)); b.box(Vector3(0, step + 12.2, 0), Vector3(0.5, 0.4, 6.0), Color(0.55, 0.08, 0.05)); tops.append(b.xf * Vector3(0, step + 12.4, 0)); solid(1.6, step + 12.5, 1.6)
+		b.begin("mast", Vector3(2, step + 13, 6)); b.cyl(Vector3(0, -1, 0), 0.9, 0.6, step + 13.0, 6, Color(0.60, 0.08, 0.05)); b.box(Vector3(0, step + 12.2, 0), Vector3(0.8, 0.7, 6.4), Color(0.75, 0.62, 0.06)); tops.append(b.xf * Vector3(0, step + 12.4, 0)); solid(1.6, step + 12.5, 1.6)
 	var side := Vector3((z - a).y, 0, -(z - a).x).normalized() * 2.8
 	for k in 6:
 		var p: Vector3 = tops[k]; var q: Vector3 = tops[k + 1]; var x := (q - p).normalized(); var across := x.cross(Vector3.UP).normalized()
 		for s: float in [-1.0, 1.0]:
 			b.xf = Transform3D(Basis(x, across.cross(x), across), (p + q) * 0.5 + side * s); b.box(Vector3.ZERO, Vector3(p.distance_to(q), 0.12, 0.12), Color(0.08, 0.08, 0.09))
 			for m in 3:
-				var c := p.lerp(q, (m + 0.5) / 3.0) + side * s; b.xf = Transform3D(Basis.IDENTITY, c); b.box(Vector3(0, -1.1, 0), Vector3(0.1, 2.2, 0.1), Color(0.2, 0.2, 0.22)); b.box(Vector3(0, -2.3, 0), Vector3(1.6, 0.5, 0.8), Color(0.75, 0.12, 0.06))
+				var c := p.lerp(q, (m + 0.5) / 3.0) + side * s; b.xf = Transform3D(Basis.IDENTITY, c); b.box(Vector3(0, -1.1, 0), Vector3(0.1, 2.2, 0.1), Color(0.2, 0.2, 0.22)); b.box(Vector3(0, -2.3, 0), Vector3(2.4, 1.1, 1.4), [Color(0.80, 0.12, 0.06), Color(0.85, 0.65, 0.05), Color(0.06, 0.25, 0.65)][m])
 
 # ---- cars on the roads out of town
 func _traffic():
@@ -395,7 +405,7 @@ static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: 
 static var _trees := []
 static func tree_meshes() -> Array:
 	if _trees.is_empty():
-		var s = load("res://world/scatter.gd").new(); _trees = [s._lathe([[0.12, 0.08, -0.2, 0.42], [0.56, 0.52, 0.0, 0.86], [0.02, 1.0, 2.0, 1.2]], 3, 0.1), s._conifer_far(3), s._palm(5, 2)]; s.free()
+		var s = load("res://world/scatter.gd").new(); _trees = [s._lathe([[0.12, 0.08, -0.2, 0.42], [0.55, 0.50, 0.0, 0.84], [0.04, 0.98, 2.0, 1.2]], 4, 0.14), s._conifer_far(3), s._palm(5, 2)]; s.free()
 	return _trees
 static func tree_material(far: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://world/tree.gdshader"); m.set_shader_parameter("noise_tex", load("res://textures/noise.res")); m.set_shader_parameter("range_end", far); return m

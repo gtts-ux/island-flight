@@ -14,7 +14,7 @@ const ISLANDS := [
 	{id = "c", name = "Coral Atoll", code = "CRL", center = Vector2(-34000, 46000), rwy = Vector2(0, 1500), hdg = 60.0, elev = 6.0, palms = true, sand = 3.4,
 		town = Vector2(1650, -40), town_half = Vector2(290, 240), ports = [[1640, -430, 110.0], [1540, -420, 90.0], [1740, -370, 90.0]], rock = Color(0.42, 0.38, 0.31), grass = Color(0.115, 0.175, 0.055), num = [6, 24]},
 	{id = "d", name = "Frostpeak", code = "FRP", center = Vector2(38000, 46000), rwy = Vector2.ZERO, hdg = 20.0, elev = 22.0, snow = 150.0,
-		town = Vector2(-1450, 2450), town_half = Vector2(300, 250), rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
+		town = Vector2(-1450, 2450), town_half = Vector2(300, 250), ports = [[-1680, 2352, 50.0], [-1760, 2337, 50.0], [-1840, 2322, 50.0], [-1920, 2307, 50.0], [-2000, 2292, 50.0], [-2080, 2277, 50.0], [-2140, 2266, 55.0]], rock = Color(0.17, 0.17, 0.185), grass = Color(0.13, 0.135, 0.085), num = [2, 20]},
 	{id = "e", name = "Meridian City", code = "MRD", center = Vector2(0, 24000), rwy = Vector2(0, 6500), hdg = 90.0, elev = 12.0, cell = 16.0, lanes = 3,
 		town = Vector2(0, -200), town_half = Vector2(1768, 1452), rock = Color(0.38, 0.35, 0.31), grass = Color(0.130, 0.162, 0.062), num = [9, 27]},
 	# half: half the runway's length. grip: how much of their usual grip the wheels have. oneway: a mountain stands behind the far end, so planes land along

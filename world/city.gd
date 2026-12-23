@@ -18,9 +18,26 @@ const BIG_PLACES := {townhall = [-7, -4, -6, -3, SQUARE], stadium = [6, -12, 8, 
 const SHOPS := [Vector2i(-12, 4), Vector2i(8, -3), Vector2i(-2, -14), Vector2i(10, 8), Vector2i(-9, -9), Vector2i(1, 14), Vector2i(-14, -3)]
 const SCHOOLS := [Vector2i(-11, -10), Vector2i(4, 12), Vector2i(11, -6), Vector2i(-3, 15), Vector2i(12, 1), Vector2i(-13, -8)]
 static var tops := []            # [roof centre, height] of the tallest ones, for the red lights and the tests
-static var _plan := {}
+static var _plan := {}; static var _sides := {}
 var rng := RandomNumberGenerator.new(); var o := Vector2.ZERO; var parts := {}; var b: MeshBuilder
+var by_road := true; var under := true          # is the block being built near a main road, or under the race: else nothing there need ask
 var trees := []; var parked := []; var lamps := []; var way := []          # way: the ring race through the towers, [from, to] in city metres with the height
+
+# The city is many thousands of walls, and the game waits for all of them at its start: the same quads and boxes as MeshBuilder's, written out flat.
+class Quick extends MeshBuilder:
+	func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, style := PLAIN):
+		var nn := (b - a).cross(e - a)
+		if nn == Vector3.ZERO: nn = (d - a).cross(e - a)
+		_face(xf * a, xf * b, xf * d, xf * e, (xf.basis * nn).normalized(), a.distance_to(b), a.distance_to(e), col, style)
+	func _face(a: Vector3, b: Vector3, d: Vector3, e: Vector3, nn: Vector3, w: float, h: float, col: Color, style: int):
+		var k := v.size(); var kind := Vector2(style + 8 * id, seed_)
+		v.append(a); v.append(b); v.append(d); v.append(e); n.append(nn); n.append(nn); n.append(nn); n.append(nn); c.append(col); c.append(col); c.append(col); c.append(col)
+		uv2.append(kind); uv2.append(kind); uv2.append(kind); uv2.append(kind); uv.append(Vector2.ZERO); uv.append(Vector2(w, 0)); uv.append(Vector2(w, h)); uv.append(Vector2(0, h))
+		ix.append(k); ix.append(k + 2); ix.append(k + 1); ix.append(k); ix.append(k + 3); ix.append(k + 2)
+	func box(ctr: Vector3, size: Vector3, col: Color, style := PLAIN, top := Color(0.35, 0.35, 0.36)):
+		var m := xf * ctr; var x := xf.basis.x * (size.x * 0.5); var y := xf.basis.y * (size.y * 0.5); var z := xf.basis.z * (size.z * 0.5); var nx := xf.basis.x.normalized(); var ny := xf.basis.y.normalized(); var nz := xf.basis.z.normalized()
+		var p0 := m - x - y - z; var p1 := m + x - y - z; var p2 := m + x + y - z; var p3 := m - x + y - z; var p4 := m - x - y + z; var p5 := m + x - y + z; var p6 := m + x + y + z; var p7 := m - x + y + z
+		_face(p4, p5, p6, p7, nz, size.x, size.y, col, style); _face(p1, p0, p3, p2, -nz, size.x, size.y, col, style); _face(p5, p1, p2, p6, nx, size.z, size.y, col, style); _face(p0, p4, p7, p3, -nx, size.z, size.y, col, style); _face(p7, p6, p2, p3, ny, size.x, size.z, top, ROOF)
 
 # ---- the plan
 static func line_x(k: int) -> bool: return posmod(k, 4) == 0          # an avenue runs along this line of blocks
@@ -51,7 +68,7 @@ static func _kind(gx: int, gz: int) -> int:
 		for q in [Vector2.ZERO, Vector2(52, 33), Vector2(-52, -33), Vector2(52, -33), Vector2(-52, 33)]:
 			var g := Map.height(p.x + q.x, p.y + q.y); low = minf(low, g); high = maxf(high, g)
 		if low < 4.0 or high - low > 9.0 or m.elev + 120.0 < high: return NONE
-		if e < 1.40 and h < 0.22: return HOUSES
+		if e < 1.40 and h < 0.18: return HOUSES
 		return FIELD if e < 2.2 + h2 * 1.2 else NONE
 	var d := c.length() * (0.90 + 0.2 * h)
 	if gx >= -10 and gx <= -5 and gz >= 1 and gz <= 8: return OLD
@@ -64,6 +81,10 @@ static func _kind(gx: int, gz: int) -> int:
 static func _streets(k: int) -> bool: return k != NONE and k != FIELD and k != RAIL
 ## On which sides of a block a street runs: 1 west, 2 east, 4 north, 8 south.
 static func streets(gx: int, gz: int) -> int:
+	var key := Vector2i(gx, gz)
+	if not _sides.has(key): _sides[key] = _streets_of(gx, gz)
+	return _sides[key]
+static func _streets_of(gx: int, gz: int) -> int:
 	var me := _streets(kind(gx, gz)); var name := big_place(gx, gz); var out := 0; var bit := 1
 	for q in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
 		if (me or _streets(kind(gx + q.x, gz + q.y))) and (name == "" or big_place(gx + q.x, gz + q.y) != name): out |= bit
@@ -100,9 +121,13 @@ func raise(i: int):
 			var k := kind(gx, gz)
 			if k == NONE: continue
 			var c := Vector2((gx + 0.5) * BX, (gz + 0.5) * BZ)
-			b = parts.get_or_add(Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK)), MeshBuilder.new())
+			var cell := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+			if not parts.has(cell): parts[cell] = Quick.new()
+			b = parts[cell]
+			by_road = Map.road(o.x + c.x, o.y + c.y) < 110.0; under = _limit_of(Rect2(c - Vector2(150, 90), Vector2(300, 180))) < 1000.0
 			var name := big_place(gx, gz)
 			if name != "":
+				by_road = true; under = true
 				var r: Array = BIG_PLACES[name]
 				if name == "rail": _rail(gx, gz)
 				elif gx == r[0] and gz == r[1]: call("_" + name, Rect2(r[0] * BX, r[1] * BZ, (r[2] - r[0] + 1) * BX, (r[3] - r[1] + 1) * BZ))
@@ -120,7 +145,7 @@ func raise(i: int):
 				SPORT: _school(gx, gz, q)
 				SQUARE: _fountain(c)
 				FIELD: _farm(gx, gz, q)
-	_avenue_trees()
+	by_road = true; _avenue_trees()
 	Town.ranges[i] = [from, Buildings.all.size()]
 
 ## The ring race flies down a street and between the towers: what would stand in its way is built lower.
@@ -130,7 +155,8 @@ func _race_way():
 	way = []
 	for k in pts.size() - 1: way.append([pts[k], pts[k + 1], k >= 1 and k < pts.size() - 2])
 ## The greatest height a building with this footprint may have.
-func _limit(r: Rect2) -> float:
+func _limit(r: Rect2) -> float: return _limit_of(r) if under else 1000.0
+func _limit_of(r: Rect2) -> float:
 	var most := 1000.0
 	for s in way:
 		var a: Vector3 = s[0]; var z: Vector3 = s[1]
@@ -146,9 +172,10 @@ func _limit(r: Rect2) -> float:
 ## Puts the builder on the ground at c, city metres, turned by yaw. False on a main road or in the sea.
 func _at(c: Vector2, w: float, d: float, yaw := 0.0) -> bool:
 	var p := o + c; var x := Vector2.from_angle(-yaw); var z := Vector2(-x.y, x.x)
-	for e in [Vector2(-w, -d), Vector2(w, -d), Vector2(w, d), Vector2(-w, d), Vector2.ZERO, Vector2(0, -d), Vector2(0, d), Vector2(-w, 0), Vector2(w, 0)]:
-		var q: Vector2 = p + x * e.x * 0.5 + z * e.y * 0.5
-		if Map.road(q.x, q.y) < 16.5: return false
+	if by_road:
+		for e in [Vector2(-w, -d), Vector2(w, -d), Vector2(w, d), Vector2(-w, d), Vector2.ZERO, Vector2(0, -d), Vector2(0, d), Vector2(-w, 0), Vector2(w, 0)]:
+			var q: Vector2 = p + x * e.x * 0.5 + z * e.y * 0.5
+			if Map.road(q.x, q.y) < 16.5: return false
 	var g := Map.height(p.x, p.y)
 	for e in [Vector2(-w, -d), Vector2(w, -d), Vector2(w, d), Vector2(-w, d)]: var q: Vector2 = p + x * e.x * 0.5 + z * e.y * 0.5; g = minf(g, Map.height(q.x, q.y))
 	if g < 2.0: return false
@@ -159,7 +186,7 @@ func _part(at: Vector3, size: Vector3): Map.add_box(b.xf * Transform3D(Basis.IDE
 func _lamp(p: Vector2, y: float, col := Color(1.0, 0.74, 0.40), size := 0.5): var q := o + p; lamps.append([Vector3(q.x, Map.height(q.x, q.y) + y, q.y), col, size])
 func _tree(p: Vector2, kind_ := 0, tall := 0.0):
 	var q := o + p; var g := Map.height(q.x, q.y)
-	if g < 2.0 or Map.road(q.x, q.y) < 15.5: return
+	if g < 2.0 or by_road and Map.road(q.x, q.y) < 15.5: return
 	var h := tall if tall > 0.0 else rng.randf_range(6.5, 10.5); var wd := h * (0.85 if kind_ == 0 else 0.55)
 	var col: Color = Color(0.075, 0.12, 0.03).lerp(Color(0.14, 0.17, 0.045), rng.randf()) if kind_ == 0 else Color(0.045, 0.085, 0.035)
 	trees.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wd, h, wd)), Vector3(q.x, g - 0.3, q.y)), col, kind_])
@@ -269,12 +296,12 @@ func _homes(gx: int, q: Rect2):
 	for s: float in [-1.0, 1.0]:
 		for k in 7:
 			var mid := gx * BX + 14.9 * k + 7.45; var w := rng.randf_range(8.5, 11.5); var dd := rng.randf_range(8.0, 10.0)
-			if mid - w * 0.5 < q.position.x or mid + w * 0.5 > q.end.x or rng.randf() > (0.9 if absf(q.get_center().x) < 1500.0 and absf(q.get_center().y) < 1200.0 else 0.62): continue
+			if mid - w * 0.5 < q.position.x or mid + w * 0.5 > q.end.x or rng.randf() > (0.82 if absf(q.get_center().x) < 1400.0 and absf(q.get_center().y) < 1100.0 else 0.4): continue
 			var c := Vector2(mid, q.get_center().y + s * ((q.size.y - dd) * 0.5 - 3.5))
 			if not _at(c, w, dd): continue
 			_house(w, dd, rng.randi_range(1, 2), WALL[rng.randi() % 6] if rng.randf() < 0.7 else PASTEL[rng.randi() % 7], s)
 			if rng.randf() < 0.4: _tree(c + Vector2(rng.randf_range(-5, 5), -s * (dd * 0.5 + rng.randf_range(3, 7))), 0 if rng.randf() < 0.8 else 1)
-			if rng.randf() < 0.25: _car(c + Vector2((w * 0.5 + 1.6) * (1.0 if mid + w * 0.5 + 3.0 < q.end.x else -1.0), s * 3.0), PI / 2)
+			if rng.randf() < 0.14: _car(c + Vector2((w * 0.5 + 1.6) * (1.0 if mid + w * 0.5 + 3.0 < q.end.x else -1.0), s * 3.0), PI / 2)
 ## One family house where the builder stands, its door towards `street` (+1 or -1 along z).
 func _house(w: float, d: float, floors: int, col: Color, street: float):
 	var h := floors * 3.0 + 0.4; var rise := rng.randf_range(2.4, 3.6); b.begin("house", Vector3(w, h + rise, d))
@@ -303,7 +330,7 @@ func _market_shop(gx: int, gz: int, q: Rect2):
 	while z < q.end.y - 2.0:
 		var x := gx * BX + 1.4
 		while x < q.end.x - 2.0:
-			if x > q.position.x + 2.0 and z > q.position.y + 24.0 and rng.randf() < 0.55: _car(Vector2(x, z), PI / 2)
+			if x > q.position.x + 2.0 and z > q.position.y + 24.0 and rng.randf() < 0.3: _car(Vector2(x, z), PI / 2)
 			x += 2.8
 		z += 16.0
 	for s: float in [-1.0, 1.0]: _lamp(Vector2(q.get_center().x + s * w * 0.3, q.end.y - 10.0), 8.0, Color(1.0, 0.8, 0.5), 0.8)
@@ -568,6 +595,6 @@ func _street_cars(cars: Array):
 				var len := run * (BZ if axis == 0 else BX); var wide := line_x(line) if axis == 0 else line_z(line)
 				var a := o + (Vector2(line * BX, from * BZ) if axis == 0 else Vector2(from * BX, line * BZ)); var d := Vector2(0, 1) if axis == 0 else Vector2(1, 0)
 				for s: float in [1.0, -1.0]:
-					var count := len / (120.0 if wide else 420.0)
+					var count := len / (140.0 if wide else 650.0)
 					for k in int(count) + int(rng.randf() < count - int(count)): cars.append([a if s > 0 else a + d * len, d * s, 3.6 if wide and rng.randf() < 0.5 else 1.6, len, rng.randf_range(9.0, 13.0)])
 				run = 0
