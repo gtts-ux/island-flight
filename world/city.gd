@@ -9,7 +9,12 @@ const REACH := Vector2(2912, 2376)          # metres from the middle: how far th
 enum {NONE, CENTRE, OLD, FLATS, OFFICES, HOUSES, INDUSTRY, CARPARK, PARK, SPORT, SQUARE, FIELD, RAIL, STADIUM}
 const TOWER := [Color(0.40, 0.46, 0.52), Color(0.52, 0.54, 0.56), Color(0.34, 0.38, 0.42), Color(0.60, 0.52, 0.40), Color(0.28, 0.42, 0.48), Color(0.68, 0.68, 0.64)]
 const WALL := [Color(0.66, 0.60, 0.50), Color(0.58, 0.50, 0.38), Color(0.72, 0.70, 0.66), Color(0.54, 0.32, 0.23), Color(0.46, 0.54, 0.58), Color(0.66, 0.46, 0.34)]
-const PASTEL := [Color(0.78, 0.66, 0.38), Color(0.70, 0.40, 0.30), Color(0.76, 0.72, 0.60), Color(0.50, 0.62, 0.56), Color(0.66, 0.50, 0.56), Color(0.80, 0.55, 0.28), Color(0.55, 0.62, 0.72)]
+# Old town and flats: cream, sand, ochre, pale rose, grey green, white and brick. STRONG: the one house in a dozen that somebody painted boldly.
+const PASTEL := [Color(0.74, 0.68, 0.52), Color(0.66, 0.56, 0.40), Color(0.66, 0.50, 0.28), Color(0.68, 0.54, 0.48), Color(0.52, 0.56, 0.48), Color(0.76, 0.75, 0.70), Color(0.50, 0.27, 0.18)]
+const STRONG := [Color(0.55, 0.16, 0.10), Color(0.76, 0.52, 0.12), Color(0.22, 0.36, 0.46)]
+const STONE := [Color(0.82, 0.77, 0.64), Color(0.72, 0.65, 0.52), Color(0.84, 0.83, 0.78), Color(0.66, 0.46, 0.34), Color(0.70, 0.70, 0.68)]          # the light stone of the centre
+const SIGN := [Color(0.95, 0.20, 0.10), Color(1.0, 0.75, 0.10), Color(0.15, 0.55, 0.95), Color(0.20, 0.80, 0.35), Color(0.95, 0.95, 0.90)]
+const FACE := [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 const ROOF := [Color(0.34, 0.12, 0.07), Color(0.28, 0.13, 0.09), Color(0.13, 0.13, 0.15), Color(0.42, 0.19, 0.10)]
 const AWNING := [Color(0.62, 0.06, 0.04), Color(0.05, 0.24, 0.48), Color(0.08, 0.36, 0.16), Color(0.80, 0.58, 0.08)]
 # Places that cover several blocks, with no street through them: [first gx, first gz, last gx, last gz, kind]
@@ -17,6 +22,7 @@ const BIG_PLACES := {townhall = [-7, -4, -6, -3, SQUARE], stadium = [6, -12, 8, 
 	cathedral = [-7, 4, -6, 5, SQUARE], market = [2, 6, 3, 6, SQUARE], museum = [2, -10, 3, -9, SQUARE], park = [4, 3, 7, 8, PARK]}
 const SHOPS := [Vector2i(-12, 4), Vector2i(8, -3), Vector2i(-2, -14), Vector2i(10, 8), Vector2i(-9, -9), Vector2i(1, 14), Vector2i(-14, -3)]
 const SCHOOLS := [Vector2i(-11, -10), Vector2i(4, 12), Vector2i(11, -6), Vector2i(-3, 15), Vector2i(12, 1), Vector2i(-13, -8)]
+static var marks := {}            # landmark -> its building's number, for the tests
 static var tops := []            # [roof centre, height] of the tallest ones, for the red lights and the tests
 static var _plan := {}; static var _sides := {}
 var rng := RandomNumberGenerator.new(); var o := Vector2.ZERO; var parts := {}; var b: MeshBuilder
@@ -124,9 +130,9 @@ func setup(parent: Node3D, i: int, bmat: Material):
 		if parts[k].v.is_empty(): continue
 		var mi: MeshInstance3D = parts[k].build(wall); mi.visibility_range_end = FAR; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
 	_picture(parent, i)
-	var mesh := Town.tree_meshes(); var kinds := {}
+	var kinds := {}
 	for t in trees: kinds.get_or_add(t[2], []).append([t[0], t[1]])
-	for k in kinds: Town.swarm(parent, mesh[k], Town.tree_material(1900.0), kinds[k], 1900.0, 900.0)
+	Town.plant(parent, kinds, 1900.0, 1900.0, 900.0)
 	Town.still(parent, parked)
 	_roads(parent, i)
 ## Every building of the city and the farms, without drawing anything. The tests use it too, so they can never differ from the game.
@@ -151,7 +157,12 @@ func raise(i: int):
 				continue
 			var q := inner(gx, gz); var d := c.length() * rng.randf_range(0.88, 1.12)
 			match k:
-				CENTRE: _centre(q, d)
+				CENTRE:
+					_centre(q, d)
+					for n in 4:          # planters along the north and south pavements
+						var x := q.position.x + q.size.x * (n + 0.5) / 4.0
+						if streets(gx, gz) & 4 and not line_z(gz): _planter(Vector2(x, q.position.y - 1.4), 5.0)
+						if streets(gx, gz) & 8 and not line_z(gz + 1): _planter(Vector2(x, q.end.y + 1.4), 5.0)
 				OLD: _old(q)
 				FLATS: _flats(q)
 				OFFICES: _offices(q, d)
@@ -223,6 +234,7 @@ func _tree(p: Vector2, kind_ := 0, tall := 0.0):
 	var h := tall if tall > 0.0 else rng.randf_range(6.5, 10.5); var wd := h * (0.85 if kind_ == 0 else 0.55)
 	var col: Color = Color(0.075, 0.12, 0.03).lerp(Color(0.14, 0.17, 0.045), rng.randf()) if kind_ == 0 else Color(0.045, 0.085, 0.035)
 	trees.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wd, h, wd)), Vector3(q.x, g - 0.3, q.y)), col, kind_])
+func _colour() -> Color: return STRONG[rng.randi() % 3] if rng.randf() < 0.08 else PASTEL[rng.randi() % PASTEL.size()]
 func _car(p: Vector2, yaw: float): var q := o + p; parked.append([Vector3(q.x, _high(p), q.y), yaw, Town.PAINT[rng.randi() % 6]])
 
 # ---- the centre
@@ -230,9 +242,11 @@ func _tower(c: Vector2, w: float, d: float, h: float):
 	h = minf(h, _limit(Rect2(c - Vector2(w + 6.0, d + 6.0) * 0.5, Vector2(w + 6.0, d + 6.0))) - 8.0)
 	if not _at(c, w + 6.0, d + 6.0): return
 	if h < 30.0: _low(c, w, d, maxf(h, 9.0)); return
-	b.begin("tower", Vector3(w, h, d)); var col: Color = TOWER[rng.randi() % TOWER.size()]; var st := MeshBuilder.GLASS if rng.randf() < 0.6 else MeshBuilder.OFFICE; var top := Color(0.32, 0.32, 0.33)
-	b.box(Vector3(0, 3.5, 0), Vector3(w + 6.0, 11.0, d + 6.0), col.darkened(0.3), MeshBuilder.GLASS, Color(0.46, 0.45, 0.42))
-	b.box(Vector3(0, 4.4, (d + 6.0) * 0.5 + 1.0), Vector3(w * 0.5, 0.4, 2.2), Color(0.80, 0.78, 0.72))          # the canopy over the entrance
+	var stony := rng.randf() < 0.45
+	b.begin("tower", Vector3(w, h, d)); var col: Color = STONE[rng.randi() % STONE.size()] if stony else TOWER[rng.randi() % TOWER.size()]; var st := (MeshBuilder.HOUSE if rng.randf() < 0.4 else MeshBuilder.OFFICE) if stony else MeshBuilder.GLASS if rng.randf() < 0.75 else MeshBuilder.OFFICE; var top := Color(0.32, 0.32, 0.33)
+	var stone: Color = STONE[rng.randi() % STONE.size()]
+	b.box(Vector3(0, 3.5, 0), Vector3(w + 6.0, 11.0, d + 6.0), stone, MeshBuilder.OFFICE, Color(0.46, 0.45, 0.42))
+	_street_floor(w + 6.0, d + 6.0, stone)
 	match rng.randi() % 4:
 		0:          # straight up, with a crown
 			b.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), col, st, top); b.box(Vector3(0, h + 3.0, 0), Vector3(w * 0.6, 6.0, d * 0.6), col.darkened(0.3), MeshBuilder.METAL, top)
@@ -252,23 +266,63 @@ func _front(x: float, y: float, z: float, w: float, h: float, side: float, col: 
 ## A canopy or awning: a flat strip from the wall (z) out by `deep` towards side.
 func _awning(x: float, y: float, z: float, w: float, deep: float, side: float, col: Color):
 	var a := maxf(z, z + deep * side); var c := minf(z, z + deep * side); b.quad(Vector3(x - w * 0.5, y, a), Vector3(x + w * 0.5, y, a), Vector3(x + w * 0.5, y, c), Vector3(x - w * 0.5, y, c), col)
+## A quad on the wall that faces +z, -z, +x or -x (face 0..3), `out` from the middle: its left end `along` from the middle of the wall, foot at y.
+func _side(face: int, along: float, out: float, y: float, w: float, h: float, col: Color, style := MeshBuilder.PLAIN):
+	var n: Vector3 = FACE[face]; var t := Vector3(n.z, 0, -n.x); var l := n * out + t * (along - w * 0.5) + Vector3(0, y, 0); var up := Vector3(0, h, 0); b.quad(l, l + t * w, l + t * w + up, l + up, col, style)
+## A canopy standing out from that wall, seen from above and from the pavement below.
+func _canopy(face: int, along: float, out: float, y: float, w: float, deep: float, col: Color):
+	var n: Vector3 = FACE[face]; var t := Vector3(n.z, 0, -n.x); var l := n * out + t * (along - w * 0.5) + Vector3(0, y, 0); var r := l + t * w; var o := n * deep
+	b.quad(l + o, r + o, r, l, col); b.quad(l, r, r + o, l + o, col.darkened(0.3))
+## The ground floor of a tower, w by d: a tall window behind columns all round, shops with awnings and lit signs, and the entrance on the south side.
+func _street_floor(w: float, d: float, stone: Color):
+	var light := stone.lightened(0.25)
+	for face in 4:
+		var len := w if face < 2 else d; var out := (d if face < 2 else w) * 0.5 + 0.07
+		_side(face, 0.0, out, 0.0, len - 1.2, 4.1, Color(0.34, 0.30, 0.24), MeshBuilder.GLASS)
+		for k in 4: _side(face, -len * 0.5 + 0.55 + k * (len - 1.1) / 3.0, out + 0.05, 0.0, 0.9, 4.6, light)
+		_side(face, 0.0, out + 0.04, 4.1, len, 0.9, light)
+		for s: float in [-1.0, 1.0]:
+			if face == 0: continue
+			var at := s * (len - 1.1) / 3.0
+			_side(face, at, out + 0.09, 4.2, len * 0.2, 0.7, SIGN[rng.randi() % 5]); _canopy(face, at, out, 3.2, len * 0.27, 1.3, AWNING[rng.randi() % 4])
+	var front := d * 0.5 + 0.07
+	_side(0, 0.0, front + 0.06, 0.0, 3.4, 3.2, Color(0.10, 0.07, 0.05)); _canopy(0, 0.0, front, 3.9, w * 0.45, 2.6, Color(0.82, 0.80, 0.74)); _side(0, 0.0, front + 0.1, 4.25, w * 0.3, 0.55, Color(0.95, 0.80, 0.35))
+	var q := b.xf * Vector3(0, 3.4, front + 1.0); lamps.append([q, Color(1.0, 0.82, 0.5), 0.45])
 ## A low shop building where no tower may stand. b stands there already.
 func _low(c: Vector2, w: float, d: float, h: float):
 	b.begin("office", Vector3(w, h, d)); b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), WALL[rng.randi() % 6], MeshBuilder.OFFICE, Color(0.46, 0.20, 0.12))
 	_shopfront(w, d); _solid(w, h, d)
 func _shopfront(w: float, d: float):
 	var col: Color = AWNING[rng.randi() % 4]
-	for s: float in [-1.0, 1.0]: _front(0, 0, s * (d * 0.5 + 0.08), w - 1.0, 3.2, s, Color(0.22, 0.25, 0.28), MeshBuilder.GLASS); _awning(0, 3.5, s * d * 0.5, w - 0.6, 1.4, s, col)
+	for s: float in [-1.0, 1.0]: _front(0, 0, s * (d * 0.5 + 0.08), w - 1.0, 3.2, s, Color(0.34, 0.30, 0.24), MeshBuilder.GLASS); _awning(0, 3.5, s * d * 0.5, w - 0.6, 1.4, s, col); _front(w * 0.2 * s, 3.7, s * (d * 0.5 + 0.1), w * 0.45, 0.8, s, SIGN[rng.randi() % 5])
 func _centre(q: Rect2, d: float):
 	var h := lerpf(215.0, 75.0, pow(clampf(d / 520.0, 0.0, 1.0), 0.8)); var mid := q.get_center()
 	for s: float in [-1.0, 1.0]:
 		var c := mid + Vector2(s * q.size.x * 0.27, 0)
-		if rng.randf() < 0.1: _plaza(c); continue
+		if rng.randf() < 0.12: _plaza(c); continue
 		_tower(c, minf(rng.randf_range(25, 34), q.size.x * 0.5 - 8.0), minf(rng.randf_range(27, 38), q.size.y - 6.0), minf(h * rng.randf_range(0.5, 1.14), 230.0))
-## An open corner between the towers: trees and a lamp.
+## An open corner between the towers: two rows of trees in planters, benches, a kiosk, and a fountain or a sculpture in the middle.
 func _plaza(c: Vector2):
-	for k in 6: _tree(c + Vector2((k % 3 - 1) * 9.0, (k / 3 - 0.5) * 16.0), 0, 7.0)
-	_lamp(c, 5.0, Color(1.0, 0.85, 0.6), 0.7)
+	var p := o + c; var g := _high(c)
+	if road_ - c.distance_to(mid_) < 40.0: return
+	for k in 4:
+		for s: float in [-1.0, 1.0]: _planter(c + Vector2(-12.0 + k * 8.0, s * 15.0), 6.0)
+	b.xf = Transform3D(Basis.IDENTITY, Vector3(p.x, g, p.y)); b.seed_ = rng.randf() * 10.0
+	for s: float in [-1.0, 1.0]:
+		for t: float in [-1.0, 1.0]: b.box(Vector3(s * 6.0, 0.3, t * 9.0), Vector3(2.6, 0.55, 0.8), Color(0.40, 0.22, 0.08), MeshBuilder.PLAIN, Color(0.55, 0.32, 0.12))
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	b.box(Vector3(side * 13.0, 1.3, 0), Vector3(3.4, 2.6, 3.0), Color(0.16, 0.34, 0.26)); b.box(Vector3(side * 13.0, 2.85, 0), Vector3(4.4, 0.45, 4.0), Color(0.80, 0.70, 0.45), MeshBuilder.PLAIN, AWNING[rng.randi() % 4])
+	_front(side * 13.0, 0.9, 1.54, 2.4, 1.2, 1.0, Color(0.34, 0.30, 0.24), MeshBuilder.GLASS)
+	if rng.randf() < 0.5:
+		b.cyl(Vector3(0, -0.3, 0), 4.2, 4.2, 1.0, 10, Color(0.70, 0.66, 0.56), MeshBuilder.PLAIN, false); b.cyl(Vector3(0, 0.45, 0), 4.0, 4.0, 0.05, 10, Color(0.08, 0.34, 0.48)); b.cyl(Vector3(0, 0.4, 0), 0.6, 0.25, 3.6, 6, Color(0.74, 0.70, 0.62))
+	else:          # a sculpture: three bronze blocks, each turned on the one below
+		b.box(Vector3(0, 0.5, 0), Vector3(4.0, 1.0, 4.0), Color(0.66, 0.63, 0.56)); var base := b.xf; var col: Color = [Color(0.72, 0.42, 0.10), Color(0.70, 0.10, 0.06), Color(0.20, 0.44, 0.38)][rng.randi() % 3]
+		for k in 3: b.xf = base * Transform3D(Basis(Vector3.UP, k * 0.7) * Basis(Vector3.RIGHT, 0.18 * (k - 1)), Vector3(0, 2.1 + k * 1.9, 0)); b.box(Vector3.ZERO, Vector3(2.2 - k * 0.5, 2.0, 0.8), col)
+	_lamp(c + Vector2(0, 5), 5.0, Color(1.0, 0.85, 0.6), 0.7)
+## A young tree in a stone box.
+func _planter(p: Vector2, tall: float):
+	if road_ - p.distance_to(mid_) < 17.0 and Map.road(o.x + p.x, o.y + p.y) < 16.5: return
+	var q := o + p; b.xf = Transform3D(Basis.IDENTITY, Vector3(q.x, _high(p), q.y)); b.box(Vector3(0, 0.3, 0), Vector3(1.8, 0.7, 1.8), Color(0.62, 0.58, 0.50), MeshBuilder.PLAIN, Color(0.10, 0.07, 0.04)); _tree(p, 0, tall)
 func _offices(q: Rect2, d: float):
 	var h := lerpf(52.0, 18.0, clampf((d - 520.0) / 600.0, 0.0, 1.0)); var x := q.position.x
 	while x < q.end.x - 18.0:
@@ -277,7 +331,7 @@ func _offices(q: Rect2, d: float):
 		if rng.randf() < 0.92:
 			var hh := roundf(h * rng.randf_range(0.5, 1.35) / 3.4) * 3.4; hh = clampf(minf(hh, _limit(Rect2(c - Vector2(w, dd) * 0.5, Vector2(w, dd)))), 6.8, 80.0)
 			if _at(c, w, dd):
-				var col: Color = WALL[rng.randi() % 6] if rng.randf() < 0.65 else TOWER[rng.randi() % 6]
+				var col: Color = STONE[rng.randi() % 5] if rng.randf() < 0.4 else WALL[rng.randi() % 6] if rng.randf() < 0.6 else TOWER[rng.randi() % 6]
 				b.begin("office", Vector3(w, hh, dd)); b.box(Vector3(0, hh * 0.5 - 0.5, 0), Vector3(w, hh + 1.0, dd), col, MeshBuilder.OFFICE, [Color(0.3, 0.3, 0.31), Color(0.44, 0.42, 0.37), Color(0.32, 0.16, 0.12)][rng.randi() % 3])
 				_shopfront(w, dd)
 				if rng.randf() < 0.7: b.box(Vector3(rng.randf_range(-4, 4), hh + 1.2, rng.randf_range(-6, 6)), Vector3(6, 2.4, 5), Color(0.55, 0.55, 0.54))
@@ -298,7 +352,7 @@ func _slab(c: Vector2, w: float, d: float, yaw: float, floors: int, col: Color, 
 	_awning(w * rng.randf_range(-0.3, 0.3), 2.9, d * 0.5, 3.0, 1.4, 1.0, Color(0.75, 0.73, 0.68))
 	_solid(w, h + 1.0, d)
 func _flats(q: Rect2):
-	var col: Color = (WALL if rng.randf() < 0.6 else PASTEL)[rng.randi() % 6]; var floors := rng.randi_range(4, 6); var pitched := rng.randf() < 0.55; var dd := 12.5
+	var col: Color = WALL[rng.randi() % 6] if rng.randf() < 0.6 else _colour(); var floors := rng.randi_range(4, 6); var pitched := rng.randf() < 0.55; var dd := 12.5
 	for s: float in [-1.0, 1.0]:
 		var z := q.get_center().y + s * (q.size.y - dd) * 0.5; var w := (q.size.x - 8.0) * 0.5
 		for t: float in [-1.0, 1.0]: _slab(Vector2(q.get_center().x + t * (w * 0.5 + 4.0), z), w - 0.5, dd, 0.0, floors + rng.randi_range(-1, 1), col, pitched)
@@ -315,7 +369,7 @@ func _old(q: Rect2):
 			var w := minf(rng.randf_range(7.5, 12.5), q.end.x - x); var dd := rng.randf_range(10.0, 13.0)
 			var c := Vector2(x + w * 0.5, q.get_center().y + s * (q.size.y - dd) * 0.5)
 			if rng.randf() < 0.93 and w > 6.5 and _at(c, w, dd):
-				var floors := rng.randi_range(2, 4); var h := floors * 3.0 + 0.4; var rise := rng.randf_range(3.4, 5.0); var col: Color = PASTEL[rng.randi() % PASTEL.size()]
+				var floors := rng.randi_range(2, 4); var h := floors * 3.0 + 0.4; var rise := rng.randf_range(3.4, 5.0); var col := _colour()
 				b.begin("house", Vector3(w - 0.15, h + rise, dd))
 				b.gable(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w - 0.15, h + 1.0, dd), rise, col, ROOF[[0, 1, 3, 0, 2][rng.randi() % 5]])
 				_front(0, 0, s * (dd * 0.5 + 0.07), w - 1.6, 2.7, s, Color(0.25, 0.22, 0.20), MeshBuilder.GLASS)
@@ -332,7 +386,7 @@ func _homes(gx: int, q: Rect2):
 			if mid - w * 0.5 < q.position.x or mid + w * 0.5 > q.end.x or rng.randf() > (0.82 if absf(q.get_center().x) < 1400.0 and absf(q.get_center().y) < 1100.0 else 0.4): continue
 			var c := Vector2(mid, q.get_center().y + s * ((q.size.y - dd) * 0.5 - 3.5))
 			if not _at(c, w, dd): continue
-			_house(w, dd, rng.randi_range(1, 2), WALL[rng.randi() % 6] if rng.randf() < 0.7 else PASTEL[rng.randi() % 7], s)
+			_house(w, dd, rng.randi_range(1, 2), WALL[rng.randi() % 6] if rng.randf() < 0.7 else _colour(), s)
 			if rng.randf() < 0.4: _tree(c + Vector2(rng.randf_range(-5, 5), -s * (dd * 0.5 + rng.randf_range(3, 7))), 0 if rng.randf() < 0.8 else 1)
 			if rng.randf() < 0.14: _car(c + Vector2((w * 0.5 + 1.6) * (1.0 if mid + w * 0.5 + 3.0 < q.end.x else -1.0), s * 3.0), PI / 2)
 ## One family house where the builder stands, its door towards `street` (+1 or -1 along z).
@@ -429,7 +483,7 @@ func _fountain(c: Vector2):
 func _townhall(r: Rect2):
 	var c := r.get_center(); var col := Color(0.80, 0.68, 0.44)
 	if _at(c + Vector2(0, -32), 110, 30):
-		b.begin("hall", Vector3(110, 50, 30)); var roof := Color(0.16, 0.26, 0.24)
+		marks.townhall = b.begin("hall", Vector3(110, 50, 30)); var roof := Color(0.16, 0.26, 0.24)
 		b.gable(Vector3(0, 8.5, 0), Vector3(84, 18, 22), 7.0, col, roof, MeshBuilder.OFFICE)
 		for s: float in [-1.0, 1.0]: b.box(Vector3(s * 48, 10.5, 0), Vector3(14, 22, 30), col.lightened(0.08), MeshBuilder.HOUSE); b.cyl(Vector3(s * 48, 21.5, 0), 11.0, 0.2, 9.0, 4, roof, MeshBuilder.PLAIN, false)
 		_town_clock(Vector2(0, 8), col.lightened(0.12), 38.0)
@@ -444,7 +498,7 @@ func _townhall(r: Rect2):
 func _cathedral(r: Rect2):
 	var c := r.get_center(); var col := Color(0.70, 0.60, 0.46); var roof := Color(0.40, 0.14, 0.08)
 	if _at(c, 82, 44):
-		b.begin("hall", Vector3(82, 70, 44))
+		marks.cathedral = b.begin("hall", Vector3(82, 70, 44))
 		b.gable(Vector3(6, 11.5, 0), Vector3(62, 24, 22), 13.0, col, roof, MeshBuilder.PLAIN); b.box(Vector3(14, 11.5, 0), Vector3(18, 24, 44), col, MeshBuilder.PLAIN, roof)
 		for k in 6:
 			for s: float in [-1.0, 1.0]: b.box(Vector3([-22.0, -13.0, -4.0, 27.0, 31.5, 36.0][k], 11, s * 11.06), Vector3(3.0, 11.0, 0.1), Color(0.16, 0.22, 0.34), MeshBuilder.GLASS)
@@ -470,7 +524,7 @@ func _market(r: Rect2):
 func _museum(r: Rect2):
 	var c := r.get_center(); var col := Color(0.82, 0.79, 0.68)
 	if _at(c + Vector2(0, -8), 104, 50):
-		b.begin("hall", Vector3(104, 44, 50)); var green := Color(0.16, 0.42, 0.34)
+		marks.museum = b.begin("hall", Vector3(104, 44, 50)); var green := Color(0.16, 0.42, 0.34)
 		b.box(Vector3(0, 7, 0), Vector3(104, 15, 38), col, MeshBuilder.HOUSE, Color(0.45, 0.42, 0.36)); b.box(Vector3(0, 9, 0), Vector3(38, 19, 46), col.lightened(0.05), MeshBuilder.HOUSE, Color(0.5, 0.46, 0.4))
 		for k in 8: b.cyl(Vector3(-17.5 + k * 5.0, 0, 26.0), 1.0, 0.85, 15.0, 8, Color(0.90, 0.88, 0.80))
 		b.gable(Vector3(0, 16.0, 24.5), Vector3(40, 2.0, 7), 5.0, col, Color(0.55, 0.30, 0.18))
@@ -484,7 +538,7 @@ func _museum(r: Rect2):
 func _stadium(r: Rect2):
 	var c := r.get_center()
 	if not _at(c, 264, 174): return
-	b.begin("hall", Vector3(264, 30, 174)); var seats := [Color(0.62, 0.08, 0.06), Color(0.08, 0.22, 0.55), Color(0.82, 0.80, 0.76)]; var concrete := Color(0.66, 0.65, 0.62); var n := 28
+	marks.stadium = b.begin("hall", Vector3(264, 30, 174)); var seats := [Color(0.62, 0.08, 0.06), Color(0.08, 0.22, 0.55), Color(0.82, 0.80, 0.76)]; var concrete := Color(0.66, 0.65, 0.62); var n := 28
 	var ring := func(k: int, rad: float, y: float) -> Vector3:
 		var a := TAU * (k % n) / n; return Vector3(cos(a) * rad * 1.35 + (43.0 if cos(a) >= 0.0 else -43.0) * minf(absf(cos(a)) * 4.0, 1.0), y * 1.35, sin(a) * rad * 1.35)
 	for k in n:
@@ -511,7 +565,7 @@ func _stadium(r: Rect2):
 func _hospital(r: Rect2):
 	var c := r.get_center(); var white := Color(0.92, 0.92, 0.88)
 	if _at(c, 120, 74):
-		b.begin("office", Vector3(120, 30, 74))
+		marks.hospital = b.begin("office", Vector3(120, 30, 74))
 		for s: float in [-1.0, 1.0]: b.box(Vector3(s * 46, 10, 0), Vector3(26, 22, 74), white, MeshBuilder.OFFICE, Color(0.55, 0.56, 0.56))
 		b.box(Vector3(0, 12.5, 0), Vector3(66, 27, 30), white, MeshBuilder.OFFICE, Color(0.55, 0.56, 0.56))
 		b.cyl(Vector3(-6, 26, 0), 13.0, 13.0, 0.7, 18, Color(0.16, 0.18, 0.20)); b.cyl(Vector3(-6, 26.72, 0), 11.6, 11.6, 0.04, 18, Color(0.85, 0.62, 0.05)); b.cyl(Vector3(-6, 26.78, 0), 10.4, 10.4, 0.04, 18, Color(0.16, 0.18, 0.20))
@@ -549,7 +603,7 @@ func _rail(gx: int, gz: int):
 		if gx != -5: return
 		var c := Vector2(-3.5 * BX, gz * BZ + 33.0)
 		if _at(c, 244, 52):
-			b.begin("hall", Vector3(244, 34, 52)); var brick := Color(0.60, 0.30, 0.19)
+			marks.station = b.begin("hall", Vector3(244, 34, 52)); var brick := Color(0.60, 0.30, 0.19)
 			b.arch(Vector3(-20, 0, 0), 200, 50, 9.0, 16.0, 14, Color(0.56, 0.62, 0.68))
 			for s: float in [-1.0, 1.0]:
 				b.box(Vector3(-20, 4.5, s * 24.6), Vector3(200, 10, 1.6), brick, MeshBuilder.HOUSE); b.box(Vector3(-20, 9.8, s * 25.0), Vector3(201, 0.8, 2.6), Color(0.82, 0.79, 0.70))
@@ -599,7 +653,7 @@ func _picture(parent: Node3D, i: int):
 
 ## Street lamps, red lights on the tall towers, and the cars.
 func _roads(parent: Node3D, i: int):
-	var at: Vector2 = Map.ISLANDS[i].center; var poles := MeshBuilder.new(); var cars := []
+	var at: Vector2 = Map.ISLANDS[i].center; var poles := Quick.new(); var cars := []
 	for r in Map.ROADS[i]:
 		var a := at + Vector2(r[0], r[1]); var z := at + Vector2(r[2], r[3]); var L := a.distance_to(z); var d := (z - a) / L; var n := Vector2(-d.y, d.x)
 		for k in range(1, int(L / 55.0)):
