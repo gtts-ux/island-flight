@@ -5,9 +5,21 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "places", "island", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
+	for t in ["clock", "places", "air", "island", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
+
+## A flight that starts in the air has free sky ahead, on every route.
+func _air():
+	var tight := []; var n := 0; var moved := []
+	for i in Map.ISLANDS.size():
+		for to in Map.ISLANDS.size():
+			if to == i: continue
+			var at := Map.air_start(i, to, 900.0); var a := deg_to_rad(at[1]); var v := Vector2(sin(a), -cos(a)); var free := Map.room(at[0], v); n += 1
+			if free < 300.0: tight.append("%s to %s: %.0f m" % [Map.ISLANDS[i].name, Map.ISLANDS[to].name, free])
+			var old := Map.to_world(i, 5500, -600, 900.0)
+			if old.distance_to(at[0]) > 1.0: moved.append("%s to %s had %.0f m, now %.0f" % [Map.ISLANDS[i].name, Map.ISLANDS[to].name, Map.room(old, v), free])
+	ok(tight.is_empty(), "a start in the air has free sky ahead on all %d routes%s" % [n, "" if tight.is_empty() else ": " + ", ".join(tight)]); print("    other place than usual: ", "; ".join(moved))
 
 ## No gaps in the planes' skins: from points inside each body, every line of sight has to end on the plane.
 ## A line that gets out is a gap you could see through, or into the body, from outside.

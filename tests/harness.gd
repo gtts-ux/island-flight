@@ -48,9 +48,10 @@ func _ready():
 	elif a[0] == "--night": await night(a[1])
 	elif a[0] == "--boom": await barrier(a[1])
 	elif a[0] == "--damage": await damage(a[1], a[2] if a.size() > 2 else "")
-	elif a[0] in ["--rain", "--pits", "--ring", "--readme", "--clicks", "--mouse", "--trip", "--fov"]:
+	elif a[0] in ["--marks", "--rain", "--pits", "--ring", "--readme", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
-		if a[0] == "--rain": await t.rain(a[1] if a.size() > 1 else "")
+		if a[0] == "--marks": await t.marks(a[1])
+		elif a[0] == "--rain": await t.rain(a[1] if a.size() > 1 else "")
 		elif a[0] == "--pits": await t.pics(a[1], a[2] if a.size() > 2 else "")
 		elif a[0] == "--ring": await t.ring(a[1], a[2] if a.size() > 2 else "")
 		elif a[0] == "--readme": await t.readme(a[1])
@@ -714,7 +715,7 @@ func keys(dir: String):
 		key("pitch_up", true); t = 0.0
 		while f.agl < 40 and t < 20 and f.crashed == "": await wait(0.1); t += 0.1
 		key("pitch_up", false); say(f.crashed == "" and f.agl >= 40, "takes off by keyboard " + f.crashed)
-		await tap("gear"); await wait(14.0 if id == "b747" else 7.0); say(f.gear < 0.01, "gear key raises gear")
+		await tap("gear"); await wait(Specs.ALL[id].gear_time + 2.0); say(f.gear < 0.01, "gear key raises gear")
 		if f.s.flaps.size() > 1:
 			for k in f.s.flaps.size(): await tap("flaps_up")
 			say(f.flap_i == 0, "flaps key")

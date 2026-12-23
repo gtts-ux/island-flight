@@ -61,7 +61,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 
 ## First flight
 1. Hold Shift for full throttle and steer with Q and E.
-2. When the speed reaches the cyan mark on the speed tape, hold S.
+2. When the speed reaches the cyan mark on the speed scale, hold S.
 3. Press G to raise the gear, then V for the flaps.
 4. Follow the pink marker on the compass to your destination.
 5. To land: slow down, gear down (G), flaps down (F), and keep the two pink diamonds centred.
@@ -71,7 +71,7 @@ Outside the cockpit three screens sit along the bottom, the same ones the cockpi
 - **Flight display**, left: the horizon in the middle, speed on the left tape, height on the right one, climb or descent beside it, the compass below. The top line shows the throttle, who flies (MANUAL or the autopilot) and Easy or Realistic. The cyan mark on the speed tape is the take-off or landing speed; red means too slow or too fast. Near the ground the height above it shows in the middle.
 - **Engines**, middle: one dial per engine, with a cyan mark where the throttle is. Below are the gear lamps, flaps or nose, airbrake, brakes and lights.
 - **Map**, right: north is up, the pink line is your way. The bottom line shows the destination, its runway, how far and how long.
-On the approach two pink diamonds appear on the flight display: keep both in the middle. H hides the instruments.
+On the approach two pink diamonds appear on the flight display, or on the round horizon in cockpits with dials: keep both in the middle. The fighters' own screens are green, and so are the marks on them. H hides the instruments.
 
 ## Cockpit
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.

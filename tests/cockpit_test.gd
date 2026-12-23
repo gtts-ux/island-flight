@@ -20,6 +20,22 @@ func pics(dir: String, only := ""):
 			main.look = at; await wait(2.5); main.look = at; main.look_idle = 0.0; await wait(0.2); await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image(); im.resize(640, 640 * im.get_height() / im.get_width()); im = im.get_region(Rect2i(0, (im.get_height() - 350) / 2, 640, 350)); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 0, 640, 350), Vector2i(i % 3 * 640, i / 3 * 350))
 		sheet.save_jpg("%s/pits_%s.jpg" % [dir, c[0]], 0.88); Settings.d.weather = "Clear"
+## What the tips tell a pilot to follow has to be on the round dials too: -- --marks <dir>
+func marks(dir: String):
+	for id in Specs.ALL:
+		await go(id, "Approach", "Midday"); main.hud.visible = false; var c = main.pit; var g: Gauges = c.dials; await wait(1.0); var f = main.f; var path: Array = main.hud.guide(); var said: String = main.hue("pink")
+		var hor := -1; var spd := -1; var hdg := -1
+		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 2 and hor < 0: hor = i
+		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 4 and spd < 0: spd = i
+		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 1 and hdg < 0: hdg = i
+		ok((said == "") == (id in ["f16", "f18"]), "%s: the tips name a colour only where the marks have one" % Specs.ALL[id].title)
+		if hor < 0 or spd < 0: continue
+		var h: Vector4 = g.vals[hor]; var s: Vector4 = g.vals[spd]
+		ok(path.size() == 2 and absf(h.z - path[0]) < 0.12 and absf(h.w - path[1]) < 0.12, "  the diamonds on the horizon stand where the landing path is: %.2f %.2f, %s" % [h.z, h.w, path])
+		var fast: float = f.V; ok((s.w > s.x) == (f.shown_ias() < f.s.vref), "  the cyan mark is on the right side of the hand: mark %.2f, hand %.2f, %.0f m/s flown, %.0f wanted" % [s.w, s.x, fast, f.s.vref])
+		if hdg >= 0: var t: Vector3 = main.hud._target(); var b := atan2(t.x - f.pos.x, f.pos.z - t.z); ok(absf(angle_difference(g.vals[hdg].x + g.vals[hdg].y, b)) < 0.05, "  the pink mark on the compass points to %s" % Map.ISLANDS[main.hud.dest].name)
+		main.look = Vector2(0.0, -0.45); await wait(0.1); main.look = Vector2(0.0, -0.45); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/marks_%s.jpg" % [dir, id], 0.9)
+
 ## Which way the drops on the glass really move, measured in the picture: two shots a moment apart, and the shift that lays one over the other. -- --rain [plane,plane]
 func rain(only := ""):
 	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.msaa = 0

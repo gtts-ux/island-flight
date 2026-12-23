@@ -213,3 +213,16 @@ How: all twelve cockpits photographed at night, in a storm and parked in the rai
 Nothing new found.
 
 Checked and fine: every panel, screen and dial can be read at night and in the dark of a storm; the drops run down when standing, sideways to the back when fast, and never up, in all twelve cockpits; rolls, loops, spins, dives and engine-off glides (48 checks).
+
+## Round 18
+
+How: every start in the game (every plane, island and way to start, 224 of them) in Easy and again in Realistic; every key in ten planes; menus by keyboard and mouse; the autopilot through storms in the 737 and the Beaver; and the tips and README read against what the new cockpits really show.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 38 | In the cockpits with round dials (Concorde, Blackbird, Beaver, Mallard) the tips say "wait for the cyan speed mark" and "keep the pink diamonds centred", but nothing in there showed them, and the compass had no pink marker to the destination. The new dials had replaced the screen that drew all three | The speed dial has a cyan mark on its rim (take-off speed on the ground, landing speed in the air), the round horizon shows the two pink diamonds on the way in, the compass a pink pointer to the destination. `test_pits` checks that every cockpit has all three, `--marks` that they stand right in flight |
+| 39 | In the F-16 and F/A-18F the same tips name colours that their green screens do not have | The tips leave the colour out in those two cockpits |
+| 40 | Starting "In the air" at Icefang flew straight into the mountain within 15 seconds, on every route from there and in almost every plane: the start was always on the same side of the runway, and there the mountain stands in the way | The start is on a side with free sky ahead (now 944 m of room); `test_world.tscn -- air` checks all 42 routes |
+| 41 | The key test said the A380's gear key does not work: it waited 7 seconds, but that gear takes 9 (a test bug, not a game bug) | It waits as long as each plane's gear takes |
+
+Checked and fine: all other starts, in both flying modes; all other keys; the map and the menus by mouse and by keyboard; the autopilot lands both planes through a storm.

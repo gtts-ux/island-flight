@@ -29,7 +29,7 @@ func refresh(dt: float, power: float):
 	for i in list.size():
 		var g: Vector4 = list[i].call(on); var s: Vector4 = shown[i]
 		for j in 3: s[j] = g[j] if g[j] > 50.0 or s[j] > 50.0 else s[j] + wrapf(g[j] - s[j], -PI, PI) * k if absf(g[j] - s[j]) > PI else lerpf(s[j], g[j], k)
-		shown[i] = s; vals[i] = s
+		s.w = g.w; shown[i] = s; vals[i] = s
 	gm.set_shader_parameter("val", vals); gm.set_shader_parameter("power", power)
 
 # ---- what they show. A scale: values v0 to v1 lie at a0 to a1 degrees from the top, clockwise
@@ -46,9 +46,11 @@ func _spec(what: String) -> Dictionary:
 	var G := Color(0.10, 0.55, 0.20); var R := Color(0.72, 0.05, 0.03); var Y := Color(0.80, 0.58, 0.05); var W := Color(0.85, 0.85, 0.82); var pr: bool = s.has("prop")
 	var n1 := func() -> float: return (0.2 + 0.8 * m.f.en1[i]) * m.f.spin[i] if i < m.f.en1.size() else 0.0
 	match w[0]:
-		"spd":
+		"spd":          # with a cyan mark on the rim: take-off speed on the ground, landing speed in the air
 			var k := 3.6 if met else 1.9438; var top: float = s.vne * k * 1.12; var st := _nice(top); top = ceilf(top / st) * st; var vs: float = s.vref * k / 1.3
-			return one.call("AIRSPEED", "km/h" if met else "KNOTS", 0.0, top, st, func(): return m.f.shown_ias() * k, {a0 = -160.0, a1 = 160.0, minor = 2 if st == 20.0 else 5, arcs = [[vs, s.vfe * k, W, 0.02], [vs * 1.12, s.vne * k * 0.82, G, 0.0], [s.vne * k * 0.82, s.vne * k, Y, 0.0], [s.vne * k, s.vne * k * 1.012, R, 0.0]] if pr else [[s.vne * k, s.vne * k * 1.012, R, 0.0]]})
+			var d: Dictionary = one.call("AIRSPEED", "km/h" if met else "KNOTS", 0.0, top, st, func(): return m.f.shown_ias() * k, {a0 = -160.0, a1 = 160.0, minor = 2 if st == 20.0 else 5, arcs = [[vs, s.vfe * k, W, 0.02], [vs * 1.12, s.vne * k * 0.82, G, 0.0], [s.vne * k * 0.82, s.vne * k, Y, 0.0], [s.vne * k, s.vne * k * 1.012, R, 0.0]] if pr else [[s.vne * k, s.vne * k * 1.012, R, 0.0]]})
+			var hand: Callable = d.read; d.kind = 4; d.read = func(on: bool) -> Vector4: var h: Vector4 = hand.call(on); h.w = _ang(d, (s.vr if m.f.contact > 0 else s.vref) * k); return h
+			return d
 		"alt":
 			var k := 1.0 if met else 3.2808; var d: Dictionary = one.call("ALTITUDE", "x100 m" if met else "x100 ft", 0.0, 10.0, 1.0, func(): return 0.0, {a0 = 0.0, a1 = 360.0})
 			d.read = func(_on): var h: float = maxf(m.f.pos.y, 0.0) * k; return Vector4(fposmod(h / 1000.0, 1.0) * TAU, fposmod(h / 10000.0, 1.0) * TAU, fposmod(h / 100000.0, 1.0) * TAU, 0)
@@ -57,8 +59,10 @@ func _spec(what: String) -> Dictionary:
 			var k := 1.0 if met else 0.19685; var top := (10.0 if met else 2.0) if pr else 30.0 if met else 6.0
 			return one.call("CLIMB", "m/s" if met else "x1000 ft/min", -top, top, top / (4.0 if pr else 3.0), func(): return clampf(m.f.vel.y * k, -top, top), {a0 = -260.0, a1 = 80.0, fmt = "%s"})
 		"mach": var t := 3.5 if s.get("mne", 1.0) > 2.5 else 2.4 if s.has("mne") else 1.0; return one.call("MACH", "", 0.0 if t > 1.0 else 0.3, t, 0.5 if t > 1.0 else 0.1, func(): return m.f.mach + m.f.jolt * 0.08 * sin(m.f.jolt * 22.0), {fmt = "%.1f", arcs = [[s.get("mne", 0.9), s.get("mne", 0.9) * 1.015, R, 0.0]]})
-		"hdg": return {kind = 1, face = "hdg", read = func(_on): return Vector4(deg_to_rad(m.f.heading()), 0, 99, 0)}
-		"hor": return {kind = 2, face = "hor", read = func(_on): return Vector4(m.f.bank(), clampf(m.f.pitch(), -0.9, 0.9), 99, 0)}
+		"hdg":          # with a pink mark at the rim: the way to the destination
+			return {kind = 1, face = "hdg", read = func(_on): var t: Vector3 = m.hud._target(); var h: float = deg_to_rad(m.f.heading()); return Vector4(h, angle_difference(h, atan2(t.x - m.f.pos.x, m.f.pos.z - t.z)), 99, 0)}
+		"hor":          # with the two pink diamonds of the landing path, when lined up
+			return {kind = 2, face = "hor", read = func(_on): var g: Array = m.hud.guide(); return Vector4(m.f.bank(), clampf(m.f.pitch(), -0.9, 0.9), g[0] if g.size() else 99.0, g[1] if g.size() else 99.0)}
 		"turn": return {kind = 3, face = "turn", read = func(_on): return Vector4(clampf(-m.f.w.y * 4.0, -0.7, 0.7) * -1.0, clampf(m.f.beta * -6.0, -1.0, 1.0), 99, 0)}
 		"n1": return one.call("N1", "%", 0.0, 110.0, 20.0, func(): return n1.call() * 100.0, {elec = true, minor = 2, arcs = [[60.0, 100.0, G, 0.0], [102.0, 104.0, R, 0.0]]})
 		"rpm": return one.call("RPM", "x100", 0.0, 30.0, 5.0, func(): return m.f.spin[i] * (6.0 + 17.0 * pow(m.f.en1[i], 0.6)) if i < m.f.en1.size() else 0.0, {arcs = [[16.0, 20.0, G, 0.0], [23.0, 23.4, R, 0.0]]})

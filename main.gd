@@ -220,8 +220,8 @@ func spawn():
 		"Approach":
 			f.place(Map.to_world(to, Map.aim(to) - 6450, 0, 6450 * tan(Map.glide(to)) - s.wheels[1].y), Map.ISLANDS[to].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.vel.y = -4.0; assist.trim = 0.06; f.hook = Map.is_ship(to) or to == Map.ICE and s.has("hook"); f.hook_k = float(f.hook)
 		"Air":
-			var v: Vector2 = Map.ISLANDS[to].center - Map.ISLANDS[i].center; var air: Array = s.get("air", [900.0, s.cruise])
-			f.place(Map.to_world(i, 5500, -600, air[0]), rad_to_deg(atan2(v.x, -v.y)), air[1]); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
+			var air: Array = s.get("air", [900.0, s.cruise]); var at := Map.air_start(i, to, air[0])
+			f.place(at[0], at[1], air[1]); f.gear_down = false; f.gear = 0.0; f.throttle = 0.6; f.n1 = 0.6
 	if d.start == "Air" and s.has("air"): f.throttle = 1.0; f.n1 = 1.0; f.burner = true; f.ab = 1.0
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	film.clear()
@@ -501,7 +501,7 @@ func _ap_events():
 	match ev:
 		"ahead": hud.say("At 300 ft the autopilot gives the landing to you. " + ("Get ready to fly it onto the deck" if Map.is_ship(pilot.to) else "Short and icy: touch down early, brake gently" if Map.by_hand(pilot.to) else "Press %s to let it land, or get ready to fly" % Settings.key_name("autoland")), 8); snd.one("beep", -8)
 		"soon": hud.say("YOUR LANDING: get ready to take over" + ("" if Map.by_hand(pilot.to) else ", or press %s for autoland" % Settings.key_name("autoland")), 6); snd.voice.say("your_landing", 1)
-		"yours": _ap_off("yours"); _back(""); hud.say("You have control: keep the pink diamonds centred, cut the throttle over the runway", 7)
+		"yours": _ap_off("yours"); _back(""); hud.say("You have control: keep the %sdiamonds centred, cut the throttle over the runway" % hue("pink"), 7)
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
 func _unhandled_input(e: InputEvent):
@@ -904,6 +904,8 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	if c == "cockpit" and near < 1.0: model.keep_off(near)
 	cam.near = near; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 6.0)) if c != "tower" else fov
 
+## The colour of a mark, for a tip: left out in the fighters' cockpits, where every screen is green.
+func hue(c: String) -> String: return "" if inside() and pit and pit.screen_look in ["viper", "hornet"] else c + " "
 func _hints():
 	if act and not act.usual_help(): hud.hint = ""; return
 	var K := func(a): return Settings.key_name(a)
@@ -913,11 +915,11 @@ func _hints():
 	elif f.on_water and not was_air:
 		if f.gear_down: h = "Press %s to raise the wheels" % K.call("gear")
 		elif f.throttle < 0.6 and f.V < 15: h = "Hold %s for full throttle. Steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")]
-		elif f.V < s.vr * 0.97: h = "Keep it straight. Wait for the cyan speed mark"
+		elif f.V < s.vr * 0.97: h = "Keep it straight. Wait for the %sspeed mark" % hue("cyan")
 		else: h = "Hold %s to lift off the water" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
-		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the cyan speed mark" % [K.call("yaw_left"), K.call("yaw_right")]
+		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the %sspeed mark" % [K.call("yaw_left"), K.call("yaw_right"), hue("cyan")]
 		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact == 0 and pilot == null:
 		var d := Vector2(Map.to_world(hud.dest, 0, 0).x - f.pos.x, Map.to_world(hud.dest, 0, 0).z - f.pos.z).length()
@@ -926,10 +928,10 @@ func _hints():
 		elif d > 9000 and not f.gear_down and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
 		elif hud.dest == Map.ICE and s.has("hook") and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook: a cable crosses the ice 570 m from the start" % K.call("hook")
-		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the pink diamonds centred and fly it onto the deck. Missed the wires? Full throttle"
+		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the %sdiamonds centred and fly it onto the deck. Missed the wires? Full throttle" % hue("pink")
 		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" (wheels stay up on water)" if f.amph else "") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
 		elif d < 5000 and Map.by_hand(hud.dest) and not sea and f.gear_down and f.agl > 0: h = "Short runway of ice. Touch down right behind the start, no higher and no faster than the diamonds and %s" % hud.speed(s.vref)
-		elif d < 9000 and f.gear_down and f.agl > 60: h = "Keep the pink diamonds centred. Aim for %s" % hud.speed(s.vref)
+		elif d < 9000 and f.gear_down and f.agl > 60: h = "Keep the %sdiamonds centred. Aim for %s" % [hue("pink"), hud.speed(s.vref)]
 		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
 	elif f.contact > 0 and f.V > 45.0 and s.has("chute") and not f.chute: h = "Press %s for the drag parachute" % K.call("hook")
 	elif f.on_water and f.V > 8.0: h = "Cut the throttle: the water slows you down. Lower the wheels only to drive up a beach"

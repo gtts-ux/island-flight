@@ -118,6 +118,19 @@ func to_local(i: int, x: float, z: float) -> Vector2:
 	var p: Vector2 = Vector2(x, z) - ISLANDS[i].center - ISLANDS[i].rwy
 	var d := dir(i)
 	return Vector2(p.dot(d), p.dot(Vector2(-d.y, d.x)))
+## Where a flight that starts in the air begins, on the way from i to another island: [place, heading]. Beside the first end of the runway, or, with a mountain on the way there, where the way is free.
+func air_start(i: int, to: int, y: float) -> Array:
+	var v: Vector2 = (ISLANDS[to].center - ISLANDS[i].center).normalized() if to != i else Vector2.from_angle(deg_to_rad(ISLANDS[i].hdg - 90.0)); var best := Vector3(); var most := -INF
+	for c in [Vector2(5500, -600), Vector2(5500, 600), Vector2(-5500, 600), Vector2(-5500, -600)]:
+		var p := to_world(i, c.x, c.y, y); var free := room(p, v)
+		if free > most: most = free; best = p
+		if free > 350.0: break
+	return [best + Vector3(0, maxf(350.0 - most, 0.0), 0), rad_to_deg(atan2(v.x, -v.y))]
+## The least height over ground or sea on the way straight ahead.
+func room(p: Vector3, v: Vector2, far := 9000.0) -> float:
+	var low := INF
+	for m in range(0, int(far), 60): low = minf(low, p.y - maxf(height(p.x + v.x * m, p.z + v.y * m), 0.0))
+	return low
 func to_world(i: int, u: float, v: float, y := 0.0) -> Vector3:
 	var d := dir(i)
 	var p: Vector2 = ISLANDS[i].center + ISLANDS[i].rwy + d * u + Vector2(-d.y, d.x) * v

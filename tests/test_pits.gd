@@ -35,6 +35,9 @@ func _one(id: String):
 					said[[q, v]] = 0; lost.append("%s at %.1f, the others at %.1f, %s (%d deg round, %d deg up): %s" % [q.name, v, others, g.snapped(Vector3.ONE * 0.01), roundi(yaw), roundi(pitch), "hidden behind a panel" if got == null else "too far round" if got == q else "the pointer takes %s" % got.name])
 			q.node.transform = q.rest * q.pose.call(others if q.kind == "lever" else 0.0)
 	ok(lost.is_empty(), "every control can be seen and clicked%s" % ("" if lost.is_empty() else ":\n      " + "\n      ".join(lost)))
+	# what the tips ask for: the speed to wait for, the landing path and the way to the destination
+	var dials := ["spd", "hor", "hdg"].filter(func(q): return c.dials.faces.has(q)); var pfd: bool = '_src("pfd"' in c.get_script().source_code or '"pfd"' in c.get_script().source_code
+	ok(pfd or dials.size() == 3, "speed mark, landing diamonds and the way to the destination are there, on %s" % ("a screen" if pfd else "the dials " + ", ".join(dials)))
 	# free view ahead for each pilot
 	for e in c.eyes:
 		var free := 0; var all := 0
