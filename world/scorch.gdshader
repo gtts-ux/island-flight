@@ -4,15 +4,16 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D look_tex : filter_linear, repeat_disable;
+uniform vec2 org;                 // the corner of the fire's grid, and its width: 64 cells of 24 m
 global uniform float night;
-varying vec3 wp;
+varying vec3 wp; varying vec2 at;
 void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; at = (wp.xz - org) / (64.0 * 24.0);
 	// a little towards the eye: it looks the same, and the ground far away, drawn with fewer corners, does not cut through it
 	vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; VERTEX += (eye - VERTEX) * 0.004;
 }
 void fragment() {
-	vec4 c = texture(look_tex, UV);
+	vec4 c = texture(look_tex, at);
 	float n = texture(noise_tex, wp.xz / 90.0).r, f = texture(noise_tex, wp.xz / 23.0 + vec2(0.3, 0.7)).r;
 	vec3 ash = mix(vec3(0.010, 0.008, 0.006), vec3(0.070, 0.060, 0.050), smoothstep(0.45, 0.8, f));
 	ALBEDO = mix(ash, vec3(0.022, 0.034, 0.040), c.g); ROUGHNESS = mix(1.0, 0.45, c.g);
