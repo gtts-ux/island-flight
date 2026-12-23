@@ -33,6 +33,7 @@ func _ready():
 	sparks = _particles(Color(1.0, 0.75, 0.3, 1.0), 40, 0.5, 9.0, 0.35, true); sparks.one_shot = false; sparks.explosiveness = 0.0; sparks.spread = 60.0; sparks.gravity = Vector3(0, -9.0, 0); sparks.damping_min = 0.0; sparks.damping_max = 0.0
 	dmg = DamageLevel.new(); add_child(dmg); dmg.setup(_particles)
 	add_child(fires); add_child(ruins); ruins.setup(fires); add_child(wrecks); wrecks.setup(fires); add_child(crew_view); crew_view.setup(crew)
+	ruins.boom.connect(func(at: Vector3, power: float): var far := cam.position.distance_to(at); if far < 4000.0: snd.one("crash", clampf(-far / 250.0, -30.0, 0.0) - 8.0 * (1.0 - power), 0.7); shake = maxf(shake, (1.0 - far / 500.0) * power))
 	for k in 3: var t := _particles(Color(0.17, 0.165, 0.16, 0.35), 80, 3.2, 3.0, 7.0); t.one_shot = false; t.explosiveness = 0.0; t.damping_min = 0.0; t.damping_max = 0.5; t.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; t.preprocess = 3.2; DamageLevel.ragged(t, false, 0.2); trails.append(t)
 	DamageLevel.ragged(fire, true, 0.5); DamageLevel.ragged(boom, false, 0.30)
 	dmg.splash.connect(_splash); dmg.bang.connect(func(): snd.one("crash", 0); shake = 1.0)

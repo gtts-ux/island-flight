@@ -9,6 +9,8 @@ class One:
 	var node: MeshInstance3D                                            # the mesh it is a part of, many buildings share one
 	var boxes := []                                                     # its hit boxes, the same arrays that lie in Map.grid: [inverse transform, half size, id]
 	var full := []                                                      # the boxes as they were when it was whole
+	# its shape as made (MeshBuilder), for what breaks off it: four corners, a colour and a style for each face
+	var q := PackedVector3Array(); var qc := PackedColorArray(); var qs := PackedByteArray()
 	func top() -> float: return xf.origin.y + size.y
 	func middle() -> Vector3: return xf.origin + Vector3(0, size.y * 0.5, 0)
 static var all: Array[One] = [null]
