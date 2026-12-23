@@ -48,6 +48,10 @@ func kinds():
 		bad += _missing(W, q[0] + " in the air")
 		if q[0] == "b737": main.stand(); await get_tree().create_timer(3.0).timeout; bad += _missing(W, q[0] + " in the cabin"); main.stand(); await get_tree().create_timer(0.6).timeout; if main.cabin: main._sit()
 		main.f._crash("Hit the ground"); await get_tree().create_timer(1.0).timeout; bad += _missing(W, q[0] + " after a crash"); main.go_menu()
+	for id in ["res_fire", "res_president"]:          # the rescue flights show things of their own: burnt ground and water, or a wreck and rafts
+		main.play(Rescue, id, "mallard"); await get_tree().create_timer(1.0).timeout
+		if id == "res_fire": var f = main.f; main.act.tank = main.act.cap; f.pos.y = 60.0; f.pos.x += 400.0; main.act.press(); main.act.dropping = true; await get_tree().create_timer(3.0).timeout
+		bad += _missing(W, id); main.go_menu()
 	print("  PASS " if bad == 0 else "  FAIL ", "everything a flight shows is prepared in the menu (%d not)" % bad)
 func _missing(W: Warm, when: String) -> int:
 	var n := 0

@@ -10,10 +10,13 @@ const EMPTY := 2.0                # seconds the doors take to let it all out
 const HEAVY := 0.65             # kg a litre weighs in the flight model, and how much harder the engines pull with a full tank: a real
 const BOOST := 0.3              # fire plane has power to spare, and the floats would never come unstuck otherwise
 const DRAG := 0.8; const AIR := 0.55; const SINKS := 9.81 / AIR          # how the air slows falling water: along, down, and its top speed downwards
-const LIMIT := {res_fire = 130, res_town = 420}                     # cells that may ever have burned
+const LIMIT := {res_fire = 220, res_town = 600}                     # cells that may ever have burned
+const CALM := 0.6               # every load that hits takes this much of the fire's strength: the ground crews get closer. Doing nothing changes nothing
+const CREWS := 14                # after two good loads they can put out this many burning patches themselves
 const HOUSES := 6                 # the town is lost with this many gone
 const TIME := 720.0               # the president's plane floats this long
 const NEAR := 250.0               # m: land this close to the raft
+const GALE := 11.0                # m/s: the wind of the town mission, for the fire and for the plane
 const STILL := 3.5                # m/s: as good as stopped. Idle engines alone push a seaplane on at a bit over 2
 
 static func tab() -> String: return "Rescue"
@@ -21,8 +24,8 @@ static func list() -> Array: return [
 	{id = "res_fire", name = "Forest fire", buttons = PLANES, text = "A forest burns near Stonehaven. Skim the sea to fill your tank, then drop the water on the flames."},
 	{id = "res_town", name = "Save the town", buttons = PLANES, text = "A strong wind drives the fire towards the houses of Stonehaven. Stop it before six have burned down."},
 	{id = "res_president", name = "The president at sea", buttons = PLANES, text = "The president's plane has come down in the ocean. Find the raft, pick everybody up and fly them to Meridian City."}]
-## A small plane gets a fire that may not grow as large.
-func limit() -> int: return int(LIMIT[id] * (0.7 if _plane() == "beaver" else 1.0))
+## A small plane gets a forest fire that may not grow as large. The town is lost by its houses, whatever flies.
+func limit() -> int: return int(LIMIT[id] * (0.7 if _plane() == "beaver" and id == "res_fire" else 1.0))
 func _plane() -> String: return choice if CAP.has(choice) else "mallard"
 func wants() -> Dictionary:
 	if id == "res_president": return {plane = _plane(), airport = 0, to = 4, start = "Water", tod = "Morning", weather = "Clear"}
@@ -38,6 +41,7 @@ var fire: ForestFire; var tank := 0.0; var cap := 2000.0; var dropping := false;
 var packets := []                 # water on its way down: [place, speed, litres, height it left at]
 var releases := []                # for the picture: [place, speed, seconds it will fall]
 var splashes := []                # for the picture: [place, width]
+var good := 0
 var hit := 0; var high := 0.0; var told := 0; var warned := false; var filled := false; var _rel := 0.0; var _pour := 0.0; var lake := Vector3.ZERO
 var scoop := 0.0                  # 0..1: water is coming in right now
 var glow := {}                    # square of the fire -> number in Fires
@@ -60,21 +64,27 @@ func _begin_fire():
 	var t2: Vector2 = Map.ISLANDS[1].center + Map.ISLANDS[1].town
 	var at := Vector3(t2.x + 310.0, 0, t2.y + 260.0) if town else Vector3(t2.x + 1250.0, 0, t2.y + 250.0)
 	var mid := at + (Vector3(-150, 0, -150) if town else Vector3.ZERO)          # the grid reaches into the town
-	var wind := Vector3(t2.x - at.x, 0, t2.y - at.z).normalized() * 9.0 if town else Vector3(5.5, 0, -2.0)
-	fire = ForestFire.new(); fire.setup(mid, 1, wind, rng.randi(), (0.95 if not small else 0.87 if town else 0.64) * (0.8 if town else 1.0), at)
-	if town: fire.add_houses(_town_houses(t2))
+	var wind := Vector3(t2.x - at.x, 0, t2.y - at.z).normalized() * GALE if town else Vector3(5.5, 0, -2.0)
+	fire = ForestFire.new(); fire.setup(mid, 1, wind, rng.randi(), (1.2 if town else 0.95 if not small else 0.64), at)
+	if town: fire.add_houses(_town_houses(t2)); f.gusts = Blow.new(rng.randi(), wind)
 	_float(Vector3(t2.x - 250.0, 0, t2.y + 1450.0), 90.0)          # along the coast, so a first run over the water is straight ahead
 	lake = _water_near(at)
 	say(("The wind drives a fire towards Stonehaven! " if town else "A forest is burning near Stonehaven. ") + "Full power: skim the water on your floats to fill the tank.", 9)
 func _town_houses(t2: Vector2) -> Array:
 	var out := []; var mid := Vector3(t2.x, 0, t2.y)
 	for b in Buildings.near(mid, 500.0): out.append([b.xf.origin, b.id])
-	if out.is_empty():          # no town built (a test without a world): houses all the same
-		var h: Vector2 = Map.ISLANDS[1].town_half; var r := RandomNumberGenerator.new(); r.seed = 8
-		while out.size() < 70:
-			var q := Vector2(r.randf_range(-1, 1), r.randf_range(-1, 1))
-			if q.length() < 1.0: out.append([mid + Vector3(q.x * h.x, 0, q.y * h.y), 0])
+	if out.is_empty():          # no town built (a test without a world): as many houses, where the real ones stand along the two streets
+		var r := RandomNumberGenerator.new(); r.seed = 8
+		for st in [[Vector2(73, -13), Vector2(-80, 70)], [Vector2(12, 24), Vector2(-24, -68)]]:
+			for k in (20 if st[0].x > 50.0 else 11):
+				var q: Vector2 = (st[0] as Vector2).lerp(st[1], r.randf()) + Vector2(r.randf_range(-12, 12), r.randf_range(-12, 12)); out.append([mid + Vector3(q.x, 0, q.y), 0])
 	return out
+## The air of the town mission: a strong steady wind and bumps of its own, whatever the game sets for the weather.
+class Blow extends Gusts:
+	var blow := Vector3.ZERO
+	func _init(seed_: int, wind_: Vector3): super(seed_); blow = wind_
+	func active() -> bool: return true
+	func step(dt: float, h: float, alt: float, b: float): steady = blow; power = 0.4; super.step(dt, h, alt, b)
 ## Open sea near a place, where the tank can be filled: the nearest spot with water all round.
 func _water_near(p: Vector3) -> Vector3:
 	for ring in range(2, 60):
@@ -129,7 +139,7 @@ func _ground(p: Vector3) -> float: return maxf(Map.height(p.x, p.z), 0.0)
 func ahead_of_drop() -> Array:          # where water let go now would land, and how wide
 	var p := f.pos + Vector3(0, -1.5, 0); var y := _ground(p + f.vel * 2.0); var at: Vector3 = fall(p, f.vel, y)[0]
 	return [at, spread(p.y - y, _wide())[0]]
-func _wide() -> float: return 29.0 if _plane() == "beaver" else 36.0
+func _wide() -> float: return 40.0 if _plane() == "beaver" else 48.0
 
 func _fight(dt: float) -> bool:
 	fire.step(dt)
@@ -174,12 +184,13 @@ func _fight(dt: float) -> bool:
 			for a in [-3, -2, 2, 3, -2 * ForestFire.N, 2 * ForestFire.N]:
 				if k + a > 0 and k + a < fire.state.size() and fire.state[k + a] == ForestFire.BURNING: warned = true; say("The fire is close to the houses!", 5); sound("beep", -4, 0.9); break
 	if id == "res_town" and fire.lost >= HOUSES: return lose("Six houses have burned down")
-	if loads > 0 and packets.is_empty() and not dropping and fire.burning() > 0 and fire.burning() <= (6 if loads >= 4 else 3): fire.finish(); say("The ground crews can put out the last flames.", 5)
+	if loads > 0 and packets.is_empty() and not dropping and fire.burning() > 0 and fire.burning() <= ((CREWS + (10 if id == "res_town" else 0)) if good >= 2 else 3): fire.finish(); say("The ground crews can put out the last flames.", 5)
 	if fire.burning() == 0: return _fire_out()
 	if fire.ignited >= limit(): return lose("The fire grew too big to stop")
 	return false
 func _report():
 	var far := high > 110.0
+	if hit >= 4: good += 1; fire.pace *= CALM * (0.5 if id == "res_town" else 1.0)
 	if hit > 0: say("Good drop! %d patches of fire are out." % hit if hit > 1 else "One patch of fire is out.", 4); sound("beep", -8, 1.6)
 	elif far: say("Too high: the water spread thin. Drop from about 40 metres.", 5)
 	else: say("The water missed the flames.", 3)
