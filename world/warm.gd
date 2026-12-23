@@ -13,6 +13,13 @@ func gather(root: Node, lamp := true):
 		if not n is GeometryInstance3D or n is Label3D: continue
 		var mm: MultiMesh = n.multimesh if n is MultiMeshInstance3D else null; var mesh: Mesh = mm.mesh if mm else n.mesh if "mesh" in n else null
 		if mesh and mesh.get_surface_count(): add(n.material_override if n.material_override else mesh.surface_get_material(0), mesh, [mm.use_colors, mm.use_custom_data] if mm else [true, true] if n is CPUParticles3D else [], lamp and n.layers != PlaneModel.OWN_LIGHT, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)          # the engine draws smoke as a swarm
+## What glows by itself needs no landing light on it: it goes to the layer that lamps leave out, and with that one program less for each.
+static func unlit(root: Node):
+	for n in [root] + root.find_children("*", "GeometryInstance3D", true, false):
+		if not n is GeometryInstance3D or n.layers != 1 or n is Label3D: continue
+		var mesh: Mesh = null if n is CPUParticles3D or not "mesh" in n and not n is MultiMeshInstance3D else n.mesh if "mesh" in n else n.multimesh.mesh if n.multimesh else null
+		var m: Material = n.material_override if n.material_override else mesh.surface_get_material(0) if mesh and mesh.get_surface_count() else null
+		if m is ShaderMaterial and m.shader and "unshaded" in m.shader.code.get_slice("void ", 0) or m is BaseMaterial3D and m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: n.layers = PlaneModel.OWN_LIGHT
 ## What the engine tells materials of its own kind apart by: every switch and whether there is a picture, but no colour or number.
 var _kinds := {}
 func kind_of(m: Material):
@@ -31,14 +38,14 @@ func add(m: Material, mesh: Mesh, swarm := [], lamp := true, casts := false):
 		var k := [kind, mesh.surface_get_format(0) if mesh is ArrayMesh else 0, swarm, lit]; var dark := casts
 		if not known.has(k) or dark and not known[k]: known[k] = dark; (lamps if lit else queue).append([m, mesh, swarm, lit, dark])          # the lamp ones after all the others: they are for dusk, night and storms
 ## One more, at most, with a short rest after each so the menu can be used. Called every frame while the menu is up.
-var rest := 0.0
+var rest := 0.0; var day_done := false          # day_done: all that is seen by daylight is ready
 func step(dt: float):
 	if now:
 		age += 1
 		if age < 2: return
 		now.queue_free(); now = null
 	rest += minf(dt, 0.03)
-	if queue.is_empty(): queue = lamps; lamps = []
+	if queue.is_empty() and lamps.size(): queue = lamps; lamps = []; day_done = true
 	if queue.is_empty() or rest < 0.12: return
 	rest = 0.0
 	var q: Array = queue.pop_front(); age = 0; now = Node3D.new(); add_child(now); now.global_transform = cam.global_transform.translated_local(Vector3(0, 0, -400)); var g: GeometryInstance3D          # far out: the menu's camera looks past its own middle

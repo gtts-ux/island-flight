@@ -42,6 +42,9 @@ func extra(scene: String):
 			for k in 20:
 				var g := FlightModel.new(f.s, Map.height); g.place(Map.to_world(4, -1300.0 + 55.0 * k, 70.0 * (1 if k % 2 else -1), 3.0), 90.0 + 37.0 * k, 60.0); g.vel.y = -9.0; g.crashed = "Hit the ground"; main.model.transform = Transform3D(Basis(g.q), g.pos)
 				main.dmg.crash(g, main.boom, main.fire, main.model, main._piece); main.wrecks.keep(main.model, g, main.dmg, main.debris); main.dmg.reset(); main._clear_debris()
+			var longest := 0; var steps := 0          # in play they come one by one, so they are built before the measuring
+			while main.wrecks.all.any(func(w): return not w.todo.is_empty()): var t0 := Time.get_ticks_usec(); main.wrecks.update(0.0, main.cam.position); longest = maxi(longest, Time.get_ticks_usec() - t0); steps += 1
+			print("wrecks: %d steps, the longest %.0f ms" % [steps, longest / 1000.0])
 		"fire", "president": main.play(Rescue, "res_" + scene, "mallard"); main.cam_i = 0; Engine.max_fps = 0; whole()
 
 func wait(t: float): await get_tree().create_timer(t, true).timeout

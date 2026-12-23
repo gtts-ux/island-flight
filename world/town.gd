@@ -412,7 +412,7 @@ static func car_mesh() -> Mesh:
 ## Parked cars: [place, heading, colour].
 static func still(world: Node3D, cars: Array):
 	if cars.is_empty(): return
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true
+	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.cull_mode = BaseMaterial3D.CULL_DISABLED          # as the rubble: one program less
 	swarm(world, car_mesh(), mat, cars.map(func(c): return [Transform3D(Basis(Vector3.UP, c[1]), c[0]), c[2]]), 2200.0, 1500.0)
 ## One swarm for each square of the map, so that what is out of sight or too far off is not drawn. things: [transform, colour].
 static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: float, chunk: float):

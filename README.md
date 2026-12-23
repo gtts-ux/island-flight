@@ -6,6 +6,12 @@ A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Conco
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
+![A tower after a crash: ruins stay for seven minutes](docs/ruins.jpg)
+![Dropping water on a forest fire](docs/fire.jpg)
+![Picking up the president at sea](docs/president.jpg)
+![At the gate, ready for the tug](docs/gate.jpg)
+![Fire trucks at a wreck](docs/firetrucks.jpg)
+![The village of Frostpeak](docs/village.jpg)
 ![The three runways of Meridian City](docs/runways.jpg)
 ![Concorde](docs/concorde.jpg)
 ![Concorde with its afterburners on](docs/concorde_air.jpg)

@@ -80,22 +80,22 @@ func _cockpits():
 var warm: Warm
 ## What a flight needs, the most likely first. See Warm.
 func _prepare():
+	ruins.teach_lamps()
+	for part in get_children(): if part != model: Warm.unlit(part)
 	warm.gather(pit); warm.gather(model)
 	for n in [PlaneModel.fan_disc(1.0, 0.75), PlaneModel.prop_disc(1.5)]: warm.gather(n); n.free()          # other planes have engines too
 	for i in [Settings.d.airport, Map.BIG]:
-		var t = world.terrains[mini(i, Map.LAND - 1)]; var paints := {}
-		for m in [t.plain_off, t.plain, t.port, t.port_off, t.town, t.town_off, t.mat, t.mat_off]: paints[m] = true
-		for m in paints: warm.add(m, t.mesh)
-		warm.add(t.bare, t.mesh, [], false)
+		var t = world.terrains[mini(i, Map.LAND - 1)]
+		for m in t.paints(): warm.add(m, t.mesh, [], m != t.bare)
 	for t in world.forests: for m in [t.mat, t.mat_off]: warm.add(m, t.meshes[0][1], [true, false])
-	warm.gather(world.airports[0]); warm.add(world.sea_mat, world.ocean.mesh); warm.gather(sky.drops); warm.gather(world.deck, false); warm.gather(isles.over[0].sheet, false); warm.gather(isles.over[0].shaft, false); warm.gather(isles.funnel, false)
+	warm.gather(world.airports[0]); warm.add(world.sea_mat, world.ocean.mesh, [], false); warm.gather(sky.drops); warm.gather(world.deck, false); warm.gather(isles.over[0].sheet, false); warm.gather(isles.over[0].shaft, false); warm.gather(isles.funnel, false)
 	for n in world.get_children(): if n is GeometryInstance3D: warm.gather(n)          # the city, its lamps and cars
 	var s := Shape.new(); s.box(Transform3D(), Vector3.ONE, Color.WHITE)
 	for m in [PlaneModel.canopy_mat(), PlaneModel.chute_mat()]: var n := s.node(m); warm.gather(n); n.free()          # the fighters' canopies and the Blackbird's parachute
 	Shape.detail = true; s = Shape.new(); s.box(Transform3D(), Vector3.ONE, Color.WHITE); Shape.detail = false; var wall := ShaderMaterial.new(); wall.shader = load("res://planes/cabin.gdshader")
 	var room := s.node(wall); for many in [[], [false, false]]: warm.add(wall, room.mesh, many, false)          # the cabin behind the cockpit: walls, and rows of seats
 	room.free()
-	for t in world.terrains: for m in t.paints(): warm.add(m, t.mesh)
+	for t in world.terrains: for m in t.paints(): warm.add(m, t.mesh, [], m != t.bare)
 	for n in [ruins, wrecks, crew_view]: n.warm(warm)
 	for m in Modes.all(): m.warm_up(warm)
 	warm.gather(self)          # and whatever is left: the carrier, smoke, sparks, wreckage
@@ -854,6 +854,7 @@ func _process(dt: float):
 	if beam.visible: world.sea_mat.set_shader_parameter("beam_at", beam.global_position); world.sea_mat.set_shader_parameter("beam_dir", -beam.global_basis.z); world.sea_mat.set_shader_parameter("beam_cos", Vector2(cos(deg_to_rad(beam.spot_angle)), cos(deg_to_rad(beam.spot_angle * 0.6))))
 	if state == FLY and Settings.d.time_moves: world.time = fposmod(world.time + dt, Day.FULL)
 	if state == MENU: warm.step(dt)
+	if warm.day_done or state != MENU: for t in world.terrains: t.hard()
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
 	# in rain and storm nothing farther than this shows through the grey (3% of it is left), so nothing farther is drawn
