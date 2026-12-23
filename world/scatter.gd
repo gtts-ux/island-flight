@@ -100,7 +100,8 @@ func _exit_tree():
 func _plant(tx: int, tz: int, o: Vector2, out: Array):
 	var rng := RandomNumberGenerator.new(); rng.seed = tx * 971 + tz * 31 + idx
 	var st := T / PER
-	var bufs := [PackedFloat32Array(), PackedFloat32Array()]
+	var bufs := [PackedFloat32Array(), PackedFloat32Array()]; var mid := o + Vector2(tx + 0.5, tz + 0.5) * T
+	var kept := idx != Map.BIG and (Map.verge(mid.x, mid.y) < T * 0.71 + 7.0 or Map.in_town(idx, mid.x, mid.y, 1.0 + T / 250.0))          # a road or a town reaches into this tile. The big island's were left free when its forest was made
 	for j in PER:
 		for i in PER:
 			var x := tx * T + (i + rng.randf()) * st; var z := tz * T + (j + rng.randf()) * st
@@ -108,6 +109,7 @@ func _plant(tx: int, tz: int, o: Vector2, out: Array):
 			var roll := rng.randf() * 255.0
 			if roll > d * 1.15 + (4.0 if d > 0 else 0.0): continue
 			var wx := o.x + x; var wz := o.y + z; var h := Map.height(wx, wz)
+			if kept and (Map.verge(wx, wz) < 7.0 or Map.in_town(idx, wx, wz, 1.05)): continue
 			var con := rng.randf() < (0.35 if palms else 0.97 if snowy else clampf((h - 70.0) / 220.0, 0.04, 0.95))
 			var s := rng.randf_range(15, 25) if con else rng.randf_range(12, 20)
 			var wd: float = s * (1.1 if con else 1.15) * rng.randf_range(0.85, 1.2)

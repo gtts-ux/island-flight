@@ -120,7 +120,7 @@ func _island():
 		var lane := Map.lane(B, v); var on_rwy := absf(u) < 1560.0 and absf(v - lane) < 26.0; var on_link := absf(v) < 760.0 and v > 0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].any(func(c): return absf(u - c) < 11.0)
 		if not on_rwy and not on_link and v > 40 and absf(v - lane) > 45.0 and [-1480.0, -750.0, 0.0, 750.0, 1480.0].all(func(c): return absf(u - c) > 22.0): var p := Map.to_world(B, u, v); grass += int(Map.on_pavement(p.x, p.z))
 	ok(grass == 0, "grass between the runways is grass: %d places roll like tarmac" % grass); var road := 0; var wet := 0; var steep := 0.0
-	for r in Map.ROADS:
+	for r in Map.ROADS[Map.BIG]:
 		var a: Vector2 = Map.ISLANDS[B].center + Vector2(r[0], r[1]); var z: Vector2 = Map.ISLANDS[B].center + Vector2(r[2], r[3]); var last := INF
 		for k in int(a.distance_to(z) / 10.0): var q := a.move_toward(z, k * 10.0); var h := Map.height(q.x, q.y); road += int(Map.hits_building(Vector3(q.x, h + 2, q.y))); wet += int(h < 1.0); steep = maxf(steep, absf(h - last) / 10.0 if last != INF else 0.0); last = h
 	ok(road == 0 and wet == 0 and steep < 0.2, "main roads: %d buildings on them, %d places under water, steepest %.0f%%" % [road, wet, steep * 100]); ok(City.tops.size() >= 50 and City.tops.all(func(t): return t[1] < 260.0), "%d tall towers, the highest %.0f m" % [City.tops.size(), City.tops.map(func(t): return t[1]).max()])

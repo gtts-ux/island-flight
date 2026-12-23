@@ -1,11 +1,16 @@
 class_name MeshBuilder
 extends RefCounted
-# Collects coloured quads into one mesh. UV is in metres, UV2.x picks the surface style in building.gdshader.
+# Collects coloured quads into one mesh. UV is in metres, UV2.x holds the surface style (building.gdshader) and the number of the building: style + 8 * number.
 enum {PLAIN, HOUSE, GLASS, METAL, DOOR, ROOF, OFFICE}
 var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray()
 var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
 var xf := Transform3D.IDENTITY
 var seed_ := 0.0
+var id := 0; var ids := []           # the building being made (Buildings), 0: none. ids: all of them in this mesh
+
+## From here on everything belongs to one building, until done(). It stands on the ground at xf (or at `at`), size is its width, height and depth.
+func begin(kind: String, size: Vector3, at = null) -> int: id = Buildings.add(kind, xf if at == null else at, size); ids.append(id); return id
+func done(): id = 0
 
 ## Corners counter-clockwise seen from outside, starting bottom-left.
 func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, style := PLAIN):
@@ -13,7 +18,7 @@ func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, style := P
 	var nn := (xf.basis * (b - a).cross(e - a)).normalized()
 	if nn == Vector3.ZERO: nn = (xf.basis * (d - a).cross(e - a)).normalized()
 	for p in [a, b, d, e]:
-		v.append(xf * p); n.append(nn); c.append(col); uv2.append(Vector2(style, seed_))
+		v.append(xf * p); n.append(nn); c.append(col); uv2.append(Vector2(style + 8 * id, seed_))
 	var w := a.distance_to(b); var h := a.distance_to(e)
 	uv.append_array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)])
 	ix.append_array([k, k + 2, k + 1, k, k + 3, k + 2])
@@ -67,4 +72,5 @@ func build(mat: Material) -> MeshInstance3D:
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat
+	for i in ids: Buildings.of(i).node = mi
 	return mi

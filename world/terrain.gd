@@ -30,7 +30,9 @@ func setup(i: int):
 		detail = load("res://textures/detail.res"), noise_tex = load("res://textures/noise.res"), origin = Map.origin(i),
 		ap_pos = m.center + m.rwy, ap_dir = d, town_pos = m.center + m.town, town_half = m.town_half,
 		rock_col = m.rock, grass_col = m.grass, num_a = m.num[0], num_b = m.num[1], snow = m.get("snow", 9999.0), sand_h = m.get("sand", 3.0), size = Map.size(i), bright = 0.62 if m.has("ice") else 1.22}
-	if i == Map.BIG: p.lanes = Map.lanes(i); p.roads = Map.ROADS.map(func(r): return Vector4(r[0] + m.center.x, r[1] + m.center.y, r[2] + m.center.x, r[3] + m.center.y)); p.road_n = Map.ROADS.size(); p.road_map = _road_map()
+	if i == Map.BIG: p.lanes = Map.lanes(i)
+	var rs: Array = Map.ROADS[i]          # road_map: which two roads are near, so no pixel has to ask them all. road_w: half the width of each one's tar
+	if rs.size(): p.roads = rs.map(func(r): return Vector4(r[0] + m.center.x, r[1] + m.center.y, r[2] + m.center.x, r[3] + m.center.y)); p.road_w = PackedFloat32Array(rs.map(func(r): return Map.wide(r))); p.road_n = rs.size(); p.road_map = _road_map()
 	for k in p:
 		for t in [mat, plain, bare, mat_off, plain_off]: t.set_shader_parameter(k, p[k])
 	bare.set_shader_parameter("grain", _average(p.detail))
@@ -60,16 +62,16 @@ func _is_busy(a: Vector2, s: float) -> bool:
 	for c in [[-1810.0, v0], [1810.0, v0], [1810.0, v1], [-1810.0, v1]]: var w := Map.to_world(idx, c[0], c[1]); port.append(Vector2(w.x, w.z))
 	if Geometry2D.intersect_polygons(sq, port).size(): return true
 	if m.town_half.x > 0.0 and Rect2(m.center + m.town - m.town_half, m.town_half * 2.0).intersects(Rect2(a, Vector2(s, s))): return true
-	if hub:
+	if Map.ROADS[idx].size():
 		var mid := a + Vector2(s, s) * 0.5 - (m.center as Vector2)
-		for r in Map.ROADS: if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, Vector2(r[0], r[1]), Vector2(r[2], r[3]))) < s * 0.7072 + 60.0: return true
+		for r in Map.ROADS[idx]: if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, Vector2(r[0], r[1]), Vector2(r[2], r[3]))) < s * 0.7072 + 60.0: return true
 	return false
 
 ## 256 x 256 cells: the numbers of the two nearest roads within reach of each one, 0 for none.
 func _road_map() -> ImageTexture:
 	var im := Image.create(256, 256, false, Image.FORMAT_RG8); var c := Map.size(idx) / 256.0; var reach := c * 0.75 + 45.0; var half := Map.size(idx) * 0.5; var near := {}
-	for i in Map.ROADS.size():          # only the cells around each road are measured
-		var r: Array = Map.ROADS[i]; var a := Vector2(r[0], r[1]); var b := Vector2(r[2], r[3])
+	for i in Map.ROADS[idx].size():          # only the cells around each road are measured
+		var r: Array = Map.ROADS[idx][i]; var a := Vector2(r[0], r[1]); var b := Vector2(r[2], r[3])
 		for y in range(maxi(floori((minf(a.y, b.y) - reach + half) / c), 0), mini(ceili((maxf(a.y, b.y) + reach + half) / c), 255) + 1):
 			for x in range(maxi(floori((minf(a.x, b.x) - reach + half) / c), 0), mini(ceili((maxf(a.x, b.x) + reach + half) / c), 255) + 1):
 				var p := Vector2((x + 0.5) * c, (y + 0.5) * c) - Vector2.ONE * half; var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))

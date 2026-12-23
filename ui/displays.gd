@@ -191,11 +191,12 @@ var rings := PackedVector2Array()
 func _map():
 	var c := Vector2(size.x * 0.5, 206); var k: float = size.x * 0.5 / m.map_range; var at := Vector2(f.pos.x, f.pos.z); draw_rect(Rect2(Vector2.ZERO, size), _back() if look in ["boeing", "jumbo", "airbus"] else Color(0.010, 0.026, 0.044))
 	for i in Map.LAND: draw_texture_rect(coast()[i], Rect2((Map.origin(i) - at) * k + c, Vector2.ONE * Map.size(i) * k), false)
-	var big: Dictionary = Map.ISLANDS[Map.BIG]          # the city and its roads
+	var big: Dictionary = Map.ISLANDS[Map.BIG]          # the city, the towns and the roads
 	var rd := PackedVector2Array()
-	for r in Map.ROADS: var a: Vector2 = (big.center + Vector2(r[0], r[1]) - at) * k + c; var z: Vector2 = (big.center + Vector2(r[2], r[3]) - at) * k + c; if a.distance_to(c) < 900 or z.distance_to(c) < 900: rd.append_array([a, z])
+	for i in Map.LAND: for r in Map.ROADS[i]: var o: Vector2 = Map.ISLANDS[i].center; var a: Vector2 = (o + Vector2(r[0], r[1]) - at) * k + c; var z: Vector2 = (o + Vector2(r[2], r[3]) - at) * k + c; if a.distance_to(c) < 900 or z.distance_to(c) < 900: rd.append_array([a, z])
 	if rd.size(): lines(rd, Color(0.62, 0.60, 0.50, 0.8), 1.5)
 	draw_rect(Rect2((big.center + big.town - Vector2(1300, 1100) - at) * k + c, Vector2(2600, 2200) * k), Color(0.60, 0.57, 0.48, 0.55))
+	for i in Map.BIG: var t: Dictionary = Map.ISLANDS[i]; draw_rect(Rect2((t.center + t.town - t.town_half * 0.8 - at) * k + c, t.town_half * 1.6 * k), Color(0.60, 0.57, 0.48, 0.55))
 	if rings.is_empty():
 		for r in [0.5, 1.0]:
 			for i in 72: if i % 4 < 2: rings.append_array([c + Vector2.from_angle(TAU * i / 72.0) * (size.x * 0.5 - 6) * r, c + Vector2.from_angle(TAU * (i + 1) / 72.0) * (size.x * 0.5 - 6) * r])

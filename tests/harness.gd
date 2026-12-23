@@ -7,6 +7,7 @@ func _ready():
 	await get_tree().create_timer(1.0).timeout
 	var a := OS.get_cmdline_user_args()
 	if a[0] == "--look": await look(a[1])
+	elif a[0] == "--cam": var t = load("res://tests/cam.gd").new(); t.main = main; t.h = self; add_child(t); await t.run(a[1], Array(a.slice(2)))
 	elif a[0] == "--around": await around(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--liveries": await liveries(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--ground": await ground(a[1], a[2])

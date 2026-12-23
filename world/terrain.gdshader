@@ -17,7 +17,10 @@ global uniform float night;
 uniform float size = 12288.0; uniform float bright = 1.22;       // less for an island that is all snow, or the sun burns it out
 // the big airport has several runways side by side, the big island has main roads
 #ifdef HUB
-uniform int lanes = 1; const float LANE = 380.0; uniform int road_n = 0; uniform vec4 roads[12]; uniform sampler2D road_map : filter_nearest, repeat_disable;      // which two roads are near, so no pixel has to ask them all
+uniform int lanes = 1; const float LANE = 380.0;
+#endif
+#ifndef PLAIN
+uniform int road_n = 0; uniform vec4 roads[24]; uniform float road_w[24]; uniform sampler2D road_map : filter_nearest, repeat_disable;      // road_map: which two roads are near, so no pixel has to ask them all
 #endif
 varying vec3 wp;
 void vertex() {

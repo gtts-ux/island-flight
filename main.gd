@@ -32,6 +32,7 @@ func _ready():
 	splash_fx = _particles(Color(1, 1, 1, 0.7), 70, 1.8, 22.0, 5.0); splash_fx.gravity = Vector3(0, -9.0, 0); splash_fx.spread = 55.0; splash_fx.damping_min = 0.0; splash_fx.damping_max = 4.0
 	sparks = _particles(Color(1.0, 0.75, 0.3, 1.0), 40, 0.5, 9.0, 0.35, true); sparks.one_shot = false; sparks.explosiveness = 0.0; sparks.spread = 60.0; sparks.gravity = Vector3(0, -9.0, 0); sparks.damping_min = 0.0; sparks.damping_max = 0.0
 	dmg = DamageLevel.new(); add_child(dmg); dmg.setup(_particles)
+	add_child(fires); add_child(ruins); ruins.setup(fires); add_child(wrecks); wrecks.setup(fires); add_child(crew_view); crew_view.setup(crew)
 	for k in 3: var t := _particles(Color(0.17, 0.165, 0.16, 0.35), 80, 3.2, 3.0, 7.0); t.one_shot = false; t.explosiveness = 0.0; t.damping_min = 0.0; t.damping_max = 0.5; t.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; t.preprocess = 3.2; DamageLevel.ragged(t, false, 0.2); trails.append(t)
 	DamageLevel.ragged(fire, true, 0.5); DamageLevel.ragged(boom, false, 0.30)
 	dmg.splash.connect(_splash); dmg.bang.connect(func(): snd.one("crash", 0); shake = 1.0)
@@ -40,19 +41,12 @@ func _ready():
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
 	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
 	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 64; atc_btn.offset_right = -24; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
-	act_btn = Kit.button("", func(): if act: act.press(); _act_events(), true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(30, 64)
+	act_btn = Kit.button("", _special, true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(30, 64)
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = Sound.new(); add_child(snd)
 	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
 	menu.fly.connect(start); menu.resume.connect(func(): pause(false)); menu.restart.connect(start); menu.to_menu.connect(go_menu); menu.preview.connect(_preview); menu.main = self; Missions.load_saved(); Activity.load_saved()
-	for i in Map.LAND:      # parked traffic: [along the runway, plane, distance from it]
-		var lot := [[-35.0, "b737", -441.0], [105.0, "b737", -441.0], [175.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0], [700.0, "f16", -455.0]]
-		if i == 1: lot[4] = [690.0, "sr71", -448.0]; lot.resize(5)
-		elif i == 2: lot = [[-35.0, "b737", -441.0], [140.0, "b747", -424.0]]
-		elif i == 3: lot = [[-35.0, "b747", -424.0], [105.0, "b737", -441.0], [640.0, "f16", -455.0], [670.0, "f16", -455.0]]
-		if i == Map.BIG: _park_hub(); continue
-		if i == Map.ICE: lot = [[-560.0, "beaver", -128.0], [-500.0, "beaver", -128.0]]
-		for k in lot: _park(k[1], Transform3D(Basis(Vector3.UP, -deg_to_rad(Map.ISLANDS[i].hdg) + PI / 2), Map.to_world(i, k[0], k[2])))
+	for i in Map.LAND: for k in Ground.parked(i): _park(k[0], k[1])
 	for k in [[-128.0, 27.0, 70.0], [-112.0, 27.0, 70.0], [-96.0, 27.0, 70.0], [-80.0, 27.0, 70.0]]: _park("f16", Map.ship_frame() * Transform3D(Basis(Vector3.UP, deg_to_rad(k[2])), Vector3(k[1], 0, -k[0])))
 	warm = Warm.new(); add_child(warm); warm.cam = cam
 	_cockpit(Settings.d.plane); _cockpits.call_deferred()          # the chosen plane's now, the others while the menu is up
@@ -61,11 +55,6 @@ func _ready():
 	if args.size() and args[0].begins_with("--") and ResourceLoader.exists("res://tests/harness.gd"):
 		var t = load("res://tests/harness.gd").new(); t.main = self; add_child(t)
 
-## Planes at the piers of the big airport: [pier, stand, side, plane].
-func _park_hub():
-	var F := Map.frame(Map.BIG)
-	for k in [[0, 0, -1, "b747"], [0, 2, -1, "b737"], [0, 1, 1, "b737"], [1, 0, -1, "b737"], [1, 2, 1, "b737"], [1, 1, -1, "b737"], [2, 0, 1, "b747"], [2, 1, -1, "b737"], [3, 0, 1, "b747"], [3, 2, 1, "b737"], [3, 2, -1, "b737"], [0, 0, 1, "conc"], [2, 2, 1, "conc"]]:
-		var long: float = {"b747": 58.0, "conc": 58.0}.get(k[3], 42.0); _park(k[3], F * Transform3D(Basis(Vector3.UP, 0.0 if k[2] < 0 else PI), Vector3([-500.0, -575.0, -650.0][k[1]], 0, -([-360.0, -120.0, 120.0, 360.0][k[0]] + k[2] * long))))
 ## A cockpit takes a moment to build, so each is built once, when first needed or in a quiet moment.
 ## The lit switches and lamps use a small store the graphics card keeps (4096 places on some Macs): all ten cockpits
 ## at once overflow it, so at most PITS are kept and the one not in use longest is dropped to make room.
@@ -104,6 +93,8 @@ func _prepare():
 	var room := s.node(wall); for many in [[], [false, false]]: warm.add(wall, room.mesh, many, false)          # the cabin behind the cockpit: walls, and rows of seats
 	room.free()
 	for t in world.terrains: for m in t.paints(): warm.add(m, t.mesh)
+	for n in [ruins, wrecks, crew_view]: n.warm(warm)
+	for m in Modes.all(): m.warm_up(warm)
 	warm.gather(self)          # and whatever is left: the carrier, smoke, sparks, wreckage
 var stock := {}                  # for each kind of parked plane its meshes, one per material: [mesh, material]
 func _park(id: String, t: Transform3D):
@@ -199,6 +190,8 @@ func _scale():
 	if view.size != want: view.size = want; pic.material.set_shader_parameter("crisp", clampf((1.0 - s) * 0.4, 0.0, 0.14))
 
 func spawn():
+	if f: wrecks.keep(model if wrecked else null, f, dmg, debris)          # what lies there of the last flight stays
+	wrecked = false
 	Settings.route(); var d: Dictionary = Settings.d
 	if job: d = d.duplicate(); for k in ["plane", "airport", "to", "start", "tod", "weather"]: d[k] = job.def[k]      # a mission brings its own flight
 	elif act: d = d.duplicate(); d.merge(act.wants(), true)
@@ -213,13 +206,17 @@ func spawn():
 	if s.get("liv", false): model.set_livery(d.livery)
 	f = FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); assist = Assist.new(); assist.easy = d.easy; f.ship = Map; f.gusts = Gusts.new(randi()); hud.dest = to; home = i
 	pax.board(f, d.plane, job.def.get("cargo", 0.0) if job else 0.0); s = f.s          # heavier with people and freight on board
-	atc.reset(not d.start in ["Runway", "Water"]); dmg.reset(); isles.reset(); wx_at = -1; torn = 0.0; warned_t = 0.0
+	atc.reset(not d.start in ["Runway", "Water", "Gate"]); dmg.reset(); isles.reset(); wx_at = -1; torn = 0.0; warned_t = 0.0
 	_forecast(d, to if d.start == "Approach" else i)
 	match d.start:
 		"Runway":
 			if Map.is_ship(i): f.hold_on_cat()
 			else: var at := Map.start(i, f.rest_height()); f.place(at[0], at[1])
 			f.flap_i = s.start_flap; f.flap = s.flaps[f.flap_i]
+		"Gate":
+			var g := Ground.gate(i, d.plane, f.rest_height())
+			if g.is_empty(): g = Map.start(i, f.rest_height())
+			f.place(g[0], g[1]); f.flap_i = 0; f.flap = s.flaps[0]
 		"Water":
 			var w := Map.water_spot(i)
 			if w.is_empty(): var at := Map.start(i, f.rest_height()); f.place(at[0], at[1])
@@ -234,8 +231,9 @@ func spawn():
 	if f.V > 5.0: f.air_time = 9.0; assist.was_ground = false; assist.gamma_cmd = f.gamma()
 	film.clear()
 	if act and not act.usual_traffic(): others.tr = Traffic.new(roll)          # its planes are the mode's own
-	elif d.traffic: others.tr = Traffic.new(randi()); others.tr.reset(i if d.start in ["Runway", "Water"] else to, to if d.start in ["Runway", "Water"] else i)
+	elif d.traffic: others.tr = Traffic.new(randi()); var from_ground: bool = d.start in ["Runway", "Water", "Gate"]; others.tr.reset(i if from_ground else to, to if from_ground else i)
 	else: others.tr = null
+	crew.reset(f, d.plane, d.start == "Gate")
 	p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; stick = Vector3.ZERO; look = Vector2.ZERO; model.visible = true
 	gear_was = f.gear_down; was_air = f.V > 5.0; landed_said = false; shake = 0.0; pilot = null; ap_mode = "route"; ap_land = false; picked = {}; rolled = 2.0 if f.V < 5.0 else 0.0; vstick = Vector2.ZERO; held = null; rmb = false; hud.muted = ""; snd.voice.reset(f); sonic.reset(f)
 	for k in lights: lights[k] = true
@@ -263,16 +261,26 @@ func _act_begin():
 	if is_instance_valid(act_view): act_view.queue_free()
 	act_view = null
 	if act == null: return
-	act.begin(f, others.tr, roll); p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; gear_was = f.gear_down; was_air = f.V > 5.0; assist.gamma_cmd = f.gamma(); act_view = act.scene()          # it may have put the plane somewhere else
+	act.fires = fires; act.ruins = ruins; act.begin(f, others.tr, roll); p0 = f.pos; p1 = f.pos; q0 = f.q; q1 = f.q; cam_q = f.q; gear_was = f.gear_down; was_air = f.V > 5.0; assist.gamma_cmd = f.gamma(); act_view = act.scene()          # it may have put the plane somewhere else
 	if act_view: add_child(act_view)
 	hud.act = act; _act_events()
-func _act_events():
-	for e in act.events:
+var fires := Fires.new(); var ruins := Ruins.new(); var wrecks := Wrecks.new(); var crew := Ground.new(); var crew_view := GroundView.new()
+var wrecked := false             # this flight ended in a wreck
+## The button in the top left corner and the U key: the mode's, or the ground crew's.
+func _asks() -> String:
+	var a := act.prompt() if act else ""; return a if a != "" else crew.prompt()
+func _special():
+	if crew.prompt() != "" and (act == null or act.prompt() == ""): crew.press(); _do(crew.events)
+	elif act: act.press(); _act_events()
+func _act_events(): _do(act.events)
+func _do(l: Array):
+	for e in l:
 		match e.t:
 			"say": hud.say(e.text, e.get("secs", 5.0), true)
 			"sound": snd.one(e.n, e.get("db", 0.0), e.get("pitch", 1.0))
 			"shake": shake = maxf(shake, e.k)
-	act.events.clear()
+			"burn": ruins.burn(e.id)
+	l.clear()
 func _act_over():
 	if f.crashed != "": return          # the crash menu says why
 	if cabin: _back("")
@@ -528,6 +536,7 @@ func _unhandled_input(e: InputEvent):
 	if e.is_action_pressed("restart"): start(); return
 	if job and e.is_action_pressed("weather"): hud.say("The weather is part of the mission", 2); return
 	if act and act.wants().has("weather") and e.is_action_pressed("weather"): hud.say("The weather is part of this", 2); return
+	if state == FLY and _asks() != "" and e.is_action_pressed("special"): _special(); return
 	if act and e.is_action_pressed("special"): act.press(); _act_events(); return
 	if e.is_action_pressed("atc") and state == FLY: _ask_atc(); return
 	if state != FLY: return
@@ -644,7 +653,8 @@ func _physics_process(dt: float):
 		assist.update(f, stick.x, stick.y, stick.z, dt)
 	var held_by := f.wire > 0.0; var rest := f.cat
 	_weather(dt); _tornado(dt)
-	f.step(dt); pax.update(f, dt, f.gusts.power)
+	f.step(dt); crew.step(dt, f); if not crew.events.is_empty(): _do(crew.events)
+	pax.update(f, dt, f.gusts.power)
 	var tower_says := atc.update(f, others.tr, dt) if act == null or act.usual_help() else ""
 	if tower_says != "": hud.say(tower_says, 5)
 	if others.tr: _midair()          # on a line of its own: behind the "if" above it would only run when the tower speaks
@@ -700,6 +710,8 @@ func _others_down():
 			if x[3]: _splash(at, 1.5)
 			snd.one("crash", clampf(-far / 250.0, -30.0, 0.0), 0.8); shake = maxf(shake, 1.2 - far / 900.0)
 		tr.fell.clear()
+		for p in tr.all:          # and into a house on the way
+			if p.phase == "fall" and Map.hits_building(p.pos): ruins.hit(Buildings.last, p.pos, p.vel, Specs.ALL[p.id].mass)
 	var hurt := tr.all.filter(func(p): return p.phase == "fall" or p.phase == "wreck" and p.wait < 40.0) if tr and state != REPLAY else []
 	for k in trails.size():
 		var t: CPUParticles3D = trails[k]; var on := false
@@ -732,6 +744,7 @@ func _hurt():
 				if e.water: _splash(e.at, 0.8)
 			"tail": debris_add(Debris.make(model, f, "tail", Map.height)); said = "TAIL DAMAGED"; snd.one("crash", -9.0, 1.4); shake = maxf(shake, 0.9); if e.water: _splash(e.at, 0.8)
 			"fin": debris_add(Debris.make(model, f, "fin", Map.height)); said = "FIN DAMAGED"; snd.one("crash", -10.0, 1.5); shake = maxf(shake, 0.8); if e.water: _splash(e.at, 0.7)
+			"building": ruins.hit(e.id, e.at, e.v, f.s.mass)
 			"wreck":
 				snd.one("thump", -3.0, 0.8); shake = maxf(shake, 1.1)
 				if e.sea: _splash(e.at, 1.4); snd.one("rain", -4.0, 0.6)
@@ -752,10 +765,10 @@ func _splash(at: Vector3, power: float):
 func _why() -> String: return f.crashed if f.crashed != "" else f.wreck
 ## A flight that ended on the belly or in the water: no fire, the plane stays where it stopped.
 func _wreck_end():
-	_drop()
+	_drop(); wrecked = true; crew.crash(f.pos, false)
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); look = Vector2.ZERO; shake = 0.4; dmg.wreck(model)
 func _crash():
-	_drop()
+	_drop(); wrecked = true; crew.crash(f.pos, true)
 	state = CRASHED; since_crash = 0.0; hud.visible = false; snd.quiet(); snd.one("crash", 2); look = Vector2.ZERO; shake = 1.5
 	dmg.crash(f, boom, fire, model, _piece); p0 = dmg.pos; p1 = p0; q0 = dmg.q; q1 = q0
 	for p in [boom, fire]: p.visible = true; p.position = f.pos; p.restart()
@@ -846,7 +859,8 @@ func _process(dt: float):
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	if act and state == FLY: act.picture(dt, cam.position)
 	if is_instance_valid(act_view): act_view.visible = state == FLY          # neither in a replay nor after a crash
-	act_btn.visible = state == FLY and act != null and act.prompt() != "" and menu.page == ""; if act_btn.visible: act_btn.text = "%s  (%s)" % [act.prompt(), Settings.key_name("special")]
+	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = "%s  (%s)" % [ask, Settings.key_name("special")]
+	var lasts := dt if state != MENU else 0.0; ruins.update(lasts, cam.position); wrecks.update(lasts, cam.position); crew_view.update(dt, cam.position, world.look.night > 0.5); fires.update(dt, cam.position, regions.wind_at(cam.position) if regions else same_wind)
 	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and (act == null or act.usual_help()) and menu.page == ""
 	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
 	var c := inside(); pit.visible = c

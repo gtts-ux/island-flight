@@ -62,7 +62,7 @@ func setup(make: Callable):
 	scorch.material_override = sm; scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scorch.visible = false; add_child(scorch)
 ## Ragged, turning puffs instead of smooth discs. hot: from yellow through orange to dark red, thin enough not to burn out to white.
 static var _rag: ImageTexture
-static func ragged(p: CPUParticles3D, hot: bool, alpha: float):
+static func rag() -> ImageTexture:
 	if _rag == null:
 		var n := FastNoiseLite.new(); n.seed = 5; n.frequency = 0.045; n.fractal_octaves = 4; var im := Image.create(96, 96, false, Image.FORMAT_RGBA8)
 		for y in 96:
@@ -70,7 +70,9 @@ static func ragged(p: CPUParticles3D, hot: bool, alpha: float):
 				var d := Vector2(x - 47.5, y - 47.5).length() / 47.5; var v := n.get_noise_2d(x, y) * 0.5 + 0.5; var l := clampf(0.35 + v * 1.0, 0.0, 1.0)
 				im.set_pixel(x, y, Color(l, l, l, smoothstep(0.0, 0.55, 1.0 - d - (1.0 - v) * 0.62) if d < 1.0 else 0.0))
 		im.generate_mipmaps(); _rag = ImageTexture.create_from_image(im)
-	var m: StandardMaterial3D = p.mesh.material; m.albedo_texture = _rag; m.albedo_color.a = alpha; p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -35.0; p.angular_velocity_max = 35.0
+	return _rag
+static func ragged(p: CPUParticles3D, hot: bool, alpha: float):
+	var m: StandardMaterial3D = p.mesh.material; m.albedo_texture = rag(); m.albedo_color.a = alpha; p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -35.0; p.angular_velocity_max = 35.0
 	if hot:
 		m.albedo_color = Color(1, 1, 1, alpha); m.render_priority = 3          # drawn over the smoke
 		var g := Gradient.new(); g.set_color(0, Color(1.0, 0.72, 0.30)); g.set_color(1, Color(0.30, 0.10, 0.03, 0.0)); g.add_point(0.35, Color(1.0, 0.52, 0.16)); g.add_point(0.7, Color(0.72, 0.30, 0.07, 0.6)); p.color_ramp = g

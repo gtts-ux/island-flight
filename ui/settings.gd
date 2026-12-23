@@ -67,10 +67,11 @@ func _ready():
 
 ## Keeps From and To possible: two different places, and the carrier only for planes with a hook.
 func route():
-	if d.start == "Water" and not Specs.ALL[d.plane].has("float"): d.start = "Runway"          # only the seaplanes start on the water
 	var last := Map.SHIP if Specs.ALL[d.plane].has("hook") else Map.LAND - 1
+	if d.start == "Water" and not Specs.ALL[d.plane].has("float"): d.start = "Runway"          # only the seaplanes start on the water
 	if d.airport < 0 or d.airport > last: d.airport = 0
 	if d.to < 0 or d.to > last or d.to == d.airport: d.to = [1, 0, 3, 2, 0, 0, 4][d.airport]
+	if d.start == "Gate" and Ground.gate(d.airport, d.plane, 0.0).is_empty(): d.start = "Runway"          # not every place has a gate for every plane
 
 func save():
 	var c := ConfigFile.new()

@@ -34,11 +34,11 @@ func _at(c: Vector2, w: float, d: float) -> bool:
 	var g := Map.height(p.x, p.y)
 	if g < 2.0: return false
 	b.xf = Transform3D(Basis.IDENTITY, Vector3(p.x, g, p.y)); b.seed_ = rng.randf() * 10.0; return true
-func _solid(w: float, h: float, d: float): Map.add_box(b.xf * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(w, h + 2.0, d) * 0.5)
+func _solid(w: float, h: float, d: float): Map.add_box(b.xf * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(w, h + 2.0, d) * 0.5, b.id); b.done()
 
 func _tower(c: Vector2, w: float, d: float, h: float):
 	if not _at(c, w + 6.0, d + 6.0): return
-	var col: Color = TOWER[rng.randi() % TOWER.size()]; var st := MeshBuilder.GLASS if rng.randf() < 0.6 else MeshBuilder.OFFICE; var top := Color(0.32, 0.32, 0.33)
+	b.begin("tower", Vector3(w, h, d)); var col: Color = TOWER[rng.randi() % TOWER.size()]; var st := MeshBuilder.GLASS if rng.randf() < 0.6 else MeshBuilder.OFFICE; var top := Color(0.32, 0.32, 0.33)
 	b.box(Vector3(0, 3.5, 0), Vector3(w + 6.0, 11.0, d + 6.0), col.darkened(0.2), MeshBuilder.GLASS, top)
 	match rng.randi() % 4:
 		0:          # straight up, with a crown
@@ -64,7 +64,7 @@ func _offices(c: Vector2, d: float):
 		var w := rng.randf_range(18, 32)
 		if x + w > 44.0: break
 		if rng.randf() < 0.92 and _at(c + Vector2(x + w * 0.5, 0), w, 40.0):
-			var hh := roundf(h * rng.randf_range(0.5, 1.35) / 3.4) * 3.4; var dd := rng.randf_range(28, 42); b.box(Vector3(0, hh * 0.5 - 1.5, 0), Vector3(w, hh + 3.0, dd), WALL[rng.randi() % 6] if rng.randf() < 0.65 else TOWER[rng.randi() % 6], MeshBuilder.OFFICE, Color(0.3, 0.3, 0.31))
+			var hh := roundf(h * rng.randf_range(0.5, 1.35) / 3.4) * 3.4; var dd := rng.randf_range(28, 42); b.begin("office", Vector3(w, hh, dd)); b.box(Vector3(0, hh * 0.5 - 1.5, 0), Vector3(w, hh + 3.0, dd), WALL[rng.randi() % 6] if rng.randf() < 0.65 else TOWER[rng.randi() % 6], MeshBuilder.OFFICE, Color(0.3, 0.3, 0.31))
 			if rng.randf() < 0.6: b.box(Vector3(rng.randf_range(-4, 4), hh + 1.2, rng.randf_range(-6, 6)), Vector3(6, 2.4, 5), Color(0.5, 0.5, 0.5))
 			_solid(w, hh, dd)
 		x += w + rng.randf_range(2, 6)
@@ -77,6 +77,7 @@ func _homes(c: Vector2, d: float):
 			if x + w > 45.0: break
 			if rng.randf() < 0.88 and _at(c + Vector2(x + w * 0.5, side * (26.0 - dd * 0.5 - 1.0)), w, dd):
 				var h := rng.randi_range(4, 7) * 3.2 if flats else rng.randi_range(1, 2) * 3.0 + 0.4
+				b.begin("flat" if flats else "house", Vector3(w, h, dd))
 				if flats: b.box(Vector3(0, h * 0.5 - 1.5, 0), Vector3(w, h + 3.0, dd), WALL[rng.randi() % 6], MeshBuilder.OFFICE, Color(0.3, 0.3, 0.31))
 				else: b.gable(Vector3(0, h * 0.5 - 1.5, 0), Vector3(w, h + 3.0, dd), rng.randf_range(2.2, 3.6), WALL[rng.randi() % 6], ROOF[rng.randi() % 4])
 				_solid(w, h, dd)
@@ -90,7 +91,7 @@ func _roads(parent: Node3D, i: int):
 		for e in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: v.append(p); uv.append(e); c.append(Color(col, size)); uv2.append(Vector2.ZERO)
 		ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	var poles := MeshBuilder.new(); var cars := []
-	for r in Map.ROADS:
+	for r in Map.ROADS[i]:
 		var a := at + Vector2(r[0], r[1]); var z := at + Vector2(r[2], r[3]); var L := a.distance_to(z); var d := (z - a) / L; var n := Vector2(-d.y, d.x)
 		for k in range(1, int(L / 55.0)):
 			var p := a + d * k * 55.0; var y := Map.height(p.x, p.y); poles.xf = Transform3D(Basis(Vector3(n.x, 0, n.y), Vector3.UP, Vector3(-d.x, 0, -d.y)), Vector3(p.x, y, p.y)); poles.cyl(Vector3(0, -0.5, 0), 0.14, 0.09, 10.5, 5, Color(0.38, 0.39, 0.40)); poles.box(Vector3(0, 9.9, 0), Vector3(6.0, 0.14, 0.2), Color(0.38, 0.39, 0.40))

@@ -11,7 +11,8 @@ float win(vec2 f, vec2 lo, vec2 hi, vec2 w) {
 	vec2 a = smoothstep(lo - w, lo + w, f) * (1.0 - smoothstep(hi - w, hi + w, f)); return a.x * a.y;
 }
 void fragment() {
-	int s = int(st.x + 0.5); vec3 c = pow(COLOR.rgb, vec3(1.35)) * 0.9; float rough = 0.85; float spec = 0.2; vec3 e = vec3(0.0);
+	int s = int(st.x + 0.5) & 7;          // the rest is the building's number
+	vec3 c = pow(COLOR.rgb, vec3(1.35)) * 0.9; float rough = 0.85; float spec = 0.2; vec3 e = vec3(0.0);
 	float g = texture(noise_tex, wp.xz / 37.0 + wp.y / 23.0).r;
 	c *= mix(0.82, 1.1, g);
 	vec2 cell = vec2(3.2, 3.0); vec2 lo = vec2(0.28, 0.32), hi = vec2(0.72, 0.78);
