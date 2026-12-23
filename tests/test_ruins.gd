@@ -103,6 +103,10 @@ func _hits():
 	fresh(); id = build("house", 900.0, 1000.0); ruins.burn(id); ok(ruins.broken(id) and solid_at(id, Buildings.of(id).xf.origin.y + 2.0) and fires.all.size() > 0, "a burning house stands at first")
 	for i in 25: ruins.update(1.0, FAR)
 	ok(not solid_at(id, Buildings.of(id).xf.origin.y + 2.0), "and then it has burnt down")
+	fresh(); id = build("mast", 1200.0, 1000.0); o = Buildings.of(id); strike(id, 0.5, 70.0, 12000.0)
+	for i in 30: ruins.update(0.1, FAR)
+	var m: MeshInstance3D = ruins.all[id].piece; var box := m.transform * m.get_aabb() if m else AABB()
+	ok(m != null and absf(box.position.y - o.xf.origin.y) < 2.0 and Vector2(box.size.x, box.size.z).length() > o.size.y * 0.4, "a mast falls over and lies with its tip on the ground (%.1f m above it, %.0f m long)" % [box.position.y - o.xf.origin.y, Vector2(box.size.x, box.size.z).length()])
 	fresh(); ruins.hit(0, Vector3.ZERO, Vector3.FORWARD * 50.0, 1000.0); ruins.hit(999999, Vector3.ZERO, Vector3.FORWARD * 50.0, 1000.0); ruins.burn(0); ok(ruins.count() == 0, "no building, nothing happens")
 
 # ---- seven minutes
