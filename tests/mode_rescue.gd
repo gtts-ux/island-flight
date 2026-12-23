@@ -246,7 +246,18 @@ func alight(g: Dictionary):
 	while g.t - from < 120.0 and not g.a.over and f.crashed == "":
 		var down := f.contact > 0
 		fly(g, 0.0 if down else clampf((-1.0 - f.vel.y) * 0.15, -0.3, 0.3), 0.0 if down or f.pos.y < 6.0 else 0.35)
+## Down on the runway of Meridian City on its wheels, braking to a stop.
+func on_wheels(g: Dictionary):
+	var f: FlightModel = g.f; var from: Vector3 = Map.to_world(Map.BIG, -1100.0, 0.0, 12.0); var on: Vector3 = Map.to_world(Map.BIG, 1100.0, 0.0, 12.0)
+	f.place(from, hdg_of(on - from), f.s.vref * 1.05); f.gear_down = true; f.gear = 1.0; f.flap_i = f.s.flaps.size() - 1; f.flap = 1.0; f.air_time = 9.0; f.n1 = 0.4
+	g.as_.was_ground = false; g.as_.gamma_cmd = -0.03; var t0: float = g.t
+	while g.t - t0 < 120.0 and not g.a.over and f.crashed == "":
+		var down := f.contact > 0; f.brake = 1.0 if down else 0.0
+		fly(g, 0.0 if down else clampf((-1.0 - f.vel.y) * 0.15, -0.3, 0.3), 0.0 if down or f.agl < 6.0 else 0.35)
 func president():
+	for plane in ["mallard", "beaver"]:          # the same end, but on the runway
+		var g := start("res_president", plane, 7); var a: Rescue = g.a; land_by(g, a.raft, 140.0); rest(g, 90.0); g.t += 420.0; a.t += 420.0; on_wheels(g)
+		t.ok(a.over and a.won and a.count >= 2 and not g.f.on_water, "%s: brings the president to the runway, %d stars, stopped at %s %s %s" % [plane, a.count, g.f.pos.round(), a.why, g.f.crashed])
 	for plane in ["mallard", "beaver"]:
 		var g := start("res_president", plane, 7); var a: Rescue = g.a; var f: FlightModel = g.f
 		var home: Vector3 = Map.to_world(0, 0, 0); var far := home.distance_to(a.wreck)
