@@ -51,7 +51,7 @@ func setup(i: int, bmat: Material):
 		mb.xf = Transform3D.IDENTITY
 		block(p(u, -530, 10), Vector3(33, 11, 42)); mb.done()
 	# fire station, cargo sheds, fuel farm
-	solid(-330, -510, 44, 24, 9, Color(0.42, 0.10, 0.07), MeshBuilder.DOOR)
+	_fire_station(-330, -510, 24.0, 9.0, -498.0, -481.0)
 	solid(-420, -530, 90, 40, 12, Color(0.45, 0.47, 0.48), MeshBuilder.METAL)
 	for k in 4:
 		whole("tank", -520 - 26 * (k % 2), -520 - 26 * (k / 2), Vector3(20, 11, 20)); mb.cyl(p(-520 - 26 * (k % 2), -520 - 26 * (k / 2), -0.5), 10, 10, 11, 18, Color(0.66, 0.66, 0.64))
@@ -67,9 +67,13 @@ func setup(i: int, bmat: Material):
 			var cc: Color = paint[rng.randi() % 6]
 			mb.box(q + Vector3(0, 0.6, 0), Vector3(4.3, 0.75, 1.8), cc, 0, cc)
 			mb.box(q + Vector3(0.2, 1.2, 0), Vector3(2.2, 0.55, 1.6), Color(0.04, 0.05, 0.06), 0, cc)
-	for k in 14:
-		var q := p(rng.randf_range(-400, 400), rng.randf_range(-474, -462))
-		mb.box(q + Vector3(0, 1.1, 0), Vector3(2.2, 1.8, 5.0), Color(0.75, 0.5, 0.05) if k % 2 else Color(0.6, 0.6, 0.6), 0, Color(0.6, 0.6, 0.6))
+	# what the ground crews leave standing about: freight boxes by the sheds and the hall, cones, and a line where each plane stops
+	_freight(rng, -460, -505, 14); _freight(rng, 132, -504, 9); _freight(rng, -188, -504, 9)
+	for k in Ground._lot(i):
+		if not Ground.NOSE.has(k[1]): continue
+		var spec: Dictionary = Specs.ALL[k[1]]; _stop_line(k[0], k[2] - Ground.NOSE[k[1]][0])
+		for q in [-1.0, 1.0]: _cone(k[0] + q * (spec.b * 0.5 + 1.5), k[2] + spec.body[3].z); _cone(k[0] + q * 6.0, k[2] - 6.0)
+	_stop_line(Ground.GATE_U, Ground.NOSE_V)
 	# apron light masts
 	for k in 9: whole("mast", -400 + k * 100.0 + 20, -484, Vector3(0.8, 22, 0.8)); mb.cyl(p(-400 + k * 100.0 + 20, -484), 0.35, 0.2, 22, 5, Color(0.4, 0.4, 0.42)); mb.done()
 	var m := mb.build(bmat); m.visibility_range_end = 14000; add_child(m)
@@ -93,7 +97,7 @@ func _hub(bmat: Material):
 		var u := 735.0 + 140.0 * k; whole("hall", u, -790, Vector3(96, 27, 112)); mb.xf = Transform3D(Basis.IDENTITY, p(u, -790)); mb.box(Vector3(0, 6.5, 0), Vector3(96, 14, 112), Color(0.46, 0.49, 0.52), MeshBuilder.METAL)
 		mb.arch(Vector3.ZERO, 96, 112, 13.5, 13.0, 12, [Color(0.48, 0.5, 0.53), Color(0.30, 0.38, 0.46), Color(0.5, 0.47, 0.42), Color(0.36, 0.40, 0.42)][k]); mb.quad(Vector3(48.2, -0.5, 46), Vector3(48.2, -0.5, -46), Vector3(48.2, 17, -46), Vector3(48.2, 17, 46), Color(0.36, 0.38, 0.41), MeshBuilder.DOOR); mb.xf = Transform3D.IDENTITY
 		block(p(u, -790, 12), Vector3(48, 13, 56)); mb.done()
-	solid(-640, -770, 60, 30, 10, Color(0.42, 0.10, 0.07), MeshBuilder.DOOR)          # fire station
+	_fire_station(-640, -770, 30.0, 10.0, -755.0, -730.0)
 	for k in 3: solid(-760 - 130 * k, -785, 112, 60, 14, [Color(0.45, 0.47, 0.48), Color(0.40, 0.44, 0.50), Color(0.50, 0.48, 0.43)][k], MeshBuilder.METAL)          # cargo
 	for k in 8: whole("tank", -1130 - 32 * (k % 4), -780 - 32 * (k / 4), Vector3(26, 13, 26)); mb.cyl(p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), -0.5), 13, 13, 13, 18, Color(0.66, 0.66, 0.64)); block(p(-1130 - 32 * (k % 4), -780 - 32 * (k / 4), 6), Vector3(12, 7, 12)); mb.done()
 	# hotels and car parks on the city side of the road
@@ -105,7 +109,13 @@ func _hub(bmat: Material):
 			for k in 40:
 				if rng.randf() < 0.35: continue
 				var q := p(c - 105 + k * 5.3, -958 - r * 16, 0); var cc: Color = paint[rng.randi() % 6]; mb.box(q + Vector3(0, 0.6, 0), Vector3(4.3, 0.75, 1.8), cc, 0, cc); mb.box(q + Vector3(0.2, 1.2, 0), Vector3(2.2, 0.55, 1.6), Color(0.04, 0.05, 0.06), 0, cc)
-	for k in 40: var q := p(rng.randf_range(-1100, 1100), rng.randf_range(-452, -425)); mb.box(q + Vector3(0, 1.1, 0), Vector3(2.2, 1.8, 5.0), Color(0.75, 0.5, 0.05) if k % 2 else Color(0.6, 0.6, 0.6), 0, Color(0.6, 0.6, 0.6))
+	for u0 in [-1080.0, -950.0, -820.0]: _freight(rng, u0, -746, 16)
+	for u0 in [-215.0, 22.0, 190.0, 420.0, -430.0, 545.0]: _freight(rng, u0, -731, 7)
+	for k in Ground._hub_lot():          # a stop line and cones at each stand in use, and at the gate
+		var at := Ground._hub_spot(k); var n: float = Ground.NOSE[k[3]][0]; var spec: Dictionary = Specs.ALL[k[3]]
+		_stop_bar(at.x + k[2] * n, at.y)
+		for q in [-1.0, 1.0]: _cone(at.x - k[2] * spec.body[3].z, at.y + q * (spec.b * 0.5 + 1.5))
+	_stop_bar(-90.0, -500.0)
 	for k in 12: whole("mast", -1210 + k * 220.0, -736, Vector3(0.8, 28, 0.8)); mb.cyl(p(-1210 + k * 220.0, -736), 0.4, 0.25, 28, 5, Color(0.4, 0.4, 0.42)); mb.done()
 	var m := mb.build(bmat); m.visibility_range_end = 20000; add_child(m)
 	_lights()
@@ -125,6 +135,34 @@ func _camp(bmat: Material):
 	for k in 41: for s in [-1.0, 1.0]: var u := -800.0 + 40.0 * k; mb.cyl(p(u, 27.0 * s), 0.06, 0.06, 1.5, 4, Color(0.05, 0.05, 0.05)); mb.box(p(u, 27.0 * s + 0.35, 1.25), Vector3(0.7, 0.45, 0.04), red if k % 5 else Color(0.03, 0.03, 0.03))          # flags along the edges
 	var m := mb.build(bmat); m.visibility_range_end = 9000; add_child(m)
 	_lights()
+
+## A red hall with a hose tower, and a forecourt where the trucks wait.
+func _fire_station(u: float, v: float, deep: float, h: float, front: float, far: float):
+	var red := Color(0.42, 0.10, 0.07)
+	whole("hall", u, v, Vector3(deep, h, 44))
+	solid(u, v, 44, deep, h, red, MeshBuilder.DOOR); solid(u - 26.0, v - 4.0, 7, 7, h + 7.0, red, MeshBuilder.OFFICE)
+	mb.box(p(u, v + deep * 0.5 + 0.1, h - 1.2), Vector3(0.2, 1.1, 40), WHITE, 0, WHITE); mb.done()
+	mb.box(p(u, (front + far) * 0.5, -0.47), Vector3(far - front, 1.0, 42), Color(0.12, 0.12, 0.125), 0, Color(0.15, 0.15, 0.155))
+	var y := Color(0.7, 0.45, 0.03)
+	for k in 4: mb.box(p(u - 18.0 + 12.0 * k, (front + far) * 0.5, 0.04), Vector3(far - front - 3.0, 0.06, 0.25), y, 0, y)
+## A row of freight boxes on their trolleys, along the runway from u.
+func _freight(rng: RandomNumberGenerator, u: float, v: float, n: int):
+	for k in n:
+		if rng.randf() < 0.2: continue
+		var at := u + k * 3.4; var col: Color = [Color(0.45, 0.47, 0.48), Color(0.5, 0.5, 0.47), Color(0.08, 0.14, 0.3), Color(0.35, 0.36, 0.38), Color(0.4, 0.1, 0.05)][rng.randi() % 5]
+		mb.box(p(at, v, 0.35), Vector3(2.6, 0.2, 2.8), Color(0.06, 0.06, 0.065), 0, Color(0.06, 0.06, 0.065))
+		mb.box(p(at, v, 1.3), Vector3(2.4, 1.7, 2.6 if k % 3 else 1.9), col, MeshBuilder.METAL, col.lightened(0.1))
+func _cone(u: float, v: float):
+	mb.box(p(u, v, 0.03), Vector3(0.55, 0.06, 0.55), Color(0.03, 0.03, 0.03), 0, Color(0.03, 0.03, 0.03))
+	mb.cyl(p(u, v), 0.2, 0.04, 0.75, 6, Color(0.85, 0.22, 0.01)); mb.cyl(p(u, v, 0.3), 0.14, 0.12, 0.14, 6, Color(0.75, 0.75, 0.75), MeshBuilder.PLAIN, false)
+## Painted on the pavement: where the nose stops, and the bar across. The plane comes towards -v.
+func _stop_line(u: float, v: float):
+	var y := Color(0.75, 0.5, 0.02)
+	mb.box(p(u, v, -0.44), Vector3(0.4, 1.0, 6.0), y, 0, y); mb.box(p(u, v + 9.0, -0.45), Vector3(16.0, 1.0, 0.3), y, 0, y)
+## The same at the piers, where planes come in along the runway's direction.
+func _stop_bar(u: float, v: float):
+	var y := Color(0.75, 0.5, 0.02); var toward := signf(u - (-360.0 + 240.0 * clampf(roundf((u + 360.0) / 240.0), 0.0, 3.0)))
+	mb.box(p(u, v, -0.44), Vector3(6.0, 1.0, 0.4), y, 0, y); mb.box(p(u + toward * 9.0, v, -0.45), Vector3(0.3, 1.0, 16.0), y, 0, y)
 
 func _lights():
 	var hub := idx == Map.BIG; var H := Map.half(idx); var ice := idx == Map.ICE
