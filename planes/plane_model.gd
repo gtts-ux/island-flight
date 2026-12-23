@@ -556,7 +556,7 @@ static func fan_disc(k: float, tip: float) -> MeshInstance3D:
 	for q in [[0.19, 0.55], [0.40, 0.78], [0.55, 0.62], [tip, 0.70]]:
 		var row := []; for j in 32: row.append(Vector3(cos(TAU * j / 32), sin(TAU * j / 32), 0) * q[0] * k + Vector3(0, 0, -0.05 * k))
 		rings.append(row)
-	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(0.17, 0.18, 0.20, [0.80, 0.55, 0.70][i]), Vector3.FORWARD)
+	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(Color(0.39, 0.41, 0.44) * [0.94, 1.04, 1.0][i], 0.90), Vector3.FORWARD)
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.5
 	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
 static func prop_disc(R: float) -> MeshInstance3D:
