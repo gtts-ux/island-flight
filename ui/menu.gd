@@ -42,7 +42,7 @@ func show_page(p: String, info := "", quiet := false):
 		"modes": _modes()
 		"activity": _activity()
 	if same: return
-	var h := holder; h.modulate.a = 0.0; var t := create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.tween_property(h, "modulate:a", 1.0, Look.T)
+	var h := holder; h.modulate.a = 0.0; var t := h.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.tween_property(h, "modulate:a", 1.0, Look.T)
 	t.tween_method(func(x: float): if is_instance_valid(h): h.offset_left = x; h.offset_right = x, -22.0, 0.0, Look.T)
 func _leave(h: Control, at_once: bool):
 	if at_once or not is_inside_tree() or h.modulate.a < 0.05: h.queue_free(); remove_child(h); return
@@ -97,7 +97,7 @@ func _at(r: Row):
 		"plan": _focus_picture(SHARP if r.word in CLEAR else SOFT); _tell_plan(r)
 		"planes": if r.has_meta("id"): _tell_plane(r.get_meta("id"))
 		"missions", "modes": if tell: tell.text = r.get_meta("tell", "")
-func _say_list(words: Array) -> String: return "\n".join(words.filter(func(x): return x != ""))
+func _say_list(words: Array) -> String: return "\n\n".join(words.filter(func(x): return x != ""))
 
 # ---- before the flight
 func _main():
@@ -198,7 +198,7 @@ func _missions():
 	_head("Missions", "%d of %d stars" % [sum, Missions.ALL.size() * 3]); hint = "TO GO BACK"; _tell(Vector2(760, 250), 400); var go: Row
 	for i in Missions.ALL.size():
 		var m: Dictionary = Missions.ALL[i]; var can := Missions.open(i); var best: float = Missions.best.get(m.id, 0.0); var r := _add("%d  %s" % [i + 1, m.name], func(): main.mission(i), 23, 44.0); r.stars = Missions.stars.get(m.id, 0); r.disabled = not can
-		r.set_meta("tell", _say_list([m.text, "", "%s, %s, %s" % [Specs.ALL[m.plane].title, m.tod.to_lower(), m.weather.to_lower()], "Best time " + Missions.clock(best) if best > 0.0 else ""])); if can: go = r
+		r.set_meta("tell", _say_list([m.text, "%s, %s, %s" % [Specs.ALL[m.plane].title, m.tod.to_lower(), m.weather.to_lower()], "Best time " + Missions.clock(best) if best > 0.0 else ""])); if can: go = r
 	_add("Back", func(): show_page("main"), 23, 44.0); _list(560, 480.0, go)
 ## Everything besides free flight and missions: a tab for each script in modes.gd.
 var mode_tab := 0; var how := {}          # how: the plane chosen for a mode that offers several
@@ -211,7 +211,7 @@ func _modes():
 			r.read = func() -> String: return bs[how.get(m.id, 0)][0]
 			r.turn = func(k: int): how[m.id] = posmod(how.get(m.id, 0) + k, bs.size())
 			r.value = r.read.call()
-		r.set_meta("tell", _say_list([m.text, "", "Best time " + Missions.clock(best) if best > 0.0 else "", "Left and right change the plane." if bs.size() > 1 else ""]))
+		r.set_meta("tell", _say_list([m.text, "Best time " + Missions.clock(best) if best > 0.0 else "", "Left and right change the plane." if bs.size() > 1 else ""]))
 	_add("Back", func(): show_page("main"), 23, 46.0); _list(560, 444.0)
 func _tabs(opts: Array, cur, cb: Callable, names := []): var h := Word.tabs(opts, cur, cb, names); h.position = Vector2(82, 158); holder.add_child(h)
 

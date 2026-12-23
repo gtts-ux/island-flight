@@ -114,7 +114,7 @@ func ring(dir: String, only: String):
 		sheet.save_jpg("%s/ring_%s.jpg" % [dir, id], 0.85)
 func fovs(dir: String):
 	main.menu.tab = "Game"; main.menu.show_page("settings"); await wait(0.3)
-	var sl = main.menu.find_children("*", "HSlider", true, false).filter(func(x): return x.max_value == 100.0); ok(sl.size() == 2, "two field of view sliders"); sl[0].get_parent().get_parent().get_parent().get_parent().ensure_control_visible(sl[1]); await wait(0.2); await h.snap(dir + "/p_settings.jpg")
+	var sl = main.menu.find_children("*", "HSlider", true, false).filter(func(x): return x.max_value == 100.0); ok(sl.size() == 2, "two field of view sliders"); main.menu._row("Field of view, outside").grab_focus(); await wait(0.2); await h.snap(dir + "/p_settings.jpg")
 	sl[0].value = 90; sl[1].value = 80; var c := ConfigFile.new(); c.load(Settings.path); ok(c.get_value("settings", "fov_in") == 90.0 and c.get_value("settings", "fov_out") == 80.0, "saved")
 	for id in ["b737", "f16"]:
 		await go(id, "Air"); await wait(1.5); ok(absf(main.cam.fov - 90) < 1, "%s cockpit at %.0f" % [id, main.cam.fov]); await h.snap("%s/p_%s_wide.jpg" % [dir, id])
