@@ -52,11 +52,13 @@ func _gate():
 		for id in ["b737", "b747", "a380", "crj100", "e190", "conc"]:
 			if Ground.gate(i, id, 0.0).is_empty(): continue
 			n += 1
-			if id != ["b737", "b747", "e190", "crj100", "a380"][i] and i != 0: continue          # the others are for tests/test_ground.gd
+			if id != ["b737", "b747", "e190", "crj100", "a380"][i] and (i != 0 or OS.has_environment("QUICK")): continue          # the others are for tests/test_ground.gd
 			await fly(id, "Gate", i); var f = main.f; var at: Vector3 = f.pos; await h.wait(1.0); ok(f.pos.distance_to(at) < 0.6 and await _wheels() and f.crashed == "", "%s at a gate of %s stands still (moved %.2f m%s)" % [id, Map.ISLANDS[i].name, f.pos.distance_to(at), f.crashed])
 			var said := main._asks() as String; Engine.time_scale = 4.0; main._special()
-			for k in 400: await h.wait(0.1); if main.crew.state == "": break
-			Engine.time_scale = 1.0; ok(said != "" and f.pos.distance_to(at) > 20.0 and Map.on_pavement(f.pos.x, f.pos.z) and f.crashed == "" and main.crew.state == "" and await _wheels(), "button \"%s\": pushed back %.0f m" % [said, f.pos.distance_to(at)])
+			Engine.max_physics_steps_per_frame = 40; var t0 := Time.get_ticks_msec()
+			while main.crew.state != "" and Time.get_ticks_msec() - t0 < 60000: await get_tree().physics_frame          # the game may not keep up with the faster clock
+			Engine.time_scale = 1.0; Engine.max_physics_steps_per_frame = 8; var wheels := await _wheels(); var paved := Map.on_pavement(f.pos.x, f.pos.z); var there := Map.to_local(i, f.pos.x, f.pos.z).round()
+			ok(said != "" and f.pos.distance_to(at) > 20.0 and paved and f.crashed == "" and main.crew.state == "" and wheels, "button \"%s\": pushed back %.0f m to %s, paved %s, on its wheels %s, %.1f m/s, tug: \"%s\" %s" % [said, f.pos.distance_to(at), there, paved, wheels, f.V, main.crew.state, f.crashed])
 	ok(n >= 12, "gates for %d pairs of plane and airport" % n)
 func _rescue():
 	for m in Rescue.list():
