@@ -139,7 +139,7 @@ func _pedestal():
 	st.quad([Vector3(CX - 0.158, -0.800, -0.005), Vector3(CX + 0.158, -0.800, -0.005), Vector3(CX + 0.158, FLOOR, -0.005), Vector3(CX - 0.158, FLOOR, -0.005)], WALL.darkened(0.2), Vector3.BACK)
 	cutout(q, rounded(0, 0.0, 0.320, 0.550, 0.018), PANEL, 0.03)
 	for x in [-0.078, 0.078]: screen(q, x, 0.198, 0.108, 0.092, _crop("cdu", 0.108, 0.092))
-	var b := panel(Vector3(CX, -0.772, -0.062), -77); cutout(b, rounded(0, 0, 0.316, 0.130, 0.012), PANEL, 0.03)
+	var b := panel(Vector3(CX, -0.772, -0.062), -77); cutout(b, rounded(0, 0, 0.320, 0.130, 0.012), PANEL, 0.03)
 	# throttles
 	module(q, 0, 0.038, 0.150, 0.180, EDGE); for x in [-0.030, 0.030]: plate(q, x, 0.038, 0.014, 0.150, BLACK, 0.0026, 0.003)
 	for i in 2:
@@ -170,8 +170,8 @@ func _overhead():
 	put("battery", "rocker", o, -0.140, -0.064, {w = 0.024, h = 0.034, col = WHITE, capy = 0.030})
 	cap_h = 0.013
 	for i in 4:
-		var x := -0.070 + 0.064 * i; module(o, x, -0.064, 0.052, 0.072, DARK, false)
-		for j in 2: plate(o, x, -0.046 - 0.020 * j, 0.034, 0.014, BLACK, 0.002, 0.002)
+		var x := -0.070 + 0.064 * i; module(o.translated_local(Vector3(0, 0, 0.0012)), x, -0.064, 0.052, 0.072, DARK, false)
+		for j in 2: plate(o, x, -0.046 - 0.020 * j, 0.034, 0.014, BLACK, 0.003, 0.002)
 		word(o, x, -0.088, ["HYD", "ELEC", "BLEED", "A/ICE"][i], 0.0085)
 	for k in [-1.0, 1.0]:
 		module(o, k * 0.223, 0.0, 0.060, 0.260, EDGE); breakers(o, k * 0.223, 0.0, 2, 9, 0.024, 0.026)

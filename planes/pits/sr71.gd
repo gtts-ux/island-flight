@@ -108,7 +108,7 @@ func _panel():
 	put("chute", "pull", p, -0.166, -0.122, {sh = t, capy = -0.024})
 	module(p, -0.273, -0.302, 0.046, 0.092, FACE, false)
 	var g := stalk(0.052, Vector3(0.004, 0.004, 0.004), STEEL); g.pillow(Transform3D(Basis(), Vector3(0, 0, 0.062)), Vector3(0.020, 0.038, 0.038), PALE, 0.8)
-	put("gear", "lever", p, -0.286, -0.282, {sh = g, a = [0, -30], slot = false, capy = -0.050}); plate(p, -0.286, -0.282, 0.010, 0.052, BLACK, 0.0026, 0.002)
+	put("gear", "lever", p, -0.286, -0.282, {sh = g, a = [0, -30], slot = false, capy = -0.050}); plate(p, -0.286, -0.282, 0.010, 0.048, BLACK, 0.0026, 0.002)
 	gear_lamps(p, -0.262, -0.222, [Vector2(0, 0.014), Vector2(-0.013, 0), Vector2(0.013, 0)], 0.010)
 	# the middle strip: screen brightness, map range and units; the parking brake and two hydraulic dials under them
 	module(p, 0.0, -0.255, 0.150, 0.060, FACE, false)

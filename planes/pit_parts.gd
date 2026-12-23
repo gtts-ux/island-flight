@@ -107,7 +107,7 @@ func lever(t: Transform3D, x: float, y: float, nm: String, cap: String, sh: Shap
 	plate(t, x, y, 0.019, 0.122, STEEL.darkened(0.45), 0.0024, 0.003); plate(t, x, y, 0.011, 0.112, BLACK, 0.0032, 0.003)
 	if cap != "": word(t, x, y + (capy if capy != 0.0 else -0.072), cap)
 static func stalk(h: float, grip: Vector3, col: Color, arm := Color(0.30, 0.31, 0.32, 0.8)) -> Shape:
-	var s := Shape.new(); s.box(Transform3D(Basis(), Vector3(0, 0, h * 0.5)), Vector3(0.007, 0.014, h), arm); s.box(Transform3D(Basis(), Vector3(0, 0, h)), grip, col); return s
+	var s := Shape.new(); s.box(Transform3D(Basis(), Vector3(0, 0, h * 0.5)), Vector3(0.007, 0.011 if is_equal_approx(grip.y, 0.014) else 0.014, h), arm); s.box(Transform3D(Basis(), Vector3(0, 0, h)), grip, col); return s
 func lamp(t: Transform3D, x: float, y: float, w: float, h: float, on: Callable, col: Color):
 	var s := Shape.new(); s.box(Transform3D(Basis(), Vector3.ZERO), Vector3(w, h, 0.006), Color(0.03, 0.03, 0.03)); var n := s.node(mat); n.transform = t * Transform3D(Basis(), Vector3(x, y, 0.002)); add_child(n); lamps.append([n, on, col])
 

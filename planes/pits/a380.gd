@@ -189,7 +189,7 @@ func _ceiling():
 		var l := _on(U.call(1.90), 0.62); cutout(l, rounded(0, 0, 0.130, 0.048, 0.022), LIGHT, 0.012, 0.006)
 		for x in [-0.034, 0.034]: st.rod(l * Vector3(x, 0, 0.006), l * Vector3(x, 0, 0.010), 0.017, 18, IVORY)
 		var a := _on(U.call(1.35), 0.95, 0.5 * k); cutout(a, rounded(0, 0, 0.260, 0.036, 0.016), LIGHT.darkened(0.2), 0.012, 0.006); plate(a, 0, 0, 0.230, 0.012, BLACK, 0.0075, 0.003)
-		for i in 12: plate(a, -0.108 + 0.0196 * i, 0, 0.003, 0.012, TRIM_, 0.009, 0.002)
+		for i in 12: plate(a, -0.108 + 0.0196 * i, 0, 0.003, 0.0105, TRIM_, 0.009, 0.002)
 		var g := _on(U.call(2.15), 1.05); st.rod(g.origin, g * Vector3(0, 0, 0.007), 0.062, 30, TRIM_); st.rod(g * Vector3(0, 0, 0.007), g * Vector3(0, 0, 0.0085), 0.048, 28, FACE)
 		for i in 20: var an := TAU * i / 20.0; st.rod(g * Vector3(cos(an) * 0.032, sin(an) * 0.032, 0.0085), g * Vector3(cos(an) * 0.032, sin(an) * 0.032, 0.010), 0.004, 6, BLACK)
 		var r := _on(U.call(2.55), 1.55, PI); cutout(r, rounded(0, 0, 0.160, 0.100, 0.030), TRIM_, 0.014, 0.007); word(r, 0, 0.020, "ESCAPE ROPE", 0.012, INK, 0.009); plate(r, 0, -0.022, 0.060, 0.016, RED.darkened(0.2), 0.009, 0.004)

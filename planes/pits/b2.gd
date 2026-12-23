@@ -63,9 +63,9 @@ func _room():
 	st.quad([Vector3(-0.60, FLOOR, -1.25), Vector3(1.70, FLOOR, -1.25), Vector3(1.70, FLOOR, BACK), Vector3(-0.60, FLOOR, BACK)], SKIN.darkened(0.3), Vector3.UP)
 	walls = [[Vector3(-2, -2, -1.3), Vector3(-0.53, -0.21, BACK)], [Vector3(1.63, -2, -1.3), Vector3(3, -0.21, BACK)], [Vector3(-0.45, -0.45, -1.3), Vector3(1.55, -0.20, -0.68)], [Vector3(-0.42, 0.30, -0.30), Vector3(1.52, 0.50, BACK)], [Vector3(-1, -2, BACK), Vector3(2, 0.6, BACK + 0.2)]]
 	for u in [-0.80, -0.34, 0.34, 0.80]: var y: float = 0.392 - 0.13 * u * u; var near: bool = absf(u) < 0.5; tube(st, [Vector3(CX + u * 0.95, 0.312 if near else 0.280, -0.66 if near else -0.52), Vector3(CX + u * 1.02, y - 0.035, -0.30), Vector3(CX + u * 1.04, y - 0.006, 0.20), Vector3(CX + u * 1.04, y, 0.55), Vector3(CX + u * 1.04, y, BACK)], 0.011, FRAME, 8)
-	var oo := panel(Vector3(CX, 0.357, 0.20), 88); plate(oo, 0, 0, 0.565, 0.345, SKIN, 0.0, 0.05); module(oo, 0, 0, 0.56, 0.34, FACE); module(oo, -0.14, 0, 0.24, 0.30, PANEL); module(oo, 0.14, 0, 0.24, 0.30, PANEL); breakers(oo, -0.14, -0.03, 9, 8); breakers(oo, 0.14, -0.03, 9, 8); word(oo, -0.14, 0.12, "HYDRAULICS  .  PNEUMATIC", 0.010); word(oo, 0.14, 0.12, "FUEL  .  ELECTRICAL", 0.010)
+	var oo := panel(Vector3(CX, 0.357, 0.20), 88); plate(oo, 0, 0, 0.574, 0.354, SKIN, 0.0, 0.05); module(oo, 0, 0, 0.56, 0.34, FACE); oo = oo.translated_local(Vector3(0, 0, 0.0012)); module(oo, -0.14, 0, 0.24, 0.30, PANEL); module(oo, 0.14, 0, 0.24, 0.30, PANEL); breakers(oo, -0.14, -0.03, 9, 8); breakers(oo, 0.14, -0.03, 9, 8); word(oo, -0.14, 0.12, "HYDRAULICS  .  PNEUMATIC", 0.010); word(oo, 0.14, 0.12, "FUEL  .  ELECTRICAL", 0.010)
 	# a small overhead panel between the two, plain: fuses and a dome lamp
-	var o := panel(Vector3(CX, 0.338, -0.22), 78); plate(o, 0, 0, 0.305, 0.225, SKIN, 0.0, 0.05); module(o, 0, 0, 0.30, 0.22, FACE); breakers(o, -0.06, 0, 8, 7); breakers(o, 0.10, 0.02, 4, 5); word(o, 0, 0.096, "DC BUS      AC BUS", 0.010)
+	var o := panel(Vector3(CX, 0.338, -0.22), 78); plate(o, 0, 0, 0.314, 0.234, SKIN, 0.0, 0.05); module(o, 0, 0, 0.30, 0.22, FACE); breakers(o, -0.06, 0, 8, 7); breakers(o, 0.10, 0.02, 4, 5); word(o, 0, 0.096, "DC BUS      AC BUS", 0.010)
 
 ## Over each seat the outline of its escape hatch in yellow and black, with a release handle; grab bars by the windscreen and lamps in the roof.
 func _roof():
@@ -88,7 +88,7 @@ func _roof():
 		var g := [Vector3(x + 0.30 * out, 0.285, -0.40), Vector3(x + 0.30 * out, 0.245, -0.37), Vector3(x + 0.30 * out, 0.250, -0.17), Vector3(x + 0.30 * out, 0.300, -0.14)]
 		pipe(g, 0.012, metal, 10)          # grab bar
 	# between the two: a strip of switches' lamps just behind the windscreen post
-	var l := panel(Vector3(CX, 0.320, -0.50), 74); plate(l, 0, 0, 0.305, 0.095, SKIN, 0.0, 0.05); module(l, 0, 0, 0.30, 0.090, FACE)
+	var l := panel(Vector3(CX, 0.320, -0.50), 74); plate(l, 0, 0, 0.314, 0.104, SKIN, 0.0, 0.05); module(l, 0, 0, 0.30, 0.090, FACE)
 	for i in 6: st.rod(l * Vector3(-0.105 + 0.042 * i, 0.012, 0), l * Vector3(-0.105 + 0.042 * i, 0.012, 0.009), 0.011, 12, [IVORY, IVORY, Color(0.70, 0.40, 0.02, 0.4), Color(0.70, 0.40, 0.02, 0.4), IVORY, IVORY][i])
 	word(l, 0, -0.026, "DOME    STORM    CHART", 0.010)
 
@@ -200,7 +200,7 @@ func _aft():
 			st.rod(w * Vector3(0.72 * s - 0.08, y + 0.04, 0), w * Vector3(0.72 * s - 0.08, y + 0.04, 0.008), 0.009, 10, Color(0.05, 0.60, 0.20, 0.4)); word(w, 0.72 * s + 0.03, y - 0.02, ["NAV COMPUTER", "DEFENSIVE SYS", "STORES", "COMM RACK"][i], 0.018, GREEN)
 	# the bunk folded down against the wall, with its straps
 	st.pillow(Transform3D(Basis(), Vector3(CX, -0.62, BACK - 0.14)), Vector3(0.80, 0.09, 0.26), Color(0.05, 0.065, 0.04, 0.6), 0.25); st.box(Transform3D(Basis(), Vector3(CX, -0.68, BACK - 0.14)), Vector3(0.82, 0.03, 0.27), FRAME)
-	for k in [-0.34, 0.34]: pipe([Vector3(CX + k, -0.66, BACK - 0.26), Vector3(CX + k, -0.20, BACK - 0.01)], 0.008, Color(0.09, 0.09, 0.07, 0.6), 6); st.box(Transform3D(Basis(), Vector3(CX + k, -0.64, BACK - 0.14)), Vector3(0.045, 0.06, 0.27), Color(0.09, 0.09, 0.07, 0.6))
+	for k in [-0.34, 0.34]: pipe([Vector3(CX + k, -0.66, BACK - 0.26), Vector3(CX + k, -0.20, BACK - 0.01)], 0.008, Color(0.09, 0.09, 0.07, 0.6), 6); st.box(Transform3D(Basis(), Vector3(CX + k, -0.64, BACK - 0.14)), Vector3(0.045, 0.06, 0.278), Color(0.09, 0.09, 0.07, 0.6))
 	module(w, 0, 0.36, 0.55, 0.30, LINING.lightened(0.05)); word(w, 0, 0.44, "CREW REST", 0.022)
 	# the entry hatch in the floor, with yellow and black round it
 	var h := panel(Vector3(CX, FLOOR + 0.004, 0.62), -90); plate(h, 0, 0, 0.56, 0.62, FRAME, 0.006, 0.012); module(h.translated_local(Vector3(0, 0, 0.006)), 0, 0, 0.46, 0.52, FACE)
