@@ -44,7 +44,7 @@ static func _wreck() -> MeshInstance3D:
 	var out := MeshInstance3D.new(); out.mesh = mesh; out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.free(); return out
 ## Everything a first rescue flight would otherwise have to prepare in the middle of it.
 static func warm_up(w: Warm):
-	w.add(water_mat(), _quad(), [false, false])
+	w.add(water_mat(), _quad(), [false, false], false)
 	w.add(ground_mat(), _sheet(1))
 	w.add(paint_mat(), _raft(3, true))
 	var m := _wreck(); for i in m.mesh.get_surface_count(): w.add(m.mesh.surface_get_material(i), m.mesh)
@@ -53,7 +53,7 @@ static func warm_up(w: Warm):
 func _ready():
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _quad(); mm.instance_count = DROPS
 	for i in DROPS: mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
-	water.multimesh = mm; water.material_override = water_mat(); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); add_child(water)
+	water.multimesh = mm; water.material_override = water_mat(); water.layers = PlaneModel.OWN_LIGHT; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); add_child(water)
 	if act.fire_mission():
 		_img = Image.create(ForestFire.N, ForestFire.N, false, Image.FORMAT_RGBA8); _tex = ImageTexture.create_from_image(_img); ground_mat().set_shader_parameter("look_tex", _tex); ground_mat().set_shader_parameter("org", act.fire.org)
 		_mesh = _sheet(SLOTS); scorch.mesh = _mesh; scorch.custom_aabb = AABB(Vector3(act.fire.org.x, -10, act.fire.org.y), Vector3(ForestFire.N * ForestFire.CELL, 800, ForestFire.N * ForestFire.CELL)); scorch.material_override = ground_mat(); scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(scorch)
@@ -65,7 +65,7 @@ func _ready():
 		var b := MeshInstance3D.new(); b.mesh = _raft([3, 4, 2][i], i == 0); b.material_override = paint_mat(); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.visibility_range_end = 4000.0; add_child(b); boats.append(b)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v in [Vector3(0, 0, -1.1), Vector3(0, 1.5, 0.45), Vector3(0, 0, 0.8)]: st.set_color(Color(0.10, 0.12, 0.13)); st.set_normal(Vector3.RIGHT); st.add_vertex(v)
-	fin = MeshInstance3D.new(); fin.mesh = st.commit(); fin.material_override = paint_mat(); fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fin.visibility_range_end = 2500.0; add_child(fin)
+	fin = MeshInstance3D.new(); st.index(); fin.mesh = st.commit(); fin.material_override = paint_mat(); fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fin.visibility_range_end = 2500.0; add_child(fin)
 	if act.fires:
 		var side := Vector3(cos(act.wreck_dir), 0, sin(act.wreck_dir))
 		act.smoke = act.fires.light(act.wreck + side * 88.0 + Vector3(0, 1.0, 0), 9.0, 1e6, 0.0, 1.0, ORANGE)
@@ -98,7 +98,7 @@ static func _raft(people: int, motor: bool) -> ArrayMesh:
 		_tube(st, [p, p + Vector3(0, 0.62, 0)], 0.27, Color(0.92, 0.30, 0.02), 7); _ball(st, p + Vector3(0, 0.95, 0), 0.19, Color(0.60, 0.40, 0.28)); _tube(st, [p + Vector3(0, 0.05, 0), p * Vector3(0.45, 1, 0.45)], 0.13, Color(0.05, 0.06, 0.1), 6)
 		if i == 0: _tube(st, [p + Vector3(0, 0.5, 0), p + Vector3(0.35, 1.45, 0)], 0.08, Color(0.92, 0.30, 0.02), 5)          # one of them waves
 	if motor: _tube(st, [Vector3(0, 0.55, 2.55), Vector3(0, 1.0, 2.65)], 0.24, Color(0.05, 0.05, 0.06)); _tube(st, [Vector3(0, 0.6, 2.65), Vector3(0, -0.4, 2.85)], 0.09, Color(0.2, 0.2, 0.22), 6)
-	return st.commit()
+	st.index(); return st.commit()
 
 # ---- the water
 ## kind: 0 falling drop, 1 mist, 2 spray.

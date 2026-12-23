@@ -35,20 +35,20 @@ func _init():
 func setup(f: Fires): fires = f
 ## A piece of broken wall: 1 wide, 1 high, standing on its middle, with a jagged top.
 static func _wall_shape() -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); st.set_color(Color.WHITE)
 	var top := [Vector2(-0.5, 0.55), Vector2(-0.28, 1.0), Vector2(-0.1, 0.62), Vector2(0.12, 0.8), Vector2(0.27, 0.42), Vector2(0.5, 0.6)]
 	for i in top.size() - 1:
 		var a: Vector2 = top[i]; var b: Vector2 = top[i + 1]
 		for s in [0.5, -0.5]:
 			for p in [Vector3(a.x, 0, s), Vector3(b.x, b.y, s), Vector3(b.x, 0, s), Vector3(a.x, 0, s), Vector3(a.x, a.y, s), Vector3(b.x, b.y, s)]: st.add_vertex(p)
 		for p in [Vector3(a.x, a.y, 0.5), Vector3(a.x, a.y, -0.5), Vector3(b.x, b.y, -0.5), Vector3(a.x, a.y, 0.5), Vector3(b.x, b.y, -0.5), Vector3(b.x, b.y, 0.5)]: st.add_vertex(p)
-	st.generate_normals(); return st.commit()
+	st.generate_normals(); st.index(); return st.commit()
 static func _lump_shape() -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); st.set_color(Color.WHITE)
 	var p := [Vector3(-0.5, -0.4, -0.35), Vector3(0.45, -0.5, -0.5), Vector3(0.5, -0.3, 0.4), Vector3(-0.35, -0.45, 0.5), Vector3(-0.4, 0.35, -0.45), Vector3(0.3, 0.5, -0.25), Vector3(0.42, 0.22, 0.45), Vector3(-0.5, 0.45, 0.25)]
 	for f in [[0, 1, 2, 3], [7, 6, 5, 4], [4, 5, 1, 0], [6, 7, 3, 2], [5, 6, 2, 1], [7, 4, 0, 3]]:
 		for i in [0, 1, 2, 0, 2, 3]: st.add_vertex(p[f[i]])
-	st.generate_normals(); return st.commit()
+	st.generate_normals(); st.index(); return st.commit()
 
 # ---- what a hit does
 ## A plane flew into building `id` (Buildings) at `at` with the speed v (m/s) and this mass (kg). Comes again and again while they touch.
@@ -368,11 +368,12 @@ func warm(w: Warm):
 		seen[o.node] = true; var m := _whole_mat(o.node)
 		w.add(_twin(m), o.node.mesh, [], true, o.node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF); w.add(m, o.node.mesh)
 	w.gather(self)
-	# the lamps learn to go out above a broken roof
+## The lamps learn to go out above a broken roof.
+func teach_lamps():
 	if lamp_mats.is_empty() and get_parent():
 		var sh := Shader.new()
 		for n in get_parent().find_children("*", "MeshInstance3D", true, false):
 			var m := n.material_override as ShaderMaterial
 			if m == null or m.shader == null or not m.shader.resource_path.ends_with("lights.gdshader"): continue
 			if sh.code == "": sh.code = m.shader.code.replace("void vertex() {", "uniform int dead_n = 0; uniform vec4 dead[32];\nvoid vertex() {\n\tfor (int i = 0; i < dead_n; i++) if (VERTEX.y > dead[i].w && distance(VERTEX.xz, dead[i].xy) < dead[i].z) VERTEX.y = -500.0;")
-			m.shader = sh; lamp_mats.append(m); w.add(m, n.mesh)
+			m.shader = sh; lamp_mats.append(m)

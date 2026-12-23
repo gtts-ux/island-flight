@@ -28,9 +28,8 @@ func setup(i: int):
 	var sf := Image.create_from_data(sz, sz, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("res://baked/%s_surf.bin" % m.id))
 	var fo := Image.create_from_data(sz, sz, false, Image.FORMAT_R8, FileAccess.get_file_as_bytes("res://baked/%s_forest.bin" % m.id))
 	sf.generate_mipmaps(); fo.generate_mipmaps()
-	var kind := ["HUB"] if i == Map.BIG else ["ICE"] if i == Map.ICE else []; mat = _paint(kind); plain = _paint(["PLAIN"]); bare = _paint(["PLAIN", "FAR", "OFF"]); mat_off = _paint(kind + ["OFF"]); port = _paint(kind + ["NOTOWN"]); port_off = _paint(kind + ["NOTOWN", "OFF"]); town = mat; town_off = mat_off
-	if i == Map.BIG: town = _paint(kind + ["NOPORT"]); town_off = _paint(kind + ["NOPORT", "OFF"])          # on the small islands it is not worth two more programs
-	if i == Map.ICE: port = mat; port_off = mat_off          # it has no town
+	var kind := ["HUB"] if i == Map.BIG else ["ICE"] if i == Map.ICE else []; mat = _paint(kind); plain = _paint(["PLAIN"]); bare = _paint(["PLAIN", "FAR", "OFF"]); mat_off = _paint(kind + ["OFF"]); port = mat; port_off = mat_off; town = mat; town_off = mat_off
+	if i == Map.BIG: port = _paint(kind + ["NOTOWN"]); port_off = _paint(kind + ["NOTOWN", "OFF"]); town = _paint(kind + ["NOPORT"]); town_off = _paint(kind + ["NOPORT", "OFF"]); mat = port          # on the small islands it is not worth four more programs. Here no tile near the camera holds airport and town, so the whole paint is only needed far off
 	plain_off = _paint(["PLAIN", "OFF"])
 	var d := Map.dir(i)
 	var p: Dictionary = {height_map = ImageTexture.create_from_image(hi), surf_map = ImageTexture.create_from_image(sf), forest_map = ImageTexture.create_from_image(fo),
@@ -54,7 +53,10 @@ func _paint(on: Array) -> ShaderMaterial:
 		if "OFF" in on: sh.code = sh.code.replace("render_mode ", "render_mode shadows_disabled, ")          # the same light, without the search for a shadow
 		shaders[key] = sh
 	var m := ShaderMaterial.new(); m.shader = shaders[key]; return m
-func paints() -> Array: return [mat, plain, bare, mat_off, plain_off, port, port_off, town, town_off]          # for Warm
+func paints() -> Array:          # each once
+	var out := []
+	for m in [plain_off, plain, port, port_off, town, town_off, mat, mat_off, bare]: if not m in out: out.append(m)
+	return out
 static var _grain := Vector4.ZERO
 static func _average(t: Texture2D) -> Vector4:
 	if _grain == Vector4.ZERO:
@@ -143,7 +145,8 @@ func update(cam: Vector3):
 		mi.scale = Vector3(e[2], 1, e[2])
 		var k := Vector3i(e[0], e[1], roundi(e[2])); if not busy.has(k): busy[k] = _is_busy(Vector2(mi.position.x, mi.position.z), e[2])
 		var b: int = busy[k]; var by: bool = e[4] < SHADE
-		mi.material_override = ((port if by else port_off) if not b & 2 else (town if by else town_off) if not b & 1 else mat if by else mat_off) if b else bare if e[4] > NO_GRAIN else plain if e[4] < SHADE else plain_off
+		mi.material_override = ((port if by else port_off) if not b & 2 else (town if by else town_off) if not b & 1 else mat if by and idx != Map.BIG else mat_off) if b else bare if e[4] > NO_GRAIN else plain if e[4] < SHADE else plain_off
+		mi.layers = PlaneModel.OWN_LIGHT if mi.material_override == bare else 1          # farther than the landing light reaches
 		var may: float = maxf(0.10, (e[4] - 150.0) * 0.0006); var off := _flat(Vector3i(e[0], e[1], e[5]))          # less than half a pixel, and close by less than a hand
 		mi.mesh = flattest if off.y < may else flat_mesh if off.x < may else far_mesh if e[4] > NO_GRAIN else mesh
 		mi.custom_aabb = AABB(Vector3(0, -90, 0), Vector3(1, 95 + maxf(e[3], 0), 1))

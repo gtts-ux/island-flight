@@ -15,13 +15,11 @@ var mat := ShaderMaterial.new(); var mat_off := ShaderMaterial.new()          # 
 var reach := 1200.0: set = _set_reach
 func _set_reach(v): reach = v; mat.set_shader_parameter("range_end", v); mat_off.set_shader_parameter("range_end", v)
 
-static var off: Shader
 func setup(i: int):
 	idx = i; add_to_group("forest")
 	dens = FileAccess.get_file_as_bytes("res://baked/%s_forest.bin" % Map.ISLANDS[i].id)
 	mat.shader = load("res://world/tree.gdshader"); mat.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
-	if off == null: off = Shader.new(); off.code = mat.shader.code.replace("render_mode ", "render_mode shadows_disabled, ")
-	mat_off.shader = off; mat_off.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
+	mat_off.shader = Town.no_shade(mat.shader); mat_off.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	var m = Map.ISLANDS[i]; palms = m.has("palms"); snowy = m.has("snow")
 	meshes = [[_palm(), _palm(6, 2)], [_leafy(), _leafy_far(4)]] if palms else [[_leafy(), _leafy_far(4)], [_conifer(), _conifer_far(4)]]
 	far_mesh = _palm(4, 1) if palms else _conifer_far(3) if snowy else _leafy_far(3)
