@@ -42,6 +42,7 @@ class Quick extends MeshBuilder:
 		v.append(a); v.append(b); v.append(d); v.append(e); n.append(nn); n.append(nn); n.append(nn); n.append(nn); c.append(col); c.append(col); c.append(col); c.append(col)
 		uv2.append(kind); uv2.append(kind); uv2.append(kind); uv2.append(kind); uv.append(Vector2.ZERO); uv.append(Vector2(w, 0)); uv.append(Vector2(w, h)); uv.append(Vector2(0, h))
 		ix.append(k); ix.append(k + 2); ix.append(k + 1); ix.append(k); ix.append(k + 3); ix.append(k + 2)
+		looks.append(maxf(minf(maxf(w, h), 2.0 * minf(w, h)), least) if w * h > 0.0 else a.distance_to(d))
 	func box(ctr: Vector3, size: Vector3, col: Color, style := PLAIN, top := Color(0.35, 0.35, 0.36)):
 		var m := xf * ctr; var x := xf.basis.x * (size.x * 0.5); var y := xf.basis.y * (size.y * 0.5); var z := xf.basis.z * (size.z * 0.5); var nx := xf.basis.x.normalized(); var ny := xf.basis.y.normalized(); var nz := xf.basis.z.normalized()
 		var p0 := m - x - y - z; var p1 := m + x - y - z; var p2 := m + x + y - z; var p3 := m - x + y - z; var p4 := m - x - y + z; var p5 := m + x - y + z; var p6 := m + x + y + z; var p7 := m - x + y + z
@@ -653,18 +654,19 @@ func _picture(parent: Node3D, i: int):
 
 ## Street lamps, red lights on the tall towers, and the cars.
 func _roads(parent: Node3D, i: int):
-	var at: Vector2 = Map.ISLANDS[i].center; var poles := Quick.new(); var cars := []
+	var at: Vector2 = Map.ISLANDS[i].center; var posts := {}; var cars := []          # posts: one mesh for each square of 600 m, only drawn close by
 	for r in Map.ROADS[i]:
 		var a := at + Vector2(r[0], r[1]); var z := at + Vector2(r[2], r[3]); var L := a.distance_to(z); var d := (z - a) / L; var n := Vector2(-d.y, d.x)
 		for k in range(1, int(L / 55.0)):
-			var p := a + d * k * 55.0; var y := Map.height(p.x, p.y); poles.xf = Transform3D(Basis(Vector3(n.x, 0, n.y), Vector3.UP, Vector3(-d.x, 0, -d.y)), Vector3(p.x, y, p.y)); poles.cyl(Vector3(0, -0.5, 0), 0.14, 0.09, 10.5, 5, Color(0.38, 0.39, 0.40)); poles.box(Vector3(0, 9.9, 0), Vector3(6.0, 0.14, 0.2), Color(0.38, 0.39, 0.40))
+			var p := a + d * k * 55.0; var y := Map.height(p.x, p.y); var poles: Quick = posts.get_or_add(Vector2i(floori(p.x / 600.0), floori(p.y / 600.0)), Quick.new()); poles.xf = Transform3D(Basis(Vector3(n.x, 0, n.y), Vector3.UP, Vector3(-d.x, 0, -d.y)), Vector3(p.x, y, p.y)); poles.cyl(Vector3(0, -0.5, 0), 0.14, 0.09, 10.5, 5, Color(0.38, 0.39, 0.40)); poles.box(Vector3(0, 9.9, 0), Vector3(6.0, 0.14, 0.2), Color(0.38, 0.39, 0.40))
 			for s in [-2.9, 2.9]: lamps.append([Vector3(p.x + n.x * s, y + 9.7, p.y + n.y * s), Color(1.0, 0.72, 0.38), 0.26])
 		for s: float in [1.0, -1.0]:
 			for k in int(L / 95.0): cars.append([a if s > 0 else z, d * s, [4.2, 8.4][rng.randi() % 2], L, rng.randf_range(16.0, 18.0)])
 	_street_cars(cars)
 	for t in tops: lamps.append([t[0], Color(1, 0.05, 0.03), 0.6])
 	Town.glow(parent, lamps)
-	var pm := StandardMaterial3D.new(); pm.vertex_color_use_as_albedo = true; var pn := poles.build(pm); pn.visibility_range_end = 9000.0; pn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(pn)
+	var pm := StandardMaterial3D.new(); pm.vertex_color_use_as_albedo = true
+	for k in posts: var pn: MeshInstance3D = posts[k].build(pm); pn.visibility_range_end = 1300.0; pn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(pn)
 	Town.moving(parent, i, cars, rng)
 ## Cars in the streets: along each run of blocks that has one, both ways.
 func _street_cars(cars: Array):
@@ -677,7 +679,8 @@ func _street_cars(cars: Array):
 			for m in along + 1:
 				var g := m + (LOW.y if axis == 0 else LOW.x)
 				var on := m < along and (streets(line, g) & 1 if axis == 0 else streets(g, line) & 4) != 0
-				if on:
+				var cut: bool = on and run >= (12 if axis == 0 else 8) and (line_z(g) if axis == 0 else line_x(g))          # a long street is driven in parts, from avenue to avenue: then only the parts in sight are drawn
+				if on and not cut:
 					if run == 0: from = g
 					run += 1; continue
 				if run == 0: continue
@@ -686,4 +689,4 @@ func _street_cars(cars: Array):
 				for s: float in [1.0, -1.0]:
 					var count := len / (140.0 if wide else 650.0)
 					for k in int(count) + int(rng.randf() < count - int(count)): cars.append([a if s > 0 else a + d * len, d * s, 3.6 if wide and rng.randf() < 0.5 else 1.6, len, rng.randf_range(9.0, 13.0)])
-				run = 0
+				run = 1 if cut else 0; from = g

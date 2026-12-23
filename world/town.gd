@@ -382,18 +382,26 @@ func _traffic():
 ## Cars that drive by themselves on the graphics card (cars.gdshader). Each: [start, direction, metres right of the middle, length of its stretch, speed].
 static func moving(world: Node3D, island: int, cars: Array, r: RandomNumberGenerator):
 	if cars.is_empty(): return
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = car_mesh(); mm.instance_count = cars.size()
-	var box := Rect2(cars[0][0], Vector2.ZERO)
-	for k in cars.size():
-		var q: Array = cars[k]; var d: Vector2 = q[1]; mm.set_instance_transform(k, Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(q[0].x, 0, q[0].y)))
-		mm.set_instance_custom_data(k, Color(r.randf(), q[4], q[2], q[3])); mm.set_instance_color(k, PAINT[r.randi() % PAINT.size()]); box = box.expand(q[0])
 	var mat := ShaderMaterial.new(); mat.shader = load("res://world/cars.gdshader"); mat.set_shader_parameter("height_map", world.terrains[island].mat.get_shader_parameter("height_map")); mat.set_shader_parameter("origin", Map.origin(island)); mat.set_shader_parameter("size", Map.size(island))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; box = box.grow(60.0); mi.custom_aabb = AABB(Vector3(box.position.x, 0, box.position.y), Vector3(box.size.x, 700, box.size.y)); world.add_child(mi)
+	var parts := {}          # one swarm for each square of the map, by the middle of each car's stretch
+	for q in cars: var m: Vector2 = q[0] + q[1] * (q[3] * 0.5); parts.get_or_add(Vector2i(floori(m.x / 900.0), floori(m.y / 900.0)), []).append(q)
+	for part in parts.values():
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = car_mesh(); mm.instance_count = part.size()
+		var box := Rect2(part[0][0], Vector2.ZERO)
+		for k in part.size():
+			var q: Array = part[k]; var d: Vector2 = q[1]; mm.set_instance_transform(k, Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(q[0].x, 0, q[0].y)))
+			mm.set_instance_custom_data(k, Color(r.randf(), q[4], q[2], q[3])); mm.set_instance_color(k, PAINT[r.randi() % PAINT.size()]); box = box.expand(q[0]).expand(q[0] + d * q[3])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; box = box.grow(15.0); mi.custom_aabb = AABB(Vector3(box.position.x, 0, box.position.y), Vector3(box.size.x, 700, box.size.y))
+		mi.visibility_range_end = 4500.0 + box.size.length() * 0.5; world.add_child(mi)
 static var _car: Mesh
+## Two boxes without their undersides. From afar only the lower one: a list for faces smaller than 0.9 m, see MeshBuilder.
 static func car_mesh() -> Mesh:
 	if _car == null:
 		var car := Shape.new(); car.box(Transform3D(Basis(), Vector3(0, 0.62, 0)), Vector3(4.4, 0.75, 1.8), Color.WHITE); car.box(Transform3D(Basis(), Vector3(-0.2, 1.2, 0)), Vector3(2.4, 0.55, 1.6), Color.WHITE)
-		var n := car.node(null); _car = n.mesh; n.free()
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = car.v; a[Mesh.ARRAY_NORMAL] = car.n; a[Mesh.ARRAY_COLOR] = car.c; var all := PackedInt32Array(); var low := PackedInt32Array()
+		for q in [0, 1, 2, 4, 5, 6, 7, 8, 10, 11]:
+			all.append_array(car.ix.slice(q * 6, q * 6 + 6)); if q < 6: low.append_array(car.ix.slice(q * 6, q * 6 + 6))
+		a[Mesh.ARRAY_INDEX] = all; _car = ArrayMesh.new(); (_car as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {0.9: low})
 	return _car
 ## Parked cars: [place, heading, colour].
 static func still(world: Node3D, cars: Array):
