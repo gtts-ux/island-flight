@@ -27,8 +27,11 @@ jobs:
           - {name: flight carrier, scene: test_flight, plane: ship}
           - {name: flight ice runway, scene: test_flight, plane: ice}
           - {name: flight sounds, scene: test_flight, plane: voice}
-          - {name: world places and weather, scene: test_world, plane: clock places weather tornado lightning trees}
-          - {name: world routes, scene: test_world, plane: air}
+          - {name: world places and weather, scene: test_world, plane: clock places air weather tornado lightning trees}
+          - {name: world city routes 1, scene: test_world, plane: routes part=1/4}
+          - {name: world city routes 2, scene: test_world, plane: routes part=2/4}
+          - {name: world city routes 3, scene: test_world, plane: routes part=3/4}
+          - {name: world city routes 4, scene: test_world, plane: routes part=4/4}
           - {name: world city and towns, scene: test_world, plane: island towns}
           - {name: world skins, scene: test_world, plane: skins}
           - {name: world gear, scene: test_world, plane: gear}
