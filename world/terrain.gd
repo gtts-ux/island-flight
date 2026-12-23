@@ -61,7 +61,8 @@ func _is_busy(a: Vector2, s: float) -> bool:
 	var v0 := -1010.0 if hub else -660.0; var v1 := 160.0 + (Map.lanes(idx) - 1) * Map.LANE; var port := PackedVector2Array()
 	for c in [[-1810.0, v0], [1810.0, v0], [1810.0, v1], [-1810.0, v1]]: var w := Map.to_world(idx, c[0], c[1]); port.append(Vector2(w.x, w.z))
 	if Geometry2D.intersect_polygons(sq, port).size(): return true
-	if m.town_half.x > 0.0 and Rect2(m.center + m.town - m.town_half, m.town_half * 2.0).intersects(Rect2(a, Vector2(s, s))): return true
+	var th: Vector2 = City.REACH if hub else m.town_half          # the painted ground of the city and its farms reaches farther than the town
+	if th.x > 0.0 and Rect2(m.center + m.town - th, th * 2.0).intersects(Rect2(a, Vector2(s, s))): return true
 	if Map.ROADS[idx].size():
 		var mid := a + Vector2(s, s) * 0.5 - (m.center as Vector2)
 		for r in Map.ROADS[idx]: if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, Vector2(r[0], r[1]), Vector2(r[2], r[3]))) < s * 0.7072 + 60.0: return true
