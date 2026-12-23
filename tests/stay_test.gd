@@ -62,4 +62,10 @@ func _rescue():
 	for m in Rescue.list():
 		for b in m.buttons:
 			main.play(Rescue, m.id, b[1]); await h.wait(1.5); ok(main.act != null and main.state == main.FLY and main.f.crashed == "" and main.hud.act.line() != "", "%s with the %s: \"%s\"" % [m.name, b[0], main.act.line()])
+	# nobody comes to help: the fire runs through the forest into the real town
+	main.ruins.clear(); main.play(Rescue, "res_town", "mallard"); main.cam_i = 0; await h.wait(1.0); var t0 := Time.get_ticks_msec(); Engine.time_scale = 8.0; var a = main.act; var long := 0.0; var was := Time.get_ticks_usec(); var frames := 0; var slow := 0
+	while not a.over and Time.get_ticks_msec() - t0 < 110000: await get_tree().process_frame; var n := Time.get_ticks_usec(); long = maxf(long, (n - was) / 1000.0); slow += int(n - was > 100000); was = n; frames += 1
+	Engine.time_scale = 1.0; ok(a.over and not a.won and a.why.begins_with("Six houses"), "doing nothing: %s after %.0f s" % [a.why, a.t]); ok(main.ruins.count() >= 6 and main.ruins.count() <= 9, "%d real houses are down" % main.ruins.count())
+	print("    longest picture %.0f ms, %d of %d over 100 ms (the clock runs 8 times as fast)" % [long, slow, frames])
+	main.act = a.again(); main.start(); await h.wait(1.0); ok(main.act != a and not main.act.over and main.act.fire.lost == 0 and main.f.crashed == "", "once more: a new fire, no house lost yet")
 	main.go_menu(); await h.wait(0.5); ok(main.act == null and main.act_view == null, "back in the menu nothing of it is left"); await fly("b737")
