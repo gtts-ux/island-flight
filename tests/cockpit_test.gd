@@ -30,7 +30,7 @@ func marks(dir: String):
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 2 and hor < 0: hor = i
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 4 and spd < 0: spd = i
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 1 and hdg < 0: hdg = i
-		ok((said == "") == (id in ["f16", "f18"]), "%s: the tips name a colour only where the marks have one" % Specs.ALL[id].title)
+		ok((said == "") == (id in ["f16", "f18", "f14"]), "%s: the tips name a colour only where the marks have one" % Specs.ALL[id].title)
 		if hor < 0 or spd < 0: continue
 		var h: Vector4 = g.vals[hor]; var s: Vector4 = g.vals[spd]
 		ok(path.size() == 2 and absf(h.z - path[0]) < 0.12 and absf(h.w - path[1]) < 0.12, "  the diamonds on the horizon stand where the landing path is: %.2f %.2f, %s" % [h.z, h.w, path])
@@ -45,7 +45,7 @@ func seat(dir: String, id: String, yaw: float, pitch: float, down := false):
 
 ## Damage seen from the seat: the left wing whole, the left wing broken off, and the tail gone. -- --hurt <dir>
 func hurt(dir: String):
-	var ids := ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]; var sheet := Image.create(1440, 295 * ids.size(), false, Image.FORMAT_RGB8); Settings.d.traffic = false; Settings.d.hints = false
+	var ids := ["f16", "f18", "f14", "p51", "spit", "dr1", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]; var sheet := Image.create(1440, 295 * ids.size(), false, Image.FORMAT_RGB8); Settings.d.traffic = false; Settings.d.hints = false
 	for i in ids.size():
 		await go(ids[i], "Air", "Midday"); main.hud.visible = false; var f = main.f
 		for k in 3:

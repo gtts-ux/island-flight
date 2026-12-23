@@ -545,7 +545,7 @@ func cabin_holes(only: Array = []):
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Looking back at your own plane
 func back(dir: String, only := ""):
-	for k in ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]:
+	for k in ["f16", "f18", "f14", "p51", "spit", "dr1", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]:
 		if only != "" and k != only: continue
 		Settings.d.plane = k; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 1; main.hud.visible = false; await wait(1.5); var sheet: Image = null; var n := 0; var w := 0; var hh := 0
 		for v in [[0.0, 0.0], [1.5, -0.1], [2.3, 0.0], [2.9, 0.1], [-1.5, -0.1], [-2.3, 0.0], [-2.9, 0.1], [-2.5, 0.6], [1.9, -0.6]]:

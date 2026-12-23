@@ -105,8 +105,8 @@ func _park(id: String, t: Transform3D):
 	var n := Node3D.new(); add_child(n)
 	for k in stock[id]:
 		var c := MeshInstance3D.new(); c.mesh = k[0]; c.material_override = k[1]; c.visibility_range_end = 5000 if id in ["b747", "a380", "conc"] else 2500; n.add_child(c)
-	var s: Dictionary = Specs.ALL[id]; n.transform = t.translated_local(Vector3(0, -s.wheels[1].y - 0.21, 0))
-	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "beaver": Vector3(7.5, 2, 5), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29)}[id])
+	var s: Dictionary = Specs.ALL[id]; n.transform = t * Specs.rest(s)
+	Map.add_box(n.transform, {"b737": Vector3(14, 3, 16), "f16": Vector3(4.5, 1.8, 8), "b747": Vector3(26, 5, 33), "a380": Vector3(32, 6, 38), "crj100": Vector3(11, 3, 14), "f18": Vector3(7, 2.2, 10), "b2": Vector3(27, 2.5, 12), "e190": Vector3(15, 3, 19), "beaver": Vector3(7.5, 2, 5), "sr71": Vector3(7, 2, 15), "conc": Vector3(10, 4.5, 29), "dr1": Vector3(3.4, 1.4, 2.7), "spit": Vector3(5.2, 1.6, 4.4), "p51": Vector3(5.2, 1.7, 4.6), "f14": Vector3(9, 2.3, 9.3)}[id])
 ## Nothing on a parked plane moves, so its 20 to 50 parts become one mesh per material: far fewer things to draw at a full airport.
 func _merged(id: String) -> Array:
 	var m := PlaneModel.new().build(id); m.parked(); var by := {}
@@ -116,6 +116,7 @@ func _merged(id: String) -> Array:
 		if not seen or c.mesh == null: continue
 		for i in c.mesh.get_surface_count():
 			var mat: Material = c.material_override if c.material_override else c.mesh.surface_get_material(i)
+			if mat.has_meta("base"): mat = mat.get_meta("base")          # a hinged part in the plane's own paint: at rest it needs no paint of its own
 			if not by.has(mat): by[mat] = SurfaceTool.new()
 			by[mat].append_from(c.mesh, i, t)
 	var out := by.keys().map(func(k): return [by[k].commit(), k]); keep_stock.append(m); m.visible = false; add_child(m); return out
@@ -963,9 +964,9 @@ func _hints():
 		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact == 0 and pilot == null:
 		var d := Vector2(Map.to_world(hud.dest, 0, 0).x - f.pos.x, Map.to_world(hud.dest, 0, 0).z - f.pos.z).length()
-		if f.agl > 40 and f.gear_down and f.vel.y > 2.0: h = "Press %s to raise the landing gear" % K.call("gear")
+		if f.agl > 40 and f.gear_down and f.vel.y > 2.0 and not s.has("fixed_gear"): h = "Press %s to raise the landing gear" % K.call("gear")
 		elif f.agl > 120 and f.flap_i > 0 and f.vel.y > 2.0 and f.V > s.vr * 1.15: h = "Press %s to raise the flaps" % K.call("flaps_up")
-		elif d > 9000 and not f.gear_down and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
+		elif d > 9000 and (not f.gear_down or s.has("fixed_gear")) and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
 		elif hud.dest == Map.ICE and s.has("hook") and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook: a cable crosses the ice 570 m from the start" % K.call("hook")
 		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = keep_on() + " and fly it onto the deck. Missed the wires? Full throttle"

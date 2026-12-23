@@ -157,7 +157,7 @@ func _job(what: String) -> Dictionary:
 	push_error("no control does " + what); return {}
 ## Everything a cockpit of this plane has to have.
 static func needs(which: String) -> Array:
-	var s: Dictionary = Specs.ALL[which]; var l := ["gear", "park", "battery", "ap", "route", "hold", "land", "dest", "sel spd", "sel hdg", "sel alt", "bright", "map", "units", "warning"]
+	var s: Dictionary = Specs.ALL[which]; var l := ([] if s.has("fixed_gear") else ["gear"]) + ["park", "battery", "ap", "route", "hold", "land", "dest", "sel spd", "sel hdg", "sel alt", "bright", "map", "units", "warning"]
 	for k in ["landing", "nav", "strobe", "beacon", "cabin"]: l.append("light " + k)
 	for i in s.engines.size(): l.append("throttle %d" % i); l.append("engine %d" % i)
 	if s.flaps.size() > 1: l.append("flaps")
@@ -295,6 +295,34 @@ func back_wall(cx: float, half: float, top: float, col: Color, door_col: Color):
 		var t := dr if k == 0 else panel(Vector3(-0.31, 0.75, 0.0215), 0); var x := 0.25 if k == 0 else -0.25
 		module(t.translated_local(Vector3(0, 0, 0.001)), 0, 0.30, 0.46, 0.50, door_col.darkened(0.06)); st.rod(t * Vector3(x, -0.03, 0), t * Vector3(x, -0.03, 0.05), 0.012, 12, STEEL); st.rod(t * Vector3(x, -0.03, 0.05), t * Vector3(x * 0.6, -0.03, 0.055), 0.010, 12, STEEL)
 	door = st.node(mat); door.position = Vector3(cx + 0.31, -1.18, 0.95); add_child(door); st = keep
+
+# ---- canopies of bent glass and the tubs under them, for fighters
+## A place on an arch of glass. q: [z, half width, height of the sill, height of the glass over it], a: 0 right sill to PI left sill.
+static func arc(q: Array, a: float) -> Vector3: var x := cos(a); return Vector3(q[1] * signf(x) * pow(absf(x), 0.85), q[2] + q[3] * pow(maxf(sin(a), 0.0), 0.85), q[0])
+## Glass from arch to arch.
+func hood(at: Array, n := 12):
+	for i in at.size() - 1:
+		for j in n: glass.append([arc(at[i], PI * j / n), arc(at[i + 1], PI * j / n), arc(at[i + 1], PI * (j + 1) / n), arc(at[i], PI * (j + 1) / n)])
+## A frame along an arch.
+func bow(q: Array, r: float, col: Color, seg := 10): tube(st, range(21).map(func(j): return arc(q, PI * j / 20.0)), r, col, seg)
+## A windscreen in front of the arch q: one flat pane ahead, a bent one on each side, a strip on top. a, d: the flat pane's right lower and right upper corner; up: at which angle its top meets the arch.
+func windscreen(a: Vector3, d: Vector3, q: Array, up: float, r: float, col: Color):
+	for s in [1.0, -1.0]:
+		var m := Vector3(s, 1, 1)
+		for j in 5: var t := j / 5.0; var u := (j + 1) / 5.0; glass.append([a.lerp(d, t) * m, arc(q, up * t) * m, arc(q, up * u) * m, a.lerp(d, u) * m])
+		post(a * m, d * m, r, col, 10); tube(st, [a * m, arc(q, 0.0) * m], r, col, 8)
+	var M := Vector3(-1, 1, 1); glass.append([a, d, d * M, a * M]); post(d, d * M, r, col, 10); st.rod(a, a * M, r, 10, col)
+	for j in 4: var t := j / 4.0; var u := (j + 1) / 4.0; glass.append([d.lerp(d * M, t), arc(q, lerpf(up, PI - up, t)), arc(q, lerpf(up, PI - up, u)), d.lerp(d * M, u)])
+## The narrow ledge between the rail under the glass and the top of the side walls. at: the arches, line: as for sides().
+func ledge(at: Array, line: Array, col: Color):
+	for s in [1.0, -1.0]: sheet([at.map(func(q): return Vector3(q[1] * s, q[2] + 0.002, q[0])), at.map(func(q): return Vector3(line[0][0] * s, line[0][1] + 0.002, q[0])), at.map(func(q): return Vector3((line[0][0] + 0.012) * s, line[0][1] - 0.022, q[0]))], col, Vector3.UP)
+## Both side walls. line: [x, y] from the sill down to the floor; zs: the places along the plane.
+func sides(line: Array, zs: Array, col: Color):
+	for s in [1.0, -1.0]: sheet(line.map(func(p): return zs.map(func(z): return Vector3(p[0] * s, p[1], z))), col, Vector3(-s, 0, 0))
+## A cross wall of the same outline at z. top: how high its middle reaches.
+func across(line: Array, z: float, top: float, col: Color, to: Vector3):
+	var mid := Vector3(0, (top + line[-1][1]) * 0.5, z); var ring := line.map(func(p): return Vector3(p[0], p[1], z)); var left := line.map(func(p): return Vector3(-p[0], p[1], z)); left.reverse(); ring.append_array(left); ring.append(Vector3(0, top, z))
+	for i in ring.size(): st.quad([ring[i], ring[(i + 1) % ring.size()], mid, mid], col, to)
 
 # ---- shared groups of the old rooms
 func _ap_panel(t: Transform3D, w: float):

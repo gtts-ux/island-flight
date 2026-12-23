@@ -62,7 +62,7 @@ func _ready():
 		# realistic stall speed, slow 1 g deceleration
 		r = air(id, s.cruise, 3000.0); f = r[0]; a = r[1]; a.easy = false; f.throttle = 0.0; f.n1 = 0.0
 		var vs := 0.0
-		for i in 120 * 120:
+		for i in 120 * 150:          # the Tomcat glides for more than two minutes before it is slow enough
 			a.update(f, clampf((0.0 - f.gamma()) * 14.0 - f.w.x * 6.0 + rad_to_deg(f.alpha) * 0.045, -1, 1), clampf(-f.bank() * 3.0, -1, 1), 0, DT); f.step(DT)
 			if f.stalled: vs = f.ias(); break
 		var clm: float = s.CL0 + s.CLa * deg_to_rad(s.stall)
@@ -260,7 +260,7 @@ func _ice():
 func _motors():
 	print("Engine sounds"); var kinds := {}; var full := {}
 	for id in Specs.ALL: kinds[Specs.ALL[id].get("sound", "")] = kinds.get(Specs.ALL[id].get("sound", ""), []) + [id]
-	ok(kinds.keys().all(func(k): return Sound.ENGINES.has(k)) and kinds.size() == 9, "every plane has a voice, %d different ones: %s" % [kinds.size(), kinds])
+	ok(kinds.keys().all(func(k): return Sound.ENGINES.has(k)) and kinds.size() == 12, "every plane has a voice, %d different ones: %s" % [kinds.size(), kinds])
 	for k in Sound.ENGINES:
 		for l in Sound.ENGINES[k]: if Sound.stream(l).data.size() < 100000: ok(false, "loop %s is missing" % l)
 		full[k] = Sound.engine(k, 1.0, 1.0, 1.0); var idle := Sound.engine(k, 0.2, 0.0, 1.0); var off := Sound.engine(k, 0.0, 0.0, 0.0); var sum := func(e: Dictionary) -> float: return e.values().reduce(func(a, x): return a + x[0], 0.0)

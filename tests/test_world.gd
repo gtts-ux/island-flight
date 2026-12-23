@@ -216,7 +216,7 @@ func _routes():
 		var m := 1e9
 		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
 		return m
-	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2", "beaver", "mallard"]:
+	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2", "beaver", "mallard", "dr1", "spit", "p51", "f14"]:
 		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
 			n += 1; if n % of != k: continue
 			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)

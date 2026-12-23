@@ -152,6 +152,21 @@ void voices(string d){int n=SR*4;
  {// whine: small modern fans: smooth, high and light
   auto hi=norm(loopn(n,2200,6500,61)),md=norm(loopn(n,300,1000,62));
   for(int i=0;i<n;i++){float t=i/(float)SR;wh[i]=.34f*T(740,t)+.22f*T(1111,t,.2f)+.18f*T(1484,t,.5f)+.12f*T(2226,t)+.07f*T(2968,t,.3f)+.10f*T(743.5f,t)+.20f*hi[i]*(1+.1f*T(1,t))+.22f*md[i];}}
+ // piston engines as they are: one bang after the other, each cylinder a little different from the next, the same again every second turn
+ auto bangs=[&](int fire,int cyl,vector<array<float,3>> ring,float spread,float hiss,int seed){          // fire: bangs in 4 s; ring: {pitch, how fast it dies, loudness} of what each one makes ring
+  mt19937 h(seed);uniform_real_distribution<float>Q(0,1);normal_distribution<float>N;vector<float>o(n,0),am(cyl),of(cyl);for(int k=0;k<cyl;k++){am[k]=(1-spread+2*spread*Q(h))*(cyl%2||k%2?1.f:.52f);of[k]=(Q(h)-.5f)*.30f;}          // the one bank of a V sounds nearer than the other
+  float each=n/(float)fire;int len=SR*.07f;
+  for(int f=0;f<fire;f++){float at=(f+of[f%cyl])*each,a=am[f%cyl]*(1+.10f*N(h));int i0=(int)floorf(at);float fr=at-i0,nz=0;
+   for(int j=0;j<len;j++){float t=(j+1-fr)/SR,v=0;for(auto&r:ring)v+=r[2]*sinf(6.2831853f*r[0]*t)*expf(-t*r[1]);nz+=.35f*(N(h)-nz);v+=hiss*nz*expf(-t*190);o[((i0+1+j)%n+n)%n]+=a*v*min(1.f,(len-j)/200.f);}}
+  return norm(o);};
+ vector<float> me(n),ro(n);
+ {// merlin: twelve cylinders at 3000 turns a minute, 300 bangs a second run together into a growl; the four blades beat on top, the blower sings
+  auto e=bangs(1200,12,{{104,48,1.f},{212,85,.70f},{431,150,.50f},{887,260,.30f},{1530,380,.14f}},.46f,1.5f,81);auto lo=norm(loopn(n,40,170,82)),hi=norm(loopn(n,1600,5200,83));
+  for(int i=0;i<n;i++){float t=i/(float)SR,b=1+.24f*T(84,t)+.10f*T(168,t,.2f)+.06f*T(1.5f,t);me[i]=tanhf((.78f*e[i]*b+.30f*lo[i]*b+.10f*T(84,t)+.05f*hi[i]+.035f*T(2150,t)+.025f*T(2162,t,.3f))*.75f);}}
+ {// rotary: nine cylinders that whirl round with the propeller, each one a separate pop, and the wind of it all
+  auto e=bangs(414,9,{{71,40,1.f},{158,75,.75f},{352,120,.55f},{810,240,.28f}},.45f,2.2f,91);auto lo=norm(loopn(n,30,140,92)),hi=norm(loopn(n,1200,4600,93));
+  for(int i=0;i<n;i++){float t=i/(float)SR,b=1+.20f*T(46,t)+.12f*T(23,t,.4f)+.08f*T(1.25f,t);ro[i]=tanhf((.90f*e[i]*b+.26f*lo[i]*b+.10f*hi[i]*(1+.5f*T(46,t)))*.72f);}}
+ snd(d+"/snd_merlin.bin",me,.85);snd(d+"/snd_rotary.bin",ro,.85);
  snd(d+"/snd_rumble.bin",ru,.85);snd(d+"/snd_buzz.bin",bz,.6);snd(d+"/snd_howl.bin",ho,.7);snd(d+"/snd_crackle.bin",cr,.95);snd(d+"/snd_olympus.bin",ol,.85);snd(d+"/snd_whine.bin",wh,.55);}
 int main(int c,char**a){string o=c>1?a[1]:"baked";
  if(c>2){only=a[2];if(only=="sounds"){sounds(o);voices(o);return 0;}if(only=="voices"){voices(o);return 0;}} // a second argument bakes one island ("e"), only the sounds or only the engine voices

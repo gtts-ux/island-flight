@@ -13,7 +13,7 @@ var rows: Array[Row] = []        # the lines of the list
 var title_: Label; var sub: Label; var tell: Label; var hint := ""; var chart: Control
 const SOFT := Vector3(1, 1, 0); const SHARP := Vector3(0, 0, 1)          # out of focus with mist, or sharp with a shade on the left
 const CLEAR := ["Plane", "Paint", "Start", "Time", "Weather"]          # choosing these, you want to see the plane and the sky
-const FOOT := 128.0; const WORDS := ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen"]
+const FOOT := 128.0; const WORDS := ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"]
 
 func _ready():
 	theme = Look.theme(); set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE

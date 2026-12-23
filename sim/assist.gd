@@ -29,6 +29,11 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		var qc := -0.03 - th * 0.8 if not f.on_water else (0.055 - th) * 1.5          # on floats the nose is held a little up, or the bows dig in
 		if pitch > 0.05 or (ap and ap_gamma > 0.01 and f.V > s.vr): qc = minf(deg_to_rad(5.0) * maxf(pitch, 0.7 if ap else 0.0), (deg_to_rad(s.tail) - th) * 1.5)
 		elif pitch < -0.05: qc = -0.08
+		if s.wheels[0].z > 0.0:          # tail wheel: slow it sits on its tail, faster the tail comes up, and pulling at take-off speed puts it back down so the wing lifts
+			var sit := f.stand(); var want := lerpf(sit, minf(sit, 0.045), smoothstep(0.45, 0.75, f.V / s.vr))
+			if pitch > 0.05 or ap and ap_gamma > 0.01 and f.V > s.vr: want = sit
+			elif pitch < -0.05: want = -0.02
+			qc = clampf((want - th) * 2.0, -0.14, 0.16)
 		var lift_off: float = s.get("gear_arm", 0.0) * maxf(s.mass * f.G - qS * (f.lift0() + s.CLa * f.alpha), 0.0) / s.I.x if qc > 0.0 and f.V > s.vr * 0.9 else 0.0   # weight resting on wheels far behind the middle
 		_pitch(f, qS, (qc - f.w.x) * (8.0 if f.on_water else 3.0) + lift_off)
 		_roll(f, qS, (-bank * 1.5 - (-f.w.z)) * 3.0)
