@@ -52,7 +52,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Camera: outside, cockpit, orbit, ground | C, wheel to zoom | Y, right stick |
 | Look around in the cockpit | Hold right mouse or Option | Right stick |
 | Easy / Realistic | M | |
-| Hide instruments | H | |
+| Hide the flight display | H | |
 | Weather: clear, rain, storm | P | |
 | Map range | O | |
 | Watch the replay, after landing or a crash | L | |
@@ -63,15 +63,19 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 1. Hold Shift for full throttle and steer with Q and E.
 2. When the speed reaches the cyan mark on the speed scale, hold S.
 3. Press G to raise the gear, then V for the flaps.
-4. Follow the pink marker on the compass to your destination.
-5. To land: slow down, gear down (G), flaps down (F), and keep the two pink diamonds centred.
+4. The small arrow at the bottom right points to your destination, with the minutes left.
+5. To land: slow down, gear down (G), flaps down (F), and keep the dot in the middle of the cross.
 
-## Instruments
-Outside the cockpit three screens sit along the bottom, the same ones the cockpits have:
+## Flight display
+Outside the cockpit you see only what matters: speed, height with climb or descent, heading, and the time to your destination with an arrow that points to it. Small words above them appear when they mean something: power, wheels, flaps, brakes, the hook or a broken engine.
+On the approach a cross appears with a dot in it. The dot is the right path: keep it in the middle.
+What you can do right now stands in thin letters at the top with its key, for example "Request landing clearance K": click it or press the key. H hides everything.
+
+**Instruments.** Settings > Game > Flight display brings back the three screens the cockpits have:
 - **Flight display**, left: the horizon in the middle, speed on the left tape, height on the right one, climb or descent beside it, the compass below. The top line shows the throttle, who flies (MANUAL or the autopilot) and Easy or Realistic. The cyan mark on the speed tape is the take-off or landing speed; red means too slow or too fast. Near the ground the height above it shows in the middle.
 - **Engines**, middle: one dial per engine, with a cyan mark where the throttle is. Below are the gear lamps, flaps or nose, airbrake, brakes and lights.
 - **Map**, right: north is up, the pink line is your way. The bottom line shows the destination, its runway, how far and how long.
-On the approach two pink diamonds appear on the flight display, or on the round horizon in cockpits with dials: keep both in the middle. The fighters' own screens are green, and so are the marks on them. H hides the instruments.
+On the approach two pink diamonds appear on the flight display, or on the round horizon in cockpits with dials: keep both in the middle. The fighters' own screens are green, and so are the marks on them.
 
 ## Cockpit
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.
@@ -93,7 +97,7 @@ The speed record gives its stars for time only. The autopilot may fly, but the l
 Main menu > Modes. Each entry gives up to three stars, and best times are kept.
 
 **Emergency.** Pick plane, route and weather in the menu as usual. Some time after take-off something goes wrong: birds in an engine, an engine fire, stuck flaps, wheels that will not come down, a power failure or a sick passenger. "Surprise" picks one, never the same twice in a row; the others are for practice. You get a star for everybody safe, one for doing the right thing and one for a soft touchdown.
-When there is something to do, a green button says so: click it or press U.
+When there is something to do, it stands in the top left corner: click it or press U.
 
 **Ring races.** Five courses: along the coast, between the towers of Meridian, through the hills of Stonehaven, round the carrier and along the cliffs of Icefang. The clock runs from the first ring to the last, and a missed ring costs 5 seconds. "Clock" races the ghost of your own best run, "Rivals" three other planes.
 
@@ -105,7 +109,7 @@ When there is something to do, a green button says so: click it or press U.
 - *The lost plane:* find an airliner that lost its instruments in the rain, and lead it home.
 
 **Rescue.** For the two seaplanes: choose the Mallard or the Beaver on the button.
-- *Forest fire:* the forest of Stonehaven burns. Skim the sea to fill the tank, fly to the smoke and drop the water with U or the green button. A full tank makes the plane heavier. The fire spreads with the wind, and stops at wet and burnt ground.
+- *Forest fire:* the forest of Stonehaven burns. Skim the sea to fill the tank, fly to the smoke and drop the water with U or with the words in the top left corner. A full tank makes the plane heavier. The fire spreads with the wind, and stops at wet and burnt ground.
 - *Save the town:* the same with more wind, and the fire runs towards the houses.
 - *The president at sea:* the president's 747 lies half sunk in the ocean, and you only know roughly where. Look for the orange smoke, land near the raft and stop. The raft comes to you; then fly the president to Meridian City.
 
@@ -117,6 +121,10 @@ A storm has lightning, thunder and strong bumps. The bumps alone never break the
 Up to three airliners fly between the islands and show on your map screen. They go around if you block the runway. Settings > Game turns them off.
 They are solid. Clip one with a wing and both planes lose that part; hit it head-on and both are lost. The other plane falls, burns or floats like yours would, and after a while a new one takes its place.
 
+## Menus
+Esc stops the game: the picture blurs in a fifth of a second and the menu slides in. Esc again goes on flying. Everything works with the mouse or with the arrow keys and Enter: up and down choose a line, left and right change its value.
+While the game is paused it stops drawing the world, which keeps the Mac cool.
+
 ## Seaplanes
 The DHC-2 Beaver (one propeller, on floats) and the Grumman Mallard (two propellers, a flying boat) use runways and the sea. Choose "On water" as the start.
 Wheels down for the runway, wheels up for the water. In Easy, wheels down on the water only slow you down; in Realistic the plane flips over. Take-off needs about 500 to 800 m of water: full throttle, keep it straight, lift off at the cyan mark.
@@ -124,7 +132,7 @@ On the water, steer with Q and E. To get ashore, lower the wheels while floating
 
 ## Life at the airport
 Fuel trucks, buses, baggage trains and people are at work at the airport you are at. They stop for your plane, and they are not solid.
-Airliners can start "At the gate": people board, then press U or the green button and the tug pushes you back. When it lets go, taxi to the runway yourself. Throttle does nothing while the tug holds the plane.
+Airliners can start "At the gate": people board, then press U or click "Ready for pushback" and the tug pushes you back. When it lets go, taxi to the runway yourself. Throttle does nothing while the tug holds the plane.
 Crash on or near an airport and fire trucks with blue lights drive to the wreck.
 
 ## Ruins and wrecks

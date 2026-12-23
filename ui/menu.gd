@@ -195,7 +195,7 @@ func _draw_map(c: Control, s: Dictionary):
 func _missions():
 	var sum := 0
 	for m in Missions.ALL: sum += Missions.stars.get(m.id, 0)
-	_head("Missions", "%d of %d stars" % [sum, Missions.ALL.size() * 3]); hint = "TO GO BACK"; _tell(Vector2(760, 250), 400); var go: Row
+	_head("Missions", "%d of %d stars. A star in one opens the next" % [sum, Missions.ALL.size() * 3]); hint = "TO GO BACK"; _tell(Vector2(760, 250), 400); var go: Row
 	for i in Missions.ALL.size():
 		var m: Dictionary = Missions.ALL[i]; var can := Missions.open(i); var best: float = Missions.best.get(m.id, 0.0); var r := _add("%d  %s" % [i + 1, m.name], func(): main.mission(i), 23, 44.0); r.stars = Missions.stars.get(m.id, 0); r.disabled = not can
 		r.set_meta("tell", _say_list([m.text, "%s, %s, %s" % [Specs.ALL[m.plane].title, m.tod.to_lower(), m.weather.to_lower()], "Best time " + Missions.clock(best) if best > 0.0 else ""])); if can: go = r

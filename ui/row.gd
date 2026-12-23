@@ -43,7 +43,7 @@ func _val() -> int: return big if big < 30 else 26
 func _edge() -> float: return size.x - gutter - (100.0 if stars >= 0 else 0.0)
 func _from() -> float: return _edge() - Look.width(value.to_upper(), _val(), 300) - (26.0 if turn.is_valid() else 0.0)
 func _draw():
-	var a := 0.45 if disabled else 1.0; var w := size.x - gutter; var h := size.y; var base := h * 0.5 + big * 0.36; var y := base - big * 0.36
+	var a := 0.62 if disabled else 1.0; var w := size.x - gutter; var h := size.y; var base := h * 0.5 + big * 0.36; var y := base - big * 0.36
 	if not first: draw_line(Vector2(16, 0), Vector2(16, y - 12), Color(1, 1, 1, 0.42), 1.0)
 	if not last: draw_line(Vector2(16, y + 12), Vector2(16, h), Color(1, 1, 1, 0.42), 1.0)
 	if glow < 0.98: draw_circle(Vector2(16, y), 4.5, Color(0.88, 0.93, 0.96, a * (1.0 - glow)), true, -1.0, true)
