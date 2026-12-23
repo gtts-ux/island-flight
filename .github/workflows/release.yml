@@ -62,7 +62,8 @@ jobs:
           - {name: autopilot B-2, scene: test_autopilot, plane: b2}
           - {name: autopilot Beaver, scene: test_autopilot, plane: beaver}
           - {name: autopilot Mallard, scene: test_autopilot, plane: mallard}
-          - {name: autopilot triplane, scene: test_autopilot, plane: dr1}
+          - {name: autopilot triplane 1, scene: test_autopilot, plane: dr1 part=1/2}
+          - {name: autopilot triplane 2, scene: test_autopilot, plane: dr1 part=2/2}
           - {name: autopilot Spitfire, scene: test_autopilot, plane: spit}
           - {name: autopilot Mustang, scene: test_autopilot, plane: p51}
           - {name: autopilot Tomcat, scene: test_autopilot, plane: f14}

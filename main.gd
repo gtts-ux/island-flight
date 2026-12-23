@@ -376,6 +376,7 @@ func _limit(): look.y = clampf(look.y, -1.3, 1.3); if inside() and cabin == null
 
 # ---- actions shared by keys and cockpit controls
 func set_gear(down: bool):
+	if f.s.has("fixed_gear"): hud.say("The wheels of this plane never fold", 2.5); return
 	if f.gear_locked(): hud.say("The gear lever is locked on the ground", 2.5); return
 	if f.gear_down != down: f.gear_down = down; snd.one("clunk", -6)
 func set_flaps(i: int): f.flap_i = clampi(i, 0, f.s.flaps.size() - 1)

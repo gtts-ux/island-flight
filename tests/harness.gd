@@ -349,7 +349,7 @@ func sweep(only: String):
 				if f.crashed != "": notes.append("crashed: " + f.crashed)
 				if st == "Runway" and f.pos.distance_to(p0) > 2.0: notes.append("rolls away by itself %.1f m" % f.pos.distance_to(p0))
 				if st == "Runway" and f.contact < 3 and f.cat == 0: notes.append("only %d wheels on the ground" % f.contact)
-				if st == "Runway" and absf(rad_to_deg(f.pitch())) > 3.5: notes.append("sits at %.1f deg" % rad_to_deg(f.pitch()))
+				if st == "Runway" and absf(rad_to_deg(f.pitch() - f.stand())) > 3.5: notes.append("sits at %.1f deg" % rad_to_deg(f.pitch()))
 				if warned.size() and st != "Approach": notes.append("warnings: " + ", ".join(warned.keys()))
 				if st == "Approach" and warned.size(): notes.append("warnings on approach: " + ", ".join(warned.keys()))
 				var where := "%s %s %s" % [id, st, Map.ISLANDS[at].name]
@@ -769,7 +769,7 @@ func keys(dir: String):
 		key("pitch_up", true); t = 0.0
 		while f.agl < 40 and t < 20 and f.crashed == "": await wait(0.1); t += 0.1
 		key("pitch_up", false); say(f.crashed == "" and f.agl >= 40, "takes off by keyboard " + f.crashed)
-		await tap("gear"); await wait(Specs.ALL[id].gear_time + 2.0); say(f.gear < 0.01, "gear key raises gear")
+		await tap("gear"); await wait(Specs.ALL[id].gear_time + 2.0); say(f.gear < 0.01 or f.s.has("fixed_gear") and f.gear > 0.99, "gear key raises gear, or says that it is fixed")
 		if f.s.flaps.size() > 1:
 			for k in f.s.flaps.size(): await tap("flaps_up")
 			say(f.flap_i == 0, "flaps key")

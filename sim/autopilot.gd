@@ -158,7 +158,8 @@ func update(dt: float):
 			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
 			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
 			if s.ap.has("slip") and v > s.vfe * 1.1 and x > 5000.0 and f.pos.y < tgt + 170.0: a.ap_gamma = maxf(a.ap_gamma, 0.0)          # no airbrake and too fast for the flaps: fly level until it is slower, then come down with them
-			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"; warned = false; ahead = false      # missed it: go round
+			var hot: bool = s.ap.has("slip") and x < 8500.0 and v > (s.vle if x > 4500.0 else s.vfe * 1.04)          # still too fast for the wheels or the flaps: it cannot be slowed down in time
+			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0 or hot): phase = "cruise"; warned = false; ahead = false      # missed it: go round
 			if not autoland or map.by_hand(to) and not anywhere:
 				if f.agl < AHEAD and not ahead: ahead = true; event = "ahead"
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
@@ -177,7 +178,7 @@ func update(dt: float):
 	a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), hd) * 1.3, -blim, blim)
 	if f.agl < 60.0 and phase == "cruise" and f.agl < 40.0: a.ap_bank = clampf(a.ap_bank, -0.15, 0.15)
 	f.burner = false
-	f.throttle = clampf(s.ap.get("base", 0.45) + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0, 0.0, 1.0)
+	f.throttle = clampf(s.ap.get("base", 0.45) + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0 + (minf(a.ap_gamma + 0.05, 0.0) * 9.0 if s.has("fixed_gear") else 0.0), 0.0, 1.0)          # the light triplane gains speed at once when it goes down steeply
 	tell("airbrake", v > want + 15.0 and f.agl > 60.0)
 	a.update(f, 0, 0, yaw, dt)
 
