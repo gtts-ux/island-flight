@@ -21,7 +21,28 @@ const SCENES := {
 	ice = ["b737", 0, 5, "Approach", "Morning", 0, "Rain", "Clear", null],
 	escort = ["f18", 4, 0, "Air", "Midday", 0, "Clear", "Clear", null],
 	night = ["b747", 0, 4, "Approach", "Night", 1, "Clear", "Clear", null],
+	# new in 1.16: see extra()
+	ruins = ["f16", 4, 0, "Air", "Morning", 0, "Clear", "Clear", [Vector3(-2600, 230, 24600), 80.0, 110.0]],
+	wrecks = ["b737", 4, 0, "Runway", "Midday", 0, "Clear", "Clear", null],
+	gate = ["b737", 4, 0, "Gate", "Morning", 0, "Clear", "Clear", null],
+	village = ["beaver", 1, 0, "Air", "Midday", 0, "Clear", "Clear", [Vector3(9900, 95, 1700), 125.0, 45.0]],
+	fire = ["mallard", 1, 0, "Air", "Midday", 0, "Clear", "Clear", null],
+	president = ["mallard", 0, 4, "Air", "Midday", 0, "Clear", "Clear", null],
 }
+const NEW := ["ruins", "wrecks", "gate", "village", "fire", "president"]
+## What a new scene needs besides a flight.
+func extra(scene: String):
+	main.ruins.clear(); main.wrecks.clear(); main.fires.clear(); var f = main.f
+	match scene:
+		"ruins":          # five towers and offices on the way ahead
+			var n := 0
+			for b in Buildings.near(Vector3(-1300, 0, 24350), 900.0):
+				if n < 5 and b.kind in ["tower", "office", "flat"] and b.id % 3 == 0: main.ruins.hit(b.id, b.middle(), Vector3(110, -5, -20), 180000.0); n += 1
+		"wrecks":          # twenty around the start of the runway
+			for k in 20:
+				var g := FlightModel.new(f.s, Map.height); g.place(Map.to_world(4, -1300.0 + 55.0 * k, 70.0 * (1 if k % 2 else -1), 3.0), 90.0 + 37.0 * k, 60.0); g.vel.y = -9.0; g.crashed = "Hit the ground"; main.model.transform = Transform3D(Basis(g.q), g.pos)
+				main.dmg.crash(g, main.boom, main.fire, main.model, main._piece); main.wrecks.keep(main.model, g, main.dmg, main.debris); main.dmg.reset(); main._clear_debris()
+		"fire", "president": main.play(Rescue, "res_" + scene, "mallard"); main.cam_i = 0; Engine.max_fps = 0; whole()
 
 func wait(t: float): await get_tree().create_timer(t, true).timeout
 
@@ -39,7 +60,9 @@ func setup(p: String, scene: String):
 		var here := Map.place_at(f.pos.x, f.pos.z)
 		for i in main.regions.places.size(): main.regions.set_kind(i, c[6] if i == here else c[7])
 	if scene == "escort": main.play(Convoy, "conv_escort"); main.cam_i = 0; Engine.max_fps = 0; whole(); return          # a mode with other planes close by
-	main.pilot = Autopilot.new(f, main.assist, Map, d.to)
+	if scene in NEW: extra(scene)
+	if scene in ["fire", "president"]: return
+	if not scene in ["wrecks", "gate"]: main.pilot = Autopilot.new(f, main.assist, Map, d.to)          # those two stand still
 	seed(7); Engine.max_fps = 0; whole()
 
 ## macOS refuses full screen while the screen is locked: then the window at least gets the screen's size, so the numbers mean the same.

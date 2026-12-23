@@ -27,13 +27,22 @@ jobs:
           - {name: flight carrier, scene: test_flight, plane: ship}
           - {name: flight ice runway, scene: test_flight, plane: ice}
           - {name: flight sounds, scene: test_flight, plane: voice}
-          - {name: world, scene: test_world}
+          - {name: world places and weather, scene: test_world, plane: clock places weather tornado lightning trees}
+          - {name: world routes, scene: test_world, plane: air}
+          - {name: world city and towns, scene: test_world, plane: island towns}
+          - {name: world skins, scene: test_world, plane: skins}
+          - {name: world gear, scene: test_world, plane: gear}
+          - {name: world other planes, scene: test_world, plane: traffic collide replay wreckage}
+          - {name: world missions, scene: test_world, plane: missions}
+          - {name: ruins and wrecks, scene: test_ruins}
+          - {name: airports at work, scene: test_ground}
           - {name: cockpits, scene: test_pits}
           - {name: rain on the glass, scene: test_glass}
           - {name: engines from all sides, scene: test_faces}
           - {name: nothing hangs in the air, scene: test_loose}
           - {name: nothing flickers, scene: test_flicker}
           - {name: modes emergency, scene: test_modes, plane: emergency}
+          - {name: modes rescue, scene: test_modes, plane: rescue}
           - {name: modes races, scene: test_modes, plane: race}
           - {name: modes flying together, scene: test_modes, plane: convoy}
           - {name: autopilot 737, scene: test_autopilot, plane: b737}
