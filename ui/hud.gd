@@ -79,8 +79,9 @@ func _draw():
 	if f == null: return
 	var W := size.x; var H := size.y
 	if full:
+		_shade(W, 0.0, 150.0, 0.34)
 		if Settings.d.screens: _screens(); _heading(W)
-		else: _numbers(W, H)
+		else: _shade(W, H, H - 230.0, 0.55); _numbers(W, H)
 		Look.write(self, Vector2(W - SIDE, 64), clock, 19, Look.INK, 2, 400)
 	if job != "": Look.write(self, Vector2(SIDE, 64), job.to_upper(), 19, Look.AMBER if late else Look.INK, 0, 400)
 	if glass: _ladder(W, H)
@@ -89,6 +90,11 @@ func _draw():
 	if Settings.d.show_fps: Look.write(self, Vector2(10, 20), "%d fps" % roundi(fps), 14, Look.DIM, 0, 400)
 
 const SIDE := 79.0
+## The picture gets a little darker towards the edge at y, so that white words can be read over snow, clouds and concrete too. It ends at the height `to`.
+func _shade(W: float, y: float, to: float, dark: float):
+	var a := Color(Look.SHADE, dark); var b := Color(Look.SHADE, dark * 0.38); var c := Color(Look.SHADE, 0.0); var mid := lerpf(y, to, 0.55)
+	draw_primitive(PackedVector2Array([Vector2(0, y), Vector2(W, y), Vector2(W, mid), Vector2(0, mid)]), PackedColorArray([a, a, b, b]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([Vector2(0, mid), Vector2(W, mid), Vector2(W, to), Vector2(0, to)]), PackedColorArray([b, b, c, c]), PackedVector2Array())
 ## Speed, height, heading and how far it still is. Over them, only while they matter: power, wheels, flaps, brakes.
 func _numbers(W: float, H: float):
 	var met: bool = Settings.d.metric; var b := H - 80.0; var h := f.heading(); var t := _target(); var to := Vector2(t.x - f.pos.x, t.z - f.pos.z); var far := to.length(); var going := far / maxf(f.V, 1.0)
@@ -218,5 +224,5 @@ func _warn(W: float, H: float):
 	if damage != "": plate_(262.0 if full else 226.0, damage, 20, Look.AMBER)
 	if w != muted: muted = ""
 	if w != "" and muted == "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.42: plate_(154.0 if full else 118.0, w, 27, Color(1.0, 0.86, 0.83), true)
-	if msg_t > 0: Look.write(self, Vector2(W * 0.5, 226 if full else 190), msg, 25, Color(1, 1, 1, minf(msg_t, 1)), 1, 400, 0)
+	if msg_t > 0: Look.write(self, Vector2(W * 0.5, 226), msg, 25, Color(1, 1, 1, minf(msg_t, 1)), 1, 400, 0)
 	if hint != "" and Settings.d.hints: plate_(114.0 if full and ap_line != "" else 78.0 if full else 58.0, hint, 17, Look.INK)

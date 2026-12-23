@@ -866,7 +866,7 @@ func _process(dt: float):
 	if is_instance_valid(act_view): act_view.visible = state == FLY          # neither in a replay nor after a crash
 	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = ("%s   %s" % [ask, Settings.key_name("special")]).to_upper()
 	var lasts := dt if state != MENU else 0.0; ruins.update(lasts, cam.position); wrecks.update(lasts, cam.position); crew_view.update(dt, cam.position, world.look.night > 0.5); fires.update(dt, cam.position, regions.wind_at(cam.position) if regions else same_wind)
-	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and (act == null or act.usual_help()) and menu.page == ""
+	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and crew.state == "" and (act == null or act.usual_help()) and menu.page == ""
 	if atc_btn.visible: atc_btn.text = ("%s   %s" % [atc.prompt, Settings.key_name("atc")]).to_upper()
 	var c := inside(); pit.visible = c
 	if c != was_in: was_in = c; model.look_out(c)
@@ -938,6 +938,11 @@ func plain() -> bool: return not inside() and not Settings.d.screens
 func keep_on() -> String: return "Keep the dot in the middle of the cross" if plain() else "Keep the %sdiamonds centred" % hue("pink")
 func wait_for() -> String: return "Wait for " + hud.speed(f.s.vr) if plain() else "Wait for the %sspeed mark" % hue("cyan")
 func hue(c: String) -> String: return "" if inside() and pit and pit.screen_look in ["viper", "hornet"] else c + " "
+## On the ground at an airport, but not on a runway.
+func _off_runway() -> bool:
+	var i := Map.place_at(f.pos.x, f.pos.z)
+	if i < 0 or Map.is_ship(i) or not Map.on_pavement(f.pos.x, f.pos.z): return false
+	var p := Map.to_local(i, f.pos.x, f.pos.z); return absf(p.y - Map.lane(i, p.y)) > 32.0
 func _hints():
 	if act and not act.usual_help(): hud.hint = ""; return
 	var K := func(a): return Settings.key_name(a)
@@ -949,6 +954,9 @@ func _hints():
 		elif f.throttle < 0.6 and f.V < 15: h = "Hold %s for full throttle. Steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")]
 		elif f.V < s.vr * 0.97: h = "Keep it straight. " + wait_for()
 		else: h = "Hold %s to lift off the water" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
+	elif crew.state != "": h = "Press %s when you are ready to go. A tug pushes you back" % K.call("special") if crew.state == "board" else ""
+	elif f.contact > 0 and not was_air and _off_runway():
+		h = "Release the parking brake" if f.parking else "Taxi to the runway: hold %s for a moment, steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")] if f.V < 14.0 else "Not so fast: hold %s, brake with %s" % [K.call("throttle_down"), K.call("brake")]
 	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
 		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. %s" % [K.call("yaw_left"), K.call("yaw_right"), wait_for()]

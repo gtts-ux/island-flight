@@ -382,7 +382,12 @@ func gui(dir: String):
 		Settings.d.start = "Approach"; Settings.d.metric = w[0] == "w"; main.start(); main.cam_i = 0; await wait(2.5); main.toggle_ap(); main.hud.msg_t = 0.0; await wait(1.5); await snap("%s/g_%s_fly.jpg" % [dir, w[0]])
 		if w[0] != "n": continue
 		main.pause(true); await wait(0.5); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
-		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(2.6); await snap(dir + "/g_crash.jpg")
+		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(6.0); await snap(dir + "/g_crash.jpg")
+		for t in ["Graphics", "Systems", "Controls"]: main.go_menu(); main.menu.tab = t; main.menu.show_page("settings"); await wait(0.6); await snap("%s/g_settings_%s.jpg" % [dir, t])
+		main.menu.mode_tab = 1; main.menu.show_page("modes"); await wait(0.6); await snap(dir + "/g_rescue.jpg")
+		main.mission(0); await wait(1.0); main.job.won = true; main.job.count = 2; main.job.over = true; main.job.notes = [["Landed in one piece", true], ["Softer than 300 ft/min", true], ["In less than 5:00", false]]; main.pause(true); main.menu.show_page("mission"); await wait(0.8); await snap(dir + "/g_result.jpg"); main.pause(false); main.job = null
+		Settings.d.start = "Approach"; Settings.d.cockpit = true; main.start(); await wait(3.0); await snap(dir + "/g_cockpit.jpg"); main.cam_i = 0; Settings.d.screens = true; main.apply(); await wait(1.5); await snap(dir + "/g_instruments.jpg"); Settings.d.screens = false; Settings.d.cockpit = false
+		Settings.d.start = "Gate"; Settings.d.plane = "b747"; main.start(); main.cam_i = 0; await wait(2.5); await snap(dir + "/g_gate.jpg"); Settings.d.plane = "conc"
 func shots(dir: String, only: String):
 	await wait(1.0); await snap(dir + "/s_menu.jpg")
 	main.menu.show_page("settings"); await wait(0.3); await snap(dir + "/s_settings.jpg")

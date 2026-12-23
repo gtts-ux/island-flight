@@ -233,7 +233,7 @@ func _done(name: String, line: String, stars: int, big_: String, notes: Array, b
 		var c := Control.new(); c.position = Vector2(84, y); c.custom_minimum_size = Vector2(170, 46); holder.add_child(c); c.draw.connect(func(): for i in 3: Row.star(c, Vector2(22 + i * 56, 22), 22.0, i < stars)); y += 58.0
 	if big_ != "": var l := Look.text(big_, 700, 26); l.position = Vector2(84, y); holder.add_child(l); y += 42.0
 	var v := VBoxContainer.new(); v.position = Vector2(84, y); v.add_theme_constant_override("separation", 3); holder.add_child(v)
-	for n in notes: v.add_child(Look.text(n[0], 620, 19, Look.INK if n[1] else Color(Look.DIM, 0.55)))
+	for n in notes: v.add_child(Look.text(n[0], 620, 19, Look.INK if n[1] else Color(Look.DIM, 0.68)))
 	for b in btns: _add(b[0], b[1], 28, 54.0)
 	_list(360)
 func _activity():
