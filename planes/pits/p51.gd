@@ -22,7 +22,7 @@ func _room():
 	var base := []; var out := []; var low := []
 	for i in 13: var t := -1.0 + i / 6.0; var x := t * 0.325; base.append(Vector3(x, -0.155 - 0.052 * pow(absf(t), 2.0), -0.42 - 0.415 * pow(maxf(1.0 - t * t, 0.0), 0.5))); out.append(Vector3(x * 1.05, base[-1].y - 0.012 - 0.02 * absf(t), -0.95)); low.append(Vector3(x * 1.24, -0.225 - 0.085 * absf(t), -0.610))
 	sheet([base, out], OLIVE, Vector3.UP); sheet([base, low], BLK, Vector3.UP)
-	ledge(HOOD.slice(0, 4), LINE, ZINC); sides(LINE, [-1.18, -0.80, -0.42, 0.0, BACK], ZINC); across(LINE, BACK, DECK, ZINC.darkened(0.2), Vector3.FORWARD); across(LINE, -1.18, -0.205, ZINC.darkened(0.6), Vector3.BACK)
+	ledge(HOOD.slice(0, 4), LINE, ZINC); sides(LINE, [-1.18, -0.80, -0.42, 0.0, BACK], ZINC, -0.42); across(LINE, BACK, DECK, ZINC.darkened(0.2), Vector3.FORWARD); across(LINE, -1.18, -0.42, ZINC.darkened(0.6), Vector3.BACK)
 	st.quad([Vector3(-0.28, FLOOR, -1.18), Vector3(0.28, FLOOR, -1.18), Vector3(0.28, FLOOR, BACK), Vector3(-0.28, FLOOR, BACK)], Color(0.050, 0.048, 0.040, 0.9), Vector3.UP)
 	for i in 6: st.box(Transform3D(Basis(), Vector3(0, FLOOR + 0.007, -0.85 + 0.17 * i)), Vector3(0.50, 0.010, 0.012), STEEL.darkened(0.4))
 	for s in [1.0, -1.0]:
@@ -74,7 +74,7 @@ func _left():
 	put("flaps", "lever", at, -0.038, -0.050, {sh = stalk(0.070, Vector3(0.030, 0.010, 0.020), IVORY), a = [30, -30], slot = false, capy = -0.076}); plate(at, -0.038, -0.050, 0.010, 0.090, BLACK, 0.0022, 0.003)
 	put("trim", "wheel", at, 0.028, -0.060, {r = 0.050, w = 0.020}); word(at, 0.026, 0.008, "TRIM", 0.0085)
 	# the wheels: a lever with a red knob low on the left, the three lamps above it
-	var g := panel(Vector3(-0.262, -0.665, -0.500), -62); st.box(g * Transform3D(Basis(), Vector3(-0.050, 0, -0.045)), Vector3(0.190, 0.190, 0.086), ZINC.darkened(0.12)); var k := stalk(0.090, Vector3(0.004, 0.004, 0.004), STEEL); k.pillow(Transform3D(Basis(), Vector3(0, 0, 0.096)), Vector3(0.036, 0.036, 0.036), RED, 1.0)
+	var g := panel(Vector3(-0.262, -0.665, -0.500), -62); st.box(g * Transform3D(Basis(), Vector3(-0.074, 0, -0.045)), Vector3(0.238, 0.190, 0.086), ZINC.darkened(0.12)); var k := stalk(0.090, Vector3(0.004, 0.004, 0.004), STEEL); k.pillow(Transform3D(Basis(), Vector3(0, 0, 0.096)), Vector3(0.036, 0.036, 0.036), RED, 1.0)
 	put("gear", "lever", g, 0.0, 0.010, {sh = k, a = [30, -30], slot = false, capy = -0.072, cap = "WHEELS"}); plate(g, 0.0, 0.010, 0.012, 0.110, BLACK, 0.0016, 0.003); gear_lamps(at, -0.005, 0.222, [Vector2(0, 0.008), Vector2(-0.020, -0.004), Vector2(0.020, -0.004)], 0.011)
 	tube(st, [Vector3(-0.410, -0.375, -0.460), Vector3(-0.390, -0.310, -0.470), Vector3(-0.360, -0.292, -0.480)], 0.006, BLK, 8); st.rod(Vector3(-0.366, -0.294, -0.478), Vector3(-0.338, -0.305, -0.500), 0.011, 12, BLK, 0.018)
 
@@ -84,7 +84,7 @@ func _right():
 	for i in 4: put(["light nav", "light strobe", "light beacon", "light cabin"][i], "toggle", at, -0.028 + 0.063 * (i % 2), 0.115 - 0.066 * (i / 2), {capy = 0.024, off = false, cap = ["WING LT", "STROBE", "BEACON", "PANEL LT"][i]})
 	breakers(at, 0.005, -0.065, 5, 3); word(at, 0.005, -0.128, "RADIO  A  B  C  D", 0.0085); for i in 4: st.rod(at * Vector3(-0.040 + 0.030 * i, -0.148, 0.0), at * Vector3(-0.040 + 0.030 * i, -0.148, 0.010), 0.008, 12, [RED, PALE, PALE, PALE][i])
 	# the crank that slides the bubble back, oxygen regulator with its hose
-	st.rod(Vector3(0.425, -0.330, 0.02), Vector3(0.392, -0.330, 0.02), 0.026, 18, STEEL.darkened(0.3)); st.box(Transform3D(Basis(Vector3.RIGHT, 0.6), Vector3(0.388, -0.360, 0.040)), Vector3(0.008, 0.100, 0.018), STEEL); st.rod(Vector3(0.388, -0.402, 0.068), Vector3(0.345, -0.402, 0.068), 0.012, 14, RED)
+	st.rod(Vector3(0.425, -0.330, 0.02), Vector3(0.392, -0.330, 0.02), 0.026, 18, STEEL.darkened(0.3)); st.box(Transform3D(Basis(Vector3.RIGHT, -0.6), Vector3(0.388, -0.360, 0.040)), Vector3(0.008, 0.100, 0.018), STEEL); st.rod(Vector3(0.388, -0.402, 0.068), Vector3(0.345, -0.402, 0.068), 0.012, 14, RED)
 	st.rod(Vector3(0.424, -0.660, 0.190), Vector3(0.385, -0.660, 0.190), 0.050, 24, Color(0.05, 0.09, 0.05, 0.9)); pipe([Vector3(0.385, -0.680, 0.190), Vector3(0.310, -0.740, 0.180), Vector3(0.250, -0.660, 0.230), Vector3(0.195, -0.500, 0.350)], 0.015, HIDE.darkened(0.3), 10)
 	# a black pistol grip with its red trigger
 	var t := Shape.new(); t.rod(Vector3.ZERO, Vector3(0, 0.390, 0.0), 0.016, 14, STEEL.darkened(0.3)); tube(t, [Vector3(0, 0.380, 0.0), Vector3(0, 0.440, 0.008), Vector3(-0.003, 0.510, 0.004), Vector3(-0.006, 0.560, -0.012)], [0.018, 0.020, 0.0225, 0.021], BLACK, 14)

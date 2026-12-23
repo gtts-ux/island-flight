@@ -20,7 +20,7 @@ func _canopy():
 	walls = [[Vector3(-2, -2, -2), Vector3(-0.520, -0.345, 3)], [Vector3(0.520, -2, -2), Vector3(2, -0.345, 3)], [Vector3(-0.42, -0.42, -1.5), Vector3(0.42, -0.300, -0.725)], [Vector3(-0.44, -1.0, 0.94), Vector3(0.44, -0.16, 1.06)], [Vector3(-0.15, -0.30, 0.48), Vector3(0.15, 0.13, 0.60)]]
 
 func _room():
-	ledge(HOOD, LINE, RAIL); sides(LINE, [-1.40, -0.86, -0.40, 0.30, 0.95, 1.70, END], BODY); across(LINE, -1.40, -0.330, BODY.darkened(0.5), Vector3.BACK); across(LINE, END, -0.325, BODY.darkened(0.2), Vector3.FORWARD)
+	ledge(HOOD, LINE, RAIL); sides(LINE, [-1.40, -0.86, -0.40, 0.30, 0.95, 1.70, END], BODY, -0.52); across(LINE, -1.40, -0.52, BODY.darkened(0.5), Vector3.BACK); across(LINE, END, -0.325, BODY.darkened(0.2), Vector3.FORWARD)
 	st.quad([Vector3(-0.40, FLOOR, -1.40), Vector3(0.40, FLOOR, -1.40), Vector3(0.40, FLOOR, END), Vector3(-0.40, FLOOR, END)], BODY.darkened(0.55), Vector3.UP)
 	var base := []; var low := []
 	for i in 15: var t := -1.0 + i / 7.0; var x := t * 0.440; base.append(Vector3(x, -0.300 - 0.034 * pow(absf(t), 2.0), -0.86 - 0.575 * pow(maxf(1.0 - pow(absf(t), 2.4), 0.0), 0.5))); low.append(Vector3(x * 1.12, -0.315 - 0.050 * absf(t), -0.72))

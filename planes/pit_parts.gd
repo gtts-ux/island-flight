@@ -317,11 +317,12 @@ func windscreen(a: Vector3, d: Vector3, q: Array, up: float, r: float, col: Colo
 func ledge(at: Array, line: Array, col: Color):
 	for s in [1.0, -1.0]: sheet([at.map(func(q): return Vector3(q[1] * s, q[2] + 0.002, q[0])), at.map(func(q): return Vector3(line[0][0] * s, line[0][1] + 0.002, q[0])), at.map(func(q): return Vector3((line[0][0] + 0.012) * s, line[0][1] - 0.022, q[0]))], col, Vector3.UP)
 ## Both side walls. line: [x, y] from the sill down to the floor; zs: the places along the plane.
-func sides(line: Array, zs: Array, col: Color):
-	for s in [1.0, -1.0]: sheet(line.map(func(p): return zs.map(func(z): return Vector3(p[0] * s, p[1], z))), col, Vector3(-s, 0, 0))
+## front: how high they reach at the first of these places, under the nose, where nothing may look out of the skin.
+func sides(line: Array, zs: Array, col: Color, front := 0.0):
+	for s in [1.0, -1.0]: sheet(line.map(func(p): return zs.map(func(z): return Vector3(p[0] * s, minf(p[1], front if z == zs[0] else 0.0), z))), col, Vector3(-s, 0, 0))
 ## A cross wall of the same outline at z. top: how high its middle reaches.
 func across(line: Array, z: float, top: float, col: Color, to: Vector3):
-	var mid := Vector3(0, (top + line[-1][1]) * 0.5, z); var ring := line.map(func(p): return Vector3(p[0], p[1], z)); var left := line.map(func(p): return Vector3(-p[0], p[1], z)); left.reverse(); ring.append_array(left); ring.append(Vector3(0, top, z))
+	var mid := Vector3(0, (top + line[-1][1]) * 0.5, z); var ring := line.map(func(p): return Vector3(p[0], minf(p[1], top), z)); var left := line.map(func(p): return Vector3(-p[0], minf(p[1], top), z)); left.reverse(); ring.append_array(left); ring.append(Vector3(0, top, z))
 	for i in ring.size(): st.quad([ring[i], ring[(i + 1) % ring.size()], mid, mid], col, to)
 
 # ---- shared groups of the old rooms

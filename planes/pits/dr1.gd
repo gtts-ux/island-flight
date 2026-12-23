@@ -2,7 +2,7 @@ extends Cockpit
 # Fokker Dr.I: an oval hole with a leather rim and no roof. Under it a frame of steel tubes covered with linen, a small wooden board with brass
 # dials, a stick with a grip for both hands, and the ends of two machine guns in front of your face.
 const WOOD := Color(0.135, 0.058, 0.021); const PALEWOOD := Color(0.235, 0.120, 0.050); const BRASS := Color(0.44, 0.27, 0.075, 0.8); const LINEN := Color(0.330, 0.265, 0.160, 0.6); const PIPE := Color(0.090, 0.108, 0.092, 0.9)
-const SKIN := Color(0.430, 0.016, 0.011, 0.9); const HIDE := Color(0.090, 0.040, 0.016, 0.7); const INKY := Color(0.88, 0.80, 0.60)
+const SKIN := Color(0.235, 0.0085, 0.0065, 0.9); const HIDE := Color(0.090, 0.040, 0.016, 0.7); const INKY := Color(0.88, 0.80, 0.60)
 const FLOOR := -1.12; const RX := 0.285; const RZ := 0.36
 
 func _init(): lo = Vector3(-0.50, -1.17, -0.80); hi = Vector3(0.50, 0.25, 0.75); wear = 0.9; under = Vector3(0.30, 0.22, 0.12); screen_look = "old"; leans = [Vector3(-0.06, 0.03, -0.02), Vector3(0.06, 0.03, -0.02)]
@@ -40,16 +40,16 @@ func _tub():
 		var mid := PI * 0.5 * q; var a := range(13).map(func(i): return mid - PI * 0.25 + PI * 0.5 * i / 12.0); var to := Vector3(-cos(mid), -0.3, -sin(mid)); var z1 := 0.56 if q != 3 else 1.0
 		var box := func(t: float) -> Vector3: var c := cos(t); var s := sin(t); var k := 1.0 / maxf(absf(c), absf(s)); var z: float = s * k * (0.56 if s > 0.0 else z1); return Vector3(c * k * _wall(z), 0, z)
 		var side := func(t: float) -> float: return smoothstep(-0.68, -0.25, sin(t))          # 0 in front, where the board must stay in sight
-		var foot := func(t: float) -> Vector3: return box.call(t) + Vector3(0, lerpf(-0.345, -0.440, side.call(t)), 0)
+		var foot := func(t: float) -> Vector3: return box.call(t) + Vector3(0, lerpf(-0.410, -0.440, side.call(t)), 0)
 		sheet([a.map(func(t): return _rim(t, 0.97) + Vector3(0, -0.004, 0)), a.map(func(t): return (_rim(t, 0.97) * 0.7 + foot.call(t) * 0.3).lerp(_rim(t, 0.99) + Vector3(0, -0.085, 0), side.call(t))), a.map(func(t): return foot.call(t))], LINEN.darkened(0.45), Vector3.DOWN + to)
 	for s in [1.0, -1.0]:
-		sheet([0.0, -0.62, -0.86, FLOOR].map(func(y): return [-1.0, -0.6, -0.2, 0.2, 0.56].map(func(z): return Vector3(_wall(z) * s, y if y < 0.0 else lerpf(-0.335, -0.385, smoothstep(-1.0, -0.2, z)), z))), LINEN, Vector3(-s, 0, 0))
+		sheet([0.0, -0.62, -0.86, FLOOR].map(func(y): return [-1.0, -0.6, -0.2, 0.2, 0.56].map(func(z): return Vector3(_wall(z) * s, y if y < 0.0 else lerpf(-0.405, -0.385, smoothstep(-1.0, -0.6, z)), z))), LINEN, Vector3(-s, 0, 0))
 		var X := func(z: float) -> float: return (_wall(z) - 0.013) * s
 		for y in [-0.455, -0.880]: tube(st, [-1.0, -0.6, -0.2, 0.2, 0.55].map(func(z): return Vector3(X.call(z), y, z)), 0.012, PIPE, 10)          # the long tubes of the frame, uprights and crossed wires
 		for z in [-0.60, -0.02, 0.50]: st.rod(Vector3(X.call(z), -0.455, z), Vector3(X.call(z), -0.880, z), 0.010, 10, PIPE)
 		for z in [[-0.60, -0.02], [-0.02, 0.50]]:
 			var p: float = X.call(z[0]); var q: float = X.call(z[1]); st.rod(Vector3(p, -0.455, z[0]), Vector3(q, -0.880, z[1]), 0.0022, 6, STEEL); st.rod(Vector3(p, -0.880, z[0]), Vector3(q, -0.455, z[1]), 0.0022, 6, STEEL); st.rod(Vector3((p + q) * 0.5, -0.640, (z[0] + z[1]) * 0.5 - 0.02), Vector3((p + q) * 0.5, -0.695, (z[0] + z[1]) * 0.5 + 0.02), 0.006, 8, BRASS)
-	st.quad([Vector3(-0.32, -0.42, 0.56), Vector3(0.32, -0.42, 0.56), Vector3(0.32, FLOOR, 0.56), Vector3(-0.32, FLOOR, 0.56)], LINEN.darkened(0.2), Vector3.FORWARD); st.quad([Vector3(-0.415, -0.335, -1.0), Vector3(0.415, -0.335, -1.0), Vector3(0.415, FLOOR, -1.0), Vector3(-0.415, FLOOR, -1.0)], STEEL.darkened(0.5), Vector3.BACK)
+	st.quad([Vector3(-0.32, -0.42, 0.56), Vector3(0.32, -0.42, 0.56), Vector3(0.32, FLOOR, 0.56), Vector3(-0.32, FLOOR, 0.56)], LINEN.darkened(0.2), Vector3.FORWARD); st.quad([Vector3(-0.415, -0.400, -1.0), Vector3(0.415, -0.400, -1.0), Vector3(0.415, FLOOR, -1.0), Vector3(-0.415, FLOOR, -1.0)], STEEL.darkened(0.5), Vector3.BACK)
 	st.quad([Vector3(-0.4, FLOOR, -1.0), Vector3(0.4, FLOOR, -1.0), Vector3(0.4, FLOOR, 0.56), Vector3(-0.4, FLOOR, 0.56)], WOOD.darkened(0.4), Vector3.UP)
 	for i in 5: st.box(Transform3D(Basis(), Vector3(-0.24 + 0.12 * i, FLOOR + 0.008, -0.40)), Vector3(0.112, 0.014, 1.0), PALEWOOD.darkened(0.15 + 0.08 * (i % 3)))          # floor boards
 	# a wooden bar for the feet, on a pin in its middle
@@ -72,7 +72,7 @@ func _board():
 	for i in 3: ap_window(p, -0.282 + 0.056 * i, -0.170, i, 0.045); P.call(["sel spd", "sel hdg", "sel alt"][i], "knob", -0.282 + 0.056 * i, -0.204, set_)
 	for i in 5: P.call(["ap", "route", "hold", "land", "dest"][i], "button", -0.294 + 0.034 * i, -0.262, {w = 0.026, h = 0.016, capy = 0.016, caph = 0.0062, col = PALEWOOD.darkened(0.3)})
 	# right: the map in a wooden frame
-	plate(p, 0.226, -0.196, 0.146, 0.140, PALEWOOD, 0.006, 0.012); screen(p, 0.226, -0.196, 0.118, 0.118, _src("map"))
+	plate(p, 0.226, -0.196, 0.160, 0.152, PALEWOOD, 0.006, 0.012); screen(p, 0.226, -0.196, 0.118, 0.118, _src("map"))
 	P.call("bright", "knob", 0.176, -0.288, set_); P.call("units", "button", 0.226, -0.288, {w = 0.030, h = 0.014, capy = -0.018, caph = 0.007, col = PALEWOOD.darkened(0.3)}); P.call("map", "knob", 0.276, -0.288, set_)
 	# seven brass switches in a row along the bottom
 	for i in 7: P.call(["battery", "engine 0", "light landing", "light nav", "light strobe", "light beacon", "light cabin"][i], "toggle", [-0.232, -0.172, -0.100, -0.045, 0.010, 0.065, 0.120][i], -0.338, {off = false, capy = 0.021, caph = 0.007, col = BRASS, cap = ["BATT", "MAGNETO", "LAND", "NAV", "STROBE", "BEACON", "LAMP"][i]})
@@ -100,6 +100,6 @@ func _seat():
 	st.box(Transform3D(Basis(), Vector3(0, -0.800, 0.160)), Vector3(0.43, 0.030, 0.44), tin); st.box(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.580, 0.395)), Vector3(0.43, 0.46, 0.014), tin); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.545, 0.372)), Vector3(0.36, 0.34, 0.050), HIDE, 0.30)
 	for s in [-1.0, 1.0]:
 		sheet([[Vector3(0.212 * s, -0.79, -0.02), Vector3(0.214 * s, -0.79, 0.39)], [Vector3(0.216 * s, -0.71, -0.02), Vector3(0.218 * s, -0.60, 0.39)]], tin, Vector3(-s, 0, 0)); tube(st, [Vector3(0.216 * s, -0.71, -0.02), Vector3(0.217 * s, -0.66, 0.20), Vector3(0.218 * s, -0.54, 0.40)], 0.007, tin, 8)
-		st.box(Transform3D(Basis(Vector3.UP, 0.32 * s), Vector3(0.105 * s, -0.692, 0.170)), Vector3(0.050, 0.004, 0.230), LINEN); st.rod(Vector3(0.16 * s, -0.81, 0.02), Vector3(0.30 * s, -0.88, 0.02), 0.011, 8, PIPE); st.rod(Vector3(0.16 * s, -0.81, 0.34), Vector3(0.30 * s, -0.88, 0.40), 0.011, 8, PIPE)
+		st.box(Transform3D(Basis(Vector3.UP, 0.32 * s), Vector3(0.105 * s, -0.698, 0.170)), Vector3(0.050, 0.004, 0.230), LINEN); st.rod(Vector3(0.16 * s, -0.81, 0.02), Vector3(0.30 * s, -0.88, 0.02), 0.011, 8, PIPE); st.rod(Vector3(0.16 * s, -0.81, 0.34), Vector3(0.30 * s, -0.88, 0.40), 0.011, 8, PIPE)
 	st.box(Transform3D(Basis(), Vector3(0, -0.690, 0.085)), Vector3(0.062, 0.012, 0.050), BRASS)
-	st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, -0.130, 0.425)), Vector3(0.21, 0.150, 0.095), HIDE, 0.5)          # behind your head
+	st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, -0.142, 0.425)), Vector3(0.21, 0.165, 0.095), HIDE, 0.5)          # behind your head

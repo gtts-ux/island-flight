@@ -67,7 +67,7 @@ static func dr1(b: PlaneModel):
 	var ck := Shape.new(); var rim := []; for j in 21: var a := TAU * j / 20.0; rim.append(Vector3(cos(a) * 0.29, 0.505 - 0.02 * absf(cos(a)), 0.98 + sin(a) * 0.36))
 	ck.pillow(Transform3D(Basis(), Vector3(0, 0.44, 0.98)), Vector3(0.56, 0.13, 0.70), PIT, 0.8); PitParts.tube(ck, rim, 0.030, Color(0.085, 0.038, 0.016), 8, false); ck.pillow(Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.60, 1.38)), Vector3(0.22, 0.16, 0.12), Color(0.085, 0.038, 0.016), 0.5)
 	var tub := ck.node(b.paint); b.add_child(tub); b.near_eye.append(tub)
-	var skid := Shape.new(); skid.rod(Vector3(0, 0.46, -0.30), Vector3(0, 0.03, 0.02), 0.024, 8, wood); skid.box(Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(0, 0.015, 0.06)), Vector3(0.06, 0.03, 0.18), METAL); _wheel(b, Vector3(0, -0.52, 3.68), 0.0, 0.0, W, skid)
+	var skid := Shape.new(); skid.rod(Vector3(0, 0.62, -0.36), Vector3(0, 0.03, 0.02), 0.024, 8, wood); skid.box(Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(0, 0.015, 0.06)), Vector3(0.06, 0.03, 0.18), METAL); _wheel(b, Vector3(0, -0.52, 3.68), 0.0, 0.0, W, skid)
 	for m in [-1.0, 1.0]:
 		var ax: Shape = null
 		if m < 0.0: ax = Shape.new(); ax.pillow(Transform3D(Basis(), Vector3(0.83, 0, 0.02)), Vector3(1.44, 0.07, 0.52), strut, 0.35); ax.rod(Vector3(-0.02, 0, 0), Vector3(1.68, 0, 0), 0.022, 8, METAL)          # the axle in its own small wing
@@ -93,7 +93,7 @@ static func spit(b: PlaneModel):
 	# the back behind the hood, falling away to the fin
 	f.loft([[1.62, 0.52, 0.0, 0.0, 2.0], [1.66, 0.55, 0.27, 0.40, 2.0], [2.1, 0.54, 0.27, 0.375, 2.0], [3.0, 0.48, 0.21, 0.27, 2.0], [4.2, 0.44, 0.11, 0.15, 2.0], [5.1, 0.44, 0.0, 0.0, 2.0]], 24, W, 3)
 	_merlin(b, st, Vector3(0, 0.02, -3.12), 1.64, [[0.0, -0.56], [0.075, -0.52], [0.18, -0.38], [0.27, -0.17], [0.325, 0.02], [0.338, 0.10]], Color(0.50, 0.58, 0.40), Vector3(0.425, 0.20, -2.25), 0.215)
-	f.loft([[-2.45, -0.50, 0.0, 0.0, 3.0], [-2.40, -0.52, 0.12, 0.09, 3.0], [-1.6, -0.62, 0.15, 0.11, 3.0], [-0.6, -0.66, 0.14, 0.10, 3.0], [0.3, -0.62, 0.0, 0.0, 3.0]], 16, W, 3)          # the air scoop under the engine
+	f.loft([[-2.52, -0.47, 0.0, 0.0, 3.0], [-2.40, -0.52, 0.12, 0.09, 3.0], [-1.6, -0.62, 0.15, 0.11, 3.0], [-0.6, -0.66, 0.14, 0.10, 3.0], [0.3, -0.62, 0.0, 0.0, 3.0]], 16, W, 3)          # the air scoop under the engine
 	f.turned(Vector3(0, -0.52, -2.425), [[0.0, 0.0], [0.10, 0.0]], 16, DARK, Vector2(1.0, 0.72), 3.0)
 	# the oval wing: its depth follows an ellipse
 	var wg := []; for s in [0.0, 0.9, 1.7, 2.5, 3.2, 3.8, 4.3, 4.7, 5.0, 5.25, 5.42, 5.54, 5.60]: var c := 2.55 * sqrt(maxf(1.0 - pow(s / 5.615, 2.0), 0.004)); wg.append([s, -1.00 + (2.55 - c) * 0.34, c, -0.50 + s * 0.105, lerpf(0.13, 0.075, s / 5.6)])
@@ -143,7 +143,7 @@ static func p51(b: PlaneModel):
 	_seat(b, Vector3(0, 0.80, 0.86), Color(0.045, 0.055, 0.03)); var fr := Shape.new(); _bow(fr, 0.32, 0.36, 0.302, 0.66, 1.085, 0.020, frame)
 	for m in [1.0, -1.0]: fr.rod(Vector3(0.11 * m, 0.70, -0.06), Vector3(0.17 * m, 1.02, 0.32), 0.015, 6, frame)
 	var fn := fr.node(b.paint); b.add_child(fn); b.near_eye.append(fn)
-	b._leg(Vector3(0, -0.02, 4.75), -0.47, 0.15, 0.11, 0.0, Vector3.RIGHT, -1.5, Vector3(0, 0.0, -0.2))
+	b._leg(Vector3(0, 0.05, 4.75), -0.47, 0.15, 0.11, 0.0, Vector3.RIGHT, -1.5, Vector3(0, 0.0, -0.2))
 	for m in [-1.0, 1.0]: b._leg(Vector3(1.80 * m, -0.44, -0.72), -1.61, 0.34, 0.22, 0.0, Vector3.BACK, -1.52 * m, Vector3(-0.30 * m, 0.0, 0)); _door(b, Vector3(0.135 * m, -0.56, 0.0), Vector3(0.022, 0.98, 0.42), metal)
 	b._bit(0.0, 0.0, -4.0, -1.4, 0.62, 0.74, 0.66)
 	_lamps(b, Vector3(5.64, 0.01, 0.10), 0.45, Vector3(0, 0.40, 6.4)); b._lamp(Vector3(0, 0.80, 3.0), Color(1, 0.04, 0.02), 0.7, "beacon"); b._lamp(Vector3(-1.45, -0.42, -0.92), Color(1, 0.95, 0.85), 0.8, "land"); b._lamp(Vector3(1.45, -0.42, -0.92), Color(1, 0.95, 0.85), 0.8, "land"); b._beam(Vector3(0, -0.5, -3.9))
@@ -186,6 +186,6 @@ static func f14(b: PlaneModel):
 	var tub := ck.node(b.paint); b.add_child(tub); b.near_eye.append(tub)
 	_glass(b, [[-8.45, 0.44, 0.0, 0.0, 2.0], [-8.2, 0.50, 0.22, 0.16, 2.0], [-7.4, 0.62, 0.42, 0.56, 2.0], [-6.5, 0.70, 0.48, 0.76, 2.0], [-5.4, 0.72, 0.49, 0.80, 2.0], [-4.3, 0.70, 0.46, 0.70, 2.0], [-3.5, 0.66, 0.36, 0.44, 2.0], [-2.9, 0.62, 0.0, 0.0, 2.0]])
 	var fr := Shape.new(); _bow(fr, -7.42, -7.30, 0.435, 0.62, 1.175, 0.028, Color(0.24, 0.255, 0.265)); _bow(fr, -5.30, -5.30, 0.50, 0.72, 1.525, 0.022, Color(0.24, 0.255, 0.265)); var fn := fr.node(b.paint); b.add_child(fn); b.near_eye.append(fn)
-	b._leg(Vector3(0, -0.55, -6.55), -2.36, 0.26, 0.17, 0.17, Vector3.RIGHT, -1.62, Vector3(0, -0.05, 0.9)); b._leg(Vector3(2.5, -0.30, 0.95), -2.16, 0.46, 0.30, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.8, 0.0, 0.0)); var right: Array = b.legs.pop_back(); b._leg(Vector3(-2.5, -0.30, 0.95), -2.16, 0.46, 0.30, 0.0, Vector3.RIGHT, 1.6, Vector3(0.8, 0.0, 0.0)); b.legs.append(right)
+	b._leg(Vector3(0, -0.55, -6.55), -2.36, 0.26, 0.17, 0.17, Vector3.RIGHT, -1.62, Vector3(0, -0.05, 0.9)); b._leg(Vector3(2.5, 0.03, 0.95), -2.16, 0.46, 0.30, 0.0, Vector3.RIGHT, 1.46, Vector3(-0.8, 0.0, 0.0)); var right: Array = b.legs.pop_back(); b._leg(Vector3(-2.5, 0.03, 0.95), -2.16, 0.46, 0.30, 0.0, Vector3.RIGHT, 1.46, Vector3(0.8, 0.0, 0.0)); b.legs.append(right)
 	var hk := Shape.new(); hk.rod(Vector3.ZERO, Vector3(0, 0, 2.1), 0.05, 8, Color(0.6, 0.6, 0.58)); hk.box(Transform3D(Basis(), Vector3(0, -0.06, 2.1)), Vector3(0.14, 0.18, 0.12), Color(0.2, 0.2, 0.2)); b.hook = hk.node(b.paint); b.hook.position = Vector3(0, -0.22, 4.7); b.add_child(b.hook)
 	b._lamp(Vector3(0, 0.0, 7.2), Color.WHITE, 0.6, "nav"); b._lamp(Vector3(0, 0.68, -2.2), Color(1, 0.04, 0.02), 1.1, "beacon"); b._lamp(Vector3(0, -1.75, -6.75), Color(1, 0.95, 0.85), 1.1, "land"); b._beam(Vector3(0, -1.4, -10.7))
