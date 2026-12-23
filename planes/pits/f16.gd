@@ -112,7 +112,7 @@ func _hud():
 	tube(st, top, 0.0022, Color(0.07, 0.11, 0.10, 0.4), 6)
 	for s in [-1.0, 1.0]:
 		tube(st, [at.call(0.155 * s, 0.0), at.call(0.155 * s, 0.5), at.call(0.155 * s, 1.0)], 0.0030, Color(0.05, 0.055, 0.06, 0.9), 8)
-		st.box(Transform3D(Basis(), at.call(0.155 * s, 0.03)), Vector3(0.012, 0.030, 0.026), COAM)
+		st.box(Transform3D(Basis(), at.call(0.155 * s, 0.03)), Vector3(0.012, 0.030, 0.026), COAM); st.rod(at.call(0.155 * s, 0.02), Vector3(0.100 * s, -0.172, -0.690), 0.006, 8, COAM)          # its foot, on the box
 
 ## A side console: a box from the floor with a lit top plate, running back past the hips.
 func _shelf(s: float) -> Transform3D:

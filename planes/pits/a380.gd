@@ -46,7 +46,7 @@ func _shell():
 	back_wall(CX, 1.295, 0.63, LINING.darkened(0.14), LINING.lightened(0.05))
 	for k in [-1.0, 1.0]:          # smooth lockers behind the seats
 		var w := panel(Vector3(CX + 0.78 * k, -0.05, 0.945), 0, 180)
-		for j in 2: cutout(w, rounded(0, 0.20 - 0.44 * j, 0.56, 0.40, 0.07), LIGHT, 0.02); plate(w, -0.17 * k, 0.20 - 0.44 * j, 0.025, 0.09, TRIM_, 0.014, 0.008); word(w, 0, 0.34 - 0.44 * j, ["CREW", "OXYGEN"][j] if k < 0 else ["COATS", "FIRE EXT"][j], 0.016, INK)
+		for j in 2: cutout(w, rounded(0, 0.20 - 0.44 * j, 0.56, 0.40, 0.07), LIGHT, 0.02); plate(w, -0.17 * k, 0.20 - 0.44 * j, 0.025, 0.09, TRIM_, 0.014, 0.016); word(w, 0, 0.34 - 0.44 * j, ["CREW", "OXYGEN"][j] if k < 0 else ["COATS", "FIRE EXT"][j], 0.016, INK)
 		lamp(panel(Vector3(CX + 0.60 * k, 0.45, 0.935), 0, 180), 0, 0, 0.18, 0.022, func(): return m.lights.cabin, Color(0.85, 0.90, 1.0))
 	st.quad([Vector3(-0.80, FLOOR, -1.17), Vector3(1.84, FLOOR, -1.17), Vector3(1.84, FLOOR, 0.98), Vector3(-0.80, FLOOR, 0.98)], Color(0.048, 0.062, 0.095, 0.5), Vector3.UP)
 	st.quad([Vector3(-0.45, -0.19, -1.15), Vector3(1.49, -0.19, -1.15), Vector3(1.49, FLOOR, -1.15), Vector3(-0.45, FLOOR, -1.15)], PAD, Vector3.BACK)
@@ -120,7 +120,7 @@ func _pedestal():
 	var q := panel(Vector3(CX, -0.705, -0.385), -78)
 	cutout(q, rounded(0, 0, 0.360, 0.270, 0.050), LIGHT, 0.04)
 	st.box(Transform3D(Basis(), Vector3(CX, -0.975, -0.375)), Vector3(0.335, 0.50, 0.245), FACE)
-	st.box(Transform3D(Basis(), Vector3(CX, -0.970, -0.575)), Vector3(0.420, 0.49, 0.14), FACE)
+	st.box(Transform3D(Basis(), Vector3(CX, -0.9575, -0.575)), Vector3(0.420, 0.515, 0.14), FACE)
 	plate(q, 0, 0.035, 0.170, 0.170, FACE, 0.001, 0.003)
 	for i in 4:
 		var x := -0.057 + 0.038 * i; var h := Shape.new()
@@ -240,7 +240,7 @@ func _seats():
 		seat(x, -0.69, -0.14, CLOTH, 0.48, Color(0.090, 0.100, 0.125, 0.6))
 		for k in 5:
 			var dx := -0.12 + 0.06 * k
-			st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x + dx, -0.385, 0.2755)), Vector3(0.011, 0.50, 0.004), STRIPE); st.box(Transform3D(Basis(), Vector3(x + dx, -0.6815, 0.13)), Vector3(0.011, 0.004, 0.30), STRIPE)
+			st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x + dx, -0.385, 0.288)), Vector3(0.011, 0.50, 0.010), STRIPE); st.box(Transform3D(Basis(), Vector3(x + dx, -0.6815, 0.13)), Vector3(0.011, 0.004, 0.30), STRIPE)
 		for k in [-1.0, 1.0]: st.pillow(Transform3D(Basis(), Vector3(x + 0.268 * k, -0.45, 0.26)), Vector3(0.052, 0.044, 0.28), PAD, 0.4); st.rod(Vector3(x + 0.268 * k, -0.46, 0.38), Vector3(x + 0.23 * k, -0.63, 0.38), 0.012, 8, STEEL)
 		st.box(Transform3D(Basis(), Vector3(x, -1.19, 0.20)), Vector3(0.40, 0.02, 0.55), STEEL.darkened(0.4))
 		# the table

@@ -123,7 +123,7 @@ func _hud():
 	pipe([at.call(-0.149, 1.0), at.call(0.149, 1.0)], 0.0032, FRAME, 8)
 	for s in [-1.0, 1.0]:
 		pipe([at.call(0.149 * s, 0.0), at.call(0.149 * s, 1.0)], 0.0052, FRAME, 8)
-		st.box(Transform3D(Basis(Vector3.RIGHT, -0.26), at.call(0.150 * s, 0.09)), Vector3(0.016, 0.052, 0.022), COAM)
+		st.box(Transform3D(Basis(Vector3.RIGHT, -0.26), at.call(0.150 * s, 0.09)), Vector3(0.016, 0.052, 0.022), COAM); st.rod(at.call(0.150 * s, 0.02), Vector3(0.090 * s, -0.176, -0.690), 0.007, 8, COAM)          # its foot, on the box
 
 func _shelf(s: float) -> Transform3D:
 	var q := panel(Vector3(0.343 * s, -0.465, -0.130), -86)

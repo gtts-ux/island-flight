@@ -251,3 +251,16 @@ How: both seaplanes photographed up close from ten sides at the nose, engine, fl
 | 48 | Flying level at a mountain gave no PULL UP, and close to the slope even FLAPS ARE NOT DOWN: the warning only looked at how fast you sink, not at the ground coming up in front | It looks along the way the plane is going, with the turn or climb it is in, and calls PULL UP about 5 seconds before. `test_flight.tscn -- voice` flies three planes into a mountain; `test_autopilot` checks that it stays quiet on every normal route |
 | 49 | The mouse test said the pointer is missing on the crash page: it looked after 2 seconds, but the page comes after 5, when the wreck has been shown (a test bug, not a game bug) | It waits for the page |
 
+## Round 21
+
+How: all twelve cockpits at the widest view the settings allow, on Low graphics, at sunset and in a storm at night; replays, missions and the way out of every crash; and, because single parts kept turning up that hung in the air, a new check that takes every cockpit and every plane apart and names each piece that touches nothing (`test_loose`). It found 141.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 50 | In the cockpits: the window handles of the 737, 747 and CRJ100 stood on the glass, up to 7 cm from any frame; the head-up glass of the F-16 and the F/A-18F floated above its box; the pilots' seats ended 7 cm above the floor and the belts hung in front of the backrests; and a few smaller parts | Everything is fixed to something. `test_loose` checks all twelve |
+| 51 | The main wheels of the 747, the A380 and Concorde had no axles: four wheels round a beam with nothing between them | An axle for each pair |
+| 52 | The Blackbird's main legs ended 9 cm below the wing | They go up into it; checked for every leg of every plane |
+| 53 | The outer flap fairings of the 747 and the A380 hung 4 to 10 cm under the wing | They sit on it |
+| 54 | The mission test said a crash does not fail the mission: like the mouse test it looked too early (a test bug, not a game bug) | It waits for the page |
+
+Checked and fine: nothing shows past the edges of any cockpit at the widest view; rain, screens and lamps on Low graphics; replays from the ground, the pause menu and after a crash; missions from start to result.

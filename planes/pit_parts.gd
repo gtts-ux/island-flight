@@ -51,14 +51,16 @@ func pipe(pts: Array, rad: float, col: Color, seg := 8):
 ## Seat with cushions, side bolsters, headrest and belts. at: middle of the front of the cushion top.
 func seat(x: float, y: float, z: float, col: Color, w := 0.50, belts := Color(0.10, 0.10, 0.11, 0.6), back := true):
 	var P := func(o: Vector3, sz: Vector3, c: Color, rx := 0.0, e := 0.30): st.pillow(Transform3D(Basis(Vector3.RIGHT, rx), Vector3(x, y, z) + o), sz, c, e)
-	st.box(Transform3D(Basis(), Vector3(x, y - 0.16, z + 0.24)), Vector3(w * 0.9, 0.14, 0.44), GREY); st.box(Transform3D(Basis(), Vector3(x, y - 0.33, z + 0.26)), Vector3(w * 0.5, 0.24, 0.30), STEEL.darkened(0.4))
+	st.box(Transform3D(Basis(), Vector3(x, y - 0.16, z + 0.24)), Vector3(w * 0.9, 0.14, 0.44), GREY); st.box(Transform3D(Basis(), Vector3(x, y - 0.385, z + 0.26)), Vector3(w * 0.5, 0.35, 0.30), STEEL.darkened(0.4))          # down into the floor
 	P.call(Vector3(0, -0.05, 0.24), Vector3(w * 0.74, 0.11, 0.50), col); P.call(Vector3(0, -0.055, 0.02), Vector3(w * 0.96, 0.10, 0.11), col)
 	for k in [-1.0, 1.0]: P.call(Vector3(w * 0.42 * k, -0.035, 0.25), Vector3(0.10, 0.13, 0.48), col.darkened(0.12))
 	for k in [-1.0, 1.0]: st.box(Transform3D(Basis(Vector3.UP, 0.25 * k), Vector3(x + 0.10 * k, y + 0.010, z + 0.24)), Vector3(0.045, 0.004, 0.32), belts)
 	st.box(Transform3D(Basis(), Vector3(x, y + 0.016, z + 0.16)), Vector3(0.055, 0.012, 0.055), STEEL); st.rod(Vector3(x, y + 0.02, z + 0.16), Vector3(x, y + 0.028, z + 0.16), 0.018, 14, RED)
 	if back:
 		P.call(Vector3(0, 0.30, 0.49), Vector3(w * 0.76, 0.68, 0.12), col, 0.16); P.call(Vector3(0, 0.74, 0.55), Vector3(w * 0.52, 0.20, 0.11), col, 0.16); st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x, y + 0.30, z + 0.56)), Vector3(w * 0.92, 0.80, 0.05), GREY)
-		for k in [-1.0, 1.0]: P.call(Vector3(w * 0.42 * k, 0.30, 0.48), Vector3(0.10, 0.62, 0.15), col.darkened(0.12), 0.16); st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x + 0.09 * k, y + 0.34, z + 0.42)), Vector3(0.045, 0.56, 0.004), belts)
+		for k in [-1.0, 1.0]: P.call(Vector3(w * 0.42 * k, 0.30, 0.48), Vector3(0.10, 0.62, 0.15), col.darkened(0.12), 0.16); st.box(Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x + 0.09 * k, y + 0.34, z + 0.434)), Vector3(0.045, 0.56, 0.006), belts)
+## A grab handle with both feet on the frame that runs from a to b, bowed out towards the pilot.
+func grab(a: Vector3, b: Vector3, out: Vector3, rad: float, col: Color): pipe([a, a.lerp(b, 0.15) + out, a.lerp(b, 0.85) + out, b], rad, col)
 func vent(t: Transform3D, x: float, y: float):
 	_flat("vent", t, x, y, 0.036, 0.036)
 	var rows := []

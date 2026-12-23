@@ -70,7 +70,7 @@ func _shell():
 	# the captain's side behind him: tiller ledge, oxygen mask box, breakers and the coat locker
 	sheet([[Vector3(-0.50, -0.30, -0.46), Vector3(-0.52, -0.30, 0.20)], [Vector3(-0.40, -0.32, -0.44), Vector3(-0.40, -0.32, 0.20)]], EDGE, Vector3.UP); sheet([[Vector3(-0.40, -0.32, -0.44), Vector3(-0.40, -0.32, 0.20)], [Vector3(-0.45, -0.56, -0.44), Vector3(-0.45, -0.56, 0.20)]], PANEL, Vector3.RIGHT)
 	st.box(Transform3D(Basis(), Vector3(-0.465, -0.275, 0.06)), Vector3(0.09, 0.05, 0.16), DARK); pipe([Vector3(-0.45, -0.25, 0.02), Vector3(-0.42, -0.22, 0.05), Vector3(-0.43, -0.24, 0.11), Vector3(-0.47, -0.27, 0.12)], 0.012, BLACK)
-	tube(st, [Vector3(-0.455, -0.285, -0.30), Vector3(-0.42, -0.250, -0.29), Vector3(-0.40, -0.250, -0.23), Vector3(-0.42, -0.285, -0.20)], 0.009, BLACK, 8)
+	tube(st, [Vector3(-0.455, -0.303, -0.30), Vector3(-0.42, -0.255, -0.29), Vector3(-0.40, -0.255, -0.23), Vector3(-0.42, -0.303, -0.20)], 0.009, BLACK, 8)
 	var bw := panel(Vector3(-0.462, 0.02, 0.45), 7.5, 88); plate(bw, 0, 0, 0.63, 0.31, EDGE, 0.0, 0.05); module(bw, 0, 0, 0.62, 0.30, EDGE); breakers(bw, 0, 0, 24, 9, 0.024, 0.028)
 	var lk := panel(Vector3(-0.492, -0.70, 0.55), 0, 90); plate(lk, 0, 0, 0.55, 0.60, EDGE, 0.0, 0.05); module(lk, 0, 0, 0.55, 0.60, PANEL.darkened(0.2))
 

@@ -29,7 +29,7 @@ func _shell():
 		var side := _mir(s, [SILL[5]] + SIDE + [TOP[0]])
 		window(side, {col = FRAME, w = 0.021, r = 0.070, d = 0.014, bulge = 0.008}); shade(_m(s, SIDE[4]), _m(s, SIDE[5]), 0.03)
 		# a handle on the frame of the side window, which slides open on the real one
-		pipe([_m(s, Vector3(-0.554, 0.01, 0.168)), _m(s, Vector3(-0.530, 0.02, 0.150)), _m(s, Vector3(-0.520, 0.09, 0.150)), _m(s, Vector3(-0.530, 0.10, 0.168))], 0.007, BLACK)
+		grab(_m(s, SIDE[4].lerp(SIDE[5], 0.40)), _m(s, SIDE[4].lerp(SIDE[5], 0.76)), Vector3(0.034 * s, 0, -0.026), 0.007, BLACK)
 		# roof: from the tops of the windows to the middle line, and on to the back wall
 		var edge := []; var rt := TOP.duplicate(); rt.reverse(); edge.append_array(rt); edge.append_array([SIDE[8], SIDE[7], Vector3(-0.485, 0.270, 0.96)])
 		var rows := [[], [], [], [], [], [], []]

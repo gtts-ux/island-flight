@@ -38,7 +38,7 @@ func _shell():
 	st.quad([Vector3(-0.4, FLOOR, -1.0), Vector3(1.0, FLOOR, -1.0), Vector3(1.0, FLOOR, BACK), Vector3(-0.4, FLOOR, BACK)], Color(0.10, 0.10, 0.10, 0.8), Vector3.UP); st.box(Transform3D(Basis(), Vector3(CX, -0.71, -1.00)), Vector3(1.36, 1.00, 0.02), DARK)
 	# the nose in front of the windscreen
 	rows = []; for q in [[-0.98, 0.56, -0.115], [-1.35, 0.55, -0.145], [-1.75, 0.53, -0.185], [-2.02, 0.49, -0.250], [-2.08, 0.44, -0.33]]: rows.append(range(17).map(func(i): return Vector3(CX - cos(PI * i / 16.0) * q[1], q[2] - 0.55 + sin(PI * i / 16.0) * 0.55, q[0])))
-	sheet(rows, NOSE, Vector3.UP); st.box(Transform3D(Basis(Vector3.RIGHT, -0.09), Vector3(CX, -0.145, -1.52)), Vector3(0.012, 0.012, 0.9), NOSE.darkened(0.25))
+	sheet(rows, NOSE, Vector3.UP); st.box(Transform3D(Basis(Vector3.RIGHT, -0.09), Vector3(CX, -0.158, -1.52)), Vector3(0.012, 0.014, 0.9), NOSE.darkened(0.25))
 	walls = [[Vector3(-0.24, 0.27, -0.42), Vector3(0.84, 0.6, 2.1)], [Vector3(-2, -2, -1.0), Vector3(-0.312, -0.38, 2.1)], [Vector3(0.912, -2, -1.0), Vector3(3, -0.38, 2.1)], [Vector3(-0.30, -0.26, -1.0), Vector3(0.90, -0.17, -0.62)], [Vector3(-2, -2, 2.0), Vector3(3, 1, 2.3)]]
 
 func _panel():
@@ -101,6 +101,6 @@ func _cabin():
 ## A metal bucket seat with a low back, so you can look over it.
 func _bucket(x: float, y: float, z: float):
 	st.pillow(Transform3D(Basis(), Vector3(x, y - 0.035, z + 0.21)), Vector3(0.40, 0.10, 0.44), SEAT, 0.30); st.pillow(Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(x, y + 0.24, z + 0.47)), Vector3(0.38, 0.46, 0.09), SEAT, 0.28)
-	st.box(Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(x, y + 0.23, z + 0.520)), Vector3(0.42, 0.50, 0.016), PALE.darkened(0.45)); st.box(Transform3D(Basis(), Vector3(x, y - 0.10, z + 0.22)), Vector3(0.42, 0.04, 0.46), PALE.darkened(0.45))
+	st.box(Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(x, y + 0.17, z + 0.5115)), Vector3(0.42, 0.62, 0.016), PALE.darkened(0.45)); st.box(Transform3D(Basis(), Vector3(x, y - 0.10, z + 0.255)), Vector3(0.42, 0.04, 0.53), PALE.darkened(0.45))
 	for k in [-1.0, 1.0]: tube(st, [Vector3(x + 0.18 * k, y - 0.10, z + 0.06), Vector3(x + 0.19 * k, (y + FLOOR) * 0.5, z + 0.03), Vector3(x + 0.19 * k, FLOOR, z)], 0.011, STEEL, 8); tube(st, [Vector3(x + 0.18 * k, y - 0.10, z + 0.38), Vector3(x + 0.19 * k, FLOOR, z + 0.44)], 0.011, STEEL, 8); st.box(Transform3D(Basis(Vector3.UP, 0.25 * k), Vector3(x + 0.09 * k, y + 0.018, z + 0.20)), Vector3(0.040, 0.004, 0.28), Color(0.10, 0.10, 0.11, 0.6))
 	st.box(Transform3D(Basis(), Vector3(x, y + 0.022, z + 0.13)), Vector3(0.050, 0.010, 0.045), STEEL)

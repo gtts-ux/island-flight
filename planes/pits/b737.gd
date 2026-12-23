@@ -200,9 +200,9 @@ func _sides():
 		sheet([[t.call(Vector3(-0.585, -0.39, -0.46)), t.call(Vector3(-0.625, -0.39, 0.30))], [t.call(Vector3(-0.700, -0.385, -0.46)), t.call(Vector3(-0.720, -0.385, 0.30))]], PANEL, Vector3.UP)
 		sheet([[t.call(Vector3(-0.585, -0.39, -0.46)), t.call(Vector3(-0.625, -0.39, 0.30))], [t.call(Vector3(-0.585, -0.47, -0.46)), t.call(Vector3(-0.625, -0.47, 0.30))], [t.call(Vector3(-0.68, -0.60, -0.46)), t.call(Vector3(-0.71, -0.60, 0.30))]], FACE, Vector3(s, 0, 0))
 		st.quad([t.call(Vector3(-0.585, -0.39, 0.30)), t.call(Vector3(-0.72, -0.385, 0.30)), t.call(Vector3(-0.71, -0.60, 0.30)), t.call(Vector3(-0.625, -0.47, 0.30))], FACE, Vector3.BACK)
-		# handle of the sliding window and the crank under it
-		pipe([t.call(Vector3(-0.595, -0.115, -0.36)), t.call(Vector3(-0.560, -0.095, -0.355)), t.call(Vector3(-0.530, -0.020, -0.345)), t.call(Vector3(-0.552, 0.012, -0.340))], 0.010, BLACK.lightened(0.06))
-		pipe([t.call(Vector3(-0.655, -0.20, -0.20)), t.call(Vector3(-0.615, -0.215, -0.19)), t.call(Vector3(-0.600, -0.255, -0.16))], 0.008, STEEL)
+		# handle of the sliding window, on its frame, and the crank under it
+		grab(t.call(B0.lerp(B1, 0.24)), t.call(B0.lerp(B1, 0.56)), Vector3(0.042 * s, 0, 0.014), 0.010, BLACK.lightened(0.06))
+		pipe([t.call(Vector3(-0.676, -0.20, -0.20)), t.call(Vector3(-0.615, -0.215, -0.19)), t.call(Vector3(-0.600, -0.255, -0.16))], 0.008, STEEL)
 		# tiller wheel and oxygen mask box
 		if s > 0:          # the captain's nose wheel tiller
 			st.rod(Vector3(-0.60, -0.385, -0.36), Vector3(-0.60, -0.360, -0.36), 0.016, 12, STEEL); st.rod(Vector3(-0.655, -0.356, -0.36), Vector3(-0.545, -0.356, -0.36), 0.006, 8, STEEL)

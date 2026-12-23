@@ -89,7 +89,7 @@ func _strip():
 func _pedestal():
 	# a short sloping face under the screens with two small radio heads, then the throttle deck
 	var f := panel(Vector3(CX, -0.556, -0.640), -42)
-	cutout(f, rounded(0, 0, 0.300, 0.100, 0.016), FACE, 0.03)
+	cutout(f, rounded(0, -0.014, 0.300, 0.130, 0.016), FACE, 0.03)
 	for s in [-1.0, 1.0]: plate(f, 0.070 * s, 0, 0.112, 0.068, BLACK, 0.002, 0.004); word(f, 0.070 * s, 0.014, "COM 1" if s < 0 else "COM 2", 0.010, Color(0.35, 0.8, 0.45), 0.0035); word(f, 0.070 * s, -0.012, "118.30" if s < 0 else "121.50", 0.014, Color(0.35, 0.8, 0.45), 0.0035)
 	var q := panel(Vector3(CX, -0.648, -0.455), -76)
 	cutout(q, rounded(0, 0, 0.270, 0.290, 0.040), PANEL, 0.04)

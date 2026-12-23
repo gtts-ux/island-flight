@@ -151,7 +151,7 @@ func _leg(top: Vector3, hub_y: float, r: float, w: float, twin: float, axis: Vec
 	var sl := Node3D.new(); piv.add_child(sl)
 	var lo := Shape.new()
 	lo.rod(Vector3(0, -L * 0.45, 0), Vector3(0, -L, 0), r * 0.17, 8, Color(0.65, 0.66, 0.68))
-	lo.rod(Vector3(-twin - w * 0.4, -L, 0), Vector3(twin + w * 0.4, -L, 0), r * 0.14, 6, metal)
+	for e in ([-bogie, bogie] if bogie > 0 else [0.0]): lo.rod(Vector3(-twin - w * 0.4, -L, e), Vector3(twin + w * 0.4, -L, e), r * 0.14, 6, metal)          # an axle for every pair of wheels
 	var wheels := []
 	var spots := []
 	for e in ([-bogie, bogie] if bogie > 0 else [0.0]):
@@ -390,7 +390,7 @@ func _a380():
 			hinges.append([sn, ax, sn.transform, "spoiler", m])
 		var wn := Shape.new(); wn.wing(wl, 0.0, 2.6, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(39.0 * m, 2.3, 17.5); w3.rotation.z = -0.3 * m; add_child(w3)
 		for x in [7.5, 12.0, 19.0, 24.0]:
-			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.26, 0.38, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.20, 0.28, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
+			var q := Shape.at(wg, x).duplicate(); q[3] += {19.0: 0.10, 24.0: 0.14}.get(x, 0.0); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.26, 0.38, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.20, 0.28, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		for e in [[12.0, -3.1, -8.0, -1.2], [25.6, -1.35, 2.6, 0.5]]:
 			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.45, W, "short")
 			st.loft([[e[2] - 2.2, e[1] + 1.5, 0.0, 0.1, 2.0], [e[2], e[1] + 1.65, 0.26, 0.6, 2.6], [e[2] + 3.4, e[3] - 0.5, 0.28, 0.75, 2.6], [e[2] + 6.4, e[3] - 0.5, 0.18, 0.45, 2.4], [e[2] + 8.4, e[3] - 0.45, 0.0, 0.1, 2.0]], 10, W, 2, e[0] * m)
@@ -683,7 +683,7 @@ func _b747():
 			hinges.append([sn, ax, sn.transform, "spoiler", m])
 		var wn := Shape.new(); wn.wing(wl, 0.0, 2.4, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(31.0 * m, 1.6, 13.2); w3.rotation.z = -0.35 * m; add_child(w3)
 		for x in [6.0, 9.6, 15.0, 19.0]:
-			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.24, 0.36, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.18, 0.26, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
+			var q := Shape.at(wg, x).duplicate(); q[3] += {15.0: 0.13, 19.0: 0.16}.get(x, 0.0); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.24, 0.36, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.18, 0.26, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		for e in [[11.7, -2.45, -5.6, -0.95], [20.8, -1.40, 1.6, 0.25]]:
 			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.28, W, "short")
 			st.loft([[e[2] - 2.0, e[1] + 1.35, 0.0, 0.1, 2.0], [e[2], e[1] + 1.45, 0.24, 0.55, 2.6], [e[2] + 3.0, e[3] - 0.45, 0.26, 0.7, 2.6], [e[2] + 5.6, e[3] - 0.45, 0.16, 0.4, 2.4], [e[2] + 7.4, e[3] - 0.4, 0.0, 0.1, 2.0]], 10, W, 2, e[0] * m)
@@ -727,7 +727,7 @@ func _sr71():
 	add_child(f.node(body_mat))
 	var cn := Shape.new(); cn.loft([[-15.6, 0.62, 0.0, 0.0, 2.0], [-14.8, 0.66, 0.30, 0.24, 1.8], [-13.6, 0.74, 0.50, 0.50, 1.8], [-12.2, 0.80, 0.52, 0.52, 1.9], [-10.2, 0.84, 0.48, 0.44, 1.9], [-7.0, 0.80, 0.30, 0.28, 2.0], [-4.0, 0.7, 0.0, 0.0, 2.0]], 24, K, 4); var hood := cn.node(body_mat); add_child(hood); near_eye.append(hood)
 	_leg(Vector3(0, -0.35, -9.6), -2.62, 0.33, 0.22, 0.18, Vector3.RIGHT, 1.6, Vector3(0, -0.05, -0.9))
-	for m in [-1.0, 1.0]: _leg(Vector3(2.7 * m, -0.15, 1.7), -2.58, 0.37, 0.24, 0.27, Vector3.BACK, 1.5 * m, Vector3(0.9 * m, -0.05, 0))
+	for m in [-1.0, 1.0]: _leg(Vector3(2.7 * m, -0.05, 1.7), -2.58, 0.37, 0.24, 0.27, Vector3.BACK, 1.5 * m, Vector3(0.9 * m, -0.05, 0))
 	# drag parachute on a long line
 	var pc := Shape.new(); var rows := []
 	for j in 8:

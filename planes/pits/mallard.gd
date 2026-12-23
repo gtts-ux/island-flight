@@ -222,4 +222,4 @@ func _chair(x: float, z: float, to: float):
 	st.pillow(Transform3D(Basis(), at.call(-0.76, 0.24)), Vector3(0.44, 0.17, 0.44), CREAM, 0.30); st.pillow(Transform3D(Basis(Vector3.RIGHT, -0.13 * to), at.call(-0.45, 0.03)), Vector3(0.44, 0.60, 0.13), CREAM, 0.32)
 	st.pillow(Transform3D(Basis(Vector3.RIGHT, -0.13 * to), at.call(-0.20, 0.035)), Vector3(0.30, 0.17, 0.14), CREAM.darkened(0.08), 0.45)
 	for k in [-1.0, 1.0]: st.pillow(Transform3D(Basis(), at.call(-0.64, 0.23) + Vector3(0.235 * k, 0, 0)), Vector3(0.075, 0.18, 0.44), CREAM.darkened(0.12), 0.35)
-	st.box(Transform3D(Basis(), at.call(-1.00, 0.24)), Vector3(0.34, 0.36, 0.30), WOOD)
+	st.box(Transform3D(Basis(), at.call(-1.015, 0.24)), Vector3(0.34, 0.39, 0.30), WOOD)

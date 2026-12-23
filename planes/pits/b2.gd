@@ -59,7 +59,7 @@ func _room():
 		var w := panel(_x(s, Vector3(-0.501, -0.335, 0.06)), 5.7, 86.7 * s); module(w, 0, 0, 0.66, 0.155, FACE); vent(w, 0.22 * s, 0.0); breakers(w, -0.16 * s, 0.0, 8, 3, 0.026, 0.036); word(w, -0.16 * s, 0.062, "ESSENTIAL BUS", 0.009)
 		st.pillow(Transform3D(Basis(), _x(s, Vector3(-0.40, 0.268, 0.56))), Vector3(0.07, 0.020, 0.11), PALE.darkened(0.6), 0.6)
 		for z in [0.62, 1.05]: st.box(Transform3D(Basis(), _x(s, Vector3(-0.545, -0.44, z))), Vector3(0.020, 0.50, 0.040), FACE)
-		pipe([_x(s, Vector3(-0.45, -0.45, 0.20)), _x(s, Vector3(-0.38, -0.40, 0.30)), _x(s, Vector3(-0.28, -0.55, 0.30)), _x(s, Vector3(-0.19, -0.57, 0.16))], 0.017, Color(0.05, 0.07, 0.05, 0.6), 10)
+		pipe([_x(s, Vector3(-0.485, -0.45, 0.20)), _x(s, Vector3(-0.38, -0.40, 0.30)), _x(s, Vector3(-0.28, -0.55, 0.30)), _x(s, Vector3(-0.19, -0.57, 0.16))], 0.017, Color(0.05, 0.07, 0.05, 0.6), 10)
 	st.quad([Vector3(-0.60, FLOOR, -1.25), Vector3(1.70, FLOOR, -1.25), Vector3(1.70, FLOOR, BACK), Vector3(-0.60, FLOOR, BACK)], SKIN.darkened(0.3), Vector3.UP)
 	walls = [[Vector3(-2, -2, -1.3), Vector3(-0.53, -0.21, BACK)], [Vector3(1.63, -2, -1.3), Vector3(3, -0.21, BACK)], [Vector3(-0.45, -0.45, -1.3), Vector3(1.55, -0.20, -0.68)], [Vector3(-0.42, 0.30, -0.30), Vector3(1.52, 0.50, BACK)], [Vector3(-1, -2, BACK), Vector3(2, 0.6, BACK + 0.2)]]
 	for u in [-0.80, -0.34, 0.34, 0.80]: var y: float = 0.392 - 0.13 * u * u; var near: bool = absf(u) < 0.5; tube(st, [Vector3(CX + u * 0.95, 0.312 if near else 0.280, -0.66 if near else -0.52), Vector3(CX + u * 1.02, y - 0.035, -0.30), Vector3(CX + u * 1.04, y - 0.006, 0.20), Vector3(CX + u * 1.04, y, 0.55), Vector3(CX + u * 1.04, y, BACK)], 0.011, FRAME, 8)

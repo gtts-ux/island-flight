@@ -528,7 +528,9 @@ func jobs(dir: String):
 	while not main.job.over and t < 200.0: await wait(0.5); t += 0.5
 	await wait(0.6); ok(main.job.won and main.menu.page == "mission" and get_tree().paused, "flown to the end: %d stars" % main.job.count); await snap(dir + "/j_done.jpg")
 	main.replay(); await wait(0.5); ok(main.state == main.REPLAY, "replay from the result"); main.end_replay(); ok(main.menu.page == "mission" and get_tree().paused, "back to the result")
-	main.mission(1); await wait(0.5); ok(main.job.i == 1 and main.job.t < 1.0 and main.f.contact > 0, "next one starts on the runway"); main.start(); ok(main.job.i == 1, "restart keeps the mission"); await wait(0.3); main.f._crash("Hit the ground"); await wait(2.5); ok(main.menu.page == "crash" and main.job.over and not main.job.won, "crash fails it")
+	main.mission(1); await wait(0.5); ok(main.job.i == 1 and main.job.t < 1.0 and main.f.contact > 0, "next one starts on the runway"); main.start(); ok(main.job.i == 1, "restart keeps the mission"); await wait(0.3); main.f._crash("Hit the ground"); await wait(1.0); var late := 0.0
+	while main.menu.page != "crash" and late < 9.0: await wait(0.2); late += 0.2          # first the wreck is shown
+	ok(main.menu.page == "crash" and main.job.over and not main.job.won, "crash fails it")
 	main.go_menu(); await wait(0.2); ok(main.job == null and main.f.s.short == "Fighter" and Settings.d.plane == "f16" and Settings.d.airport == 3 and Settings.d.tod == "Sunset", "your own flight is untouched"); print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Replay after a landing, from the pause menu and after a crash: same places as before, and the flight goes on untouched.
 func replay(dir: String):
