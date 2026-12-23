@@ -82,6 +82,9 @@ func parts(p: String, scene: String):
 	for i in w.terrains.size(): if i != near: far.append(w.terrains[i])
 	var sets := {"all" = [], "no near ground" = [w.terrains[near]] if near < w.terrains.size() else [], "no far islands" = far, "no trees" = w.forests, "no sea" = [w.ocean], "no clouds" = [w.clouds], "no island weather" = [main.isles], "no rain" = [main.sky.drops], "no airports" = w.airports, "no other planes" = [main.others], "no plane" = [main.model], "no instruments" = [main.hud], "no cockpit" = [main.pit], "nothing but sky" = w.terrains + w.forests + w.airports + [w.ocean, w.clouds, main.isles, main.others, main.model, main.hud, main.pit]}
 	for n in w.get_children(): if n is GeometryInstance3D and not n in sets["nothing but sky"]: sets["nothing but sky"].append(n)
+	if main.cam_i == 1:          # the cockpit in pieces
+		var c = main.pit; var ctl: Array = c.ctl.map(func(q): return q.node); var lamps: Array = c.lamps.map(func(q): return q[0]); var rest: Array = c.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n != c.pane and n != c.stat and not n in ctl and not n in lamps)
+		sets.merge({"pit: no glass" = [c.pane], "pit: no walls" = [c.stat], "pit: no controls" = ctl, "pit: no lamps" = lamps, "pit: none of the rest" = rest})
 	var sum := {}; var info := {}; var rounds := 2
 	var measure := func(k: String):
 		for q in 6: await get_tree().process_frame

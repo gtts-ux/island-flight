@@ -12,11 +12,13 @@ A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Conco
 ![The Concorde cabin, with speed and height over the aisle](docs/concorde_cabin.jpg)
 ![The main menu](docs/menu.jpg)
 ![The 737 cockpit](docs/cockpit.jpg)
+![All twelve cockpits, each laid out like the real one](docs/cockpits.jpg)
+![Looking over your shoulder in the Beaver](docs/wing.jpg)
 ![The aircraft carrier](docs/carrier.jpg)
 ![The 747 at Coral Atoll](docs/747.jpg)
 ![The Blackbird](docs/blackbird.jpg)
 ![Walking through the 747](docs/cabin.jpg)
-![The front lights at night](docs/night.jpg)
+![Coming in at night](docs/night.jpg)
 ![Missions](docs/missions.jpg)
 ![Replay](docs/replay.jpg)
 
@@ -73,11 +75,13 @@ On the approach two pink diamonds appear on the flight display: keep both in the
 
 ## Cockpit
 Point at a control to see its name and state. Click switches and buttons, drag or scroll levers and knobs. Middle click looks straight ahead.
-The airliners have their lights above you and the throttles, flaps and engine switches to your lower right. In the fighter and the Blackbird they are on the left and right consoles.
+Every plane has its own cockpit, laid out like the real one: six screens and trim wheels in the 737, eight screens and side sticks in the A380, walls of dials in Concorde, one wheel on an arm in the Beaver, throttles in the ceiling of the Mallard. So a switch is somewhere else in each of them.
+Look over your shoulder to see your own plane. In the Beaver, the Mallard and the fighters you can look all the way round. In the 737, E190, CRJ100 and B-2 you lean to the side window and see the wing.
+Rain runs down the glass while you are slow, and is blown sideways and back when you are fast.
 An engine that is off needs the battery to start again.
 
 ## Walking around
-In the airliners (737, 747, A380, CRJ100, E190) and Concorde press T, or click STAND UP on the left of the panel. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
+In the airliners (737, 747, A380, CRJ100, E190) and Concorde press T, or click STAND UP on the middle console. Walk with W A S D and the mouse, hold Shift to go faster. Doors and curtains open when you come close, the outer doors stay shut.
 In the air the autopilot takes over and lands by itself if you are still walking. Back in the cockpit press T to sit down; further away press it twice. If the engines or the battery fail you are put back in your seat.
 The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
@@ -191,6 +195,7 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 ## Files
 - `sim/` flight physics, Easy mode, autopilot, turbulence, other planes, missions, replay
 - `planes/` plane numbers (`specs.gd`), shapes, paint and cockpits
+- `planes/pits/` one file for each cockpit, `docs/cockpits.md` says how they are built
 - `world/` terrain, sea, sky, weather, clock, airports, trees
 - `ui/`, `audio/`, `main.gd` menus, instruments, sound, game flow
 - `world/city.gd` builds Meridian City, its street lamps and the cars on its roads
@@ -204,7 +209,10 @@ Hold right mouse or Option to free the pointer, click cockpit controls and push 
 ```
 godot --headless --path . res://tests/test_flight.tscn
 godot --headless --path . res://tests/test_autopilot.tscn
-godot --headless --path . res://tests/test_world.tscn      # clock, other planes, missions, holes in the cockpits and in the planes' skins
+godot --headless --path . res://tests/test_world.tscn      # clock, other planes, missions, holes in the planes' skins
+godot --headless --path . res://tests/test_pits.tscn -- b737      # cockpits: every control once and in reach, no holes, free view, wings in sight, no two alike
+godot --headless --path . res://tests/test_glass.tscn      # rain never runs up a window
+godot --headless --path . res://tests/test_faces.tscn      # no engine looks hollow from any side
 godot --path . -- --replay /tmp
 godot --path . -- --jobs /tmp      # a mission from start to end
 godot --path . -- --keys /tmp
@@ -223,6 +231,9 @@ godot --path . -- --cost city      # what each part of the picture costs
 godot --path . -- --sweep            # every plane started everywhere in every way
 godot --path . -- --around /tmp      # every plane from twelve sides, gear up and down
 godot --path . -- --ring /tmp        # every cockpit all the way round, one picture per plane
+godot --path . -- --readme /tmp      # the cockpit pictures of this page
+godot --path . -- --back /tmp beaver # what you see of your own plane over the shoulder
+godot --path . res://tools/pit_view.tscn -- beaver /tmp/a.jpg rain front      # one cockpit in ten seconds, see docs/cockpits.md
 godot --path . -- --cabinholes       # looks out from every spot in the cabins: sky may only show through windows
 godot --path . -- --closeup /tmp b747 x y z 3   # ten pictures around one spot on a plane
 godot --path . -- --soak 10          # plays by itself for 10 minutes and watches for leaks

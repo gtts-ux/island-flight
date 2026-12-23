@@ -21,6 +21,21 @@ var logos := []                       # the airline's badge on both sides of the
 var logo_on := false
 
 var near_eye := []                # parts around the pilot's head, never drawn in the cockpit view
+## Which cameras see a part. Layer 2 is hidden from the pilot's and the passengers' eyes: the skin they sit in. Layer 3 (value 4) is hidden from the pilot only.
+## A plane with `see` in its specs shows its wings, engines and tail to the pilot too, as the fighters always do.
+func layer(n: GeometryInstance3D) -> int:
+	if near_eye.has(n): return 2
+	var s: Dictionary = Specs.ALL[id]
+	if s.pit == "fighter": return 1
+	return 2 if n.material_override == body_mat or titles.has(n) else 1 if s.has("see") else 4
+## The pilot looks out (or no longer): the skin ahead of the eye is left out, and wings, struts and engines are drawn right up to the window.
+func look_out(on: bool): body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on else -1e9); keep_off(0.45 if on else 1.45)
+## The paint stops a little further out than the camera's own limit. Right at that limit it would show as thin lines over the cockpit.
+var kept := 0.0
+func keep_off(near: float):
+	if near == kept: return
+	kept = near
+	for m in mats: m.set_shader_parameter("nearest", near * 1.04)
 var mats := []                    # every piece of plane paint, so a broken wing can be cut out of all of it
 var eng_bits := []                # engines as the paint sees them: where each one sits, for taking it off
 # Where the wing is, for cutting it: half span, body half width (never cut), wing from z, wing to z. Tail: from z, fin above y, fin from z.
@@ -150,7 +165,7 @@ func _leg(top: Vector3, hub_y: float, r: float, w: float, twin: float, axis: Vec
 			for j in 18: row.append(Vector3(p[1] * w, cos(TAU * j / 18) * r * p[0], sin(TAU * j / 18) * r * p[0]))
 			rows.append(row)
 		t.grid(rows, true, rub)
-		t.rod(Vector3(-w * 0.42, 0, 0), Vector3(w * 0.42, 0, 0), r * 0.5, 10, Color(0.5, 0.5, 0.52))
+		t.rod(Vector3(-w * 0.52, 0, 0), Vector3(w * 0.52, 0, 0), r * 0.5, 10, Color(0.5, 0.5, 0.52))
 		var wn := t.node(paint); wn.position = at; sl.add_child(wn); wheels.append(wn)
 	sl.add_child(lo.node(paint))
 	legs.append([piv, sl, axis, ang, wheels, r])
@@ -165,22 +180,64 @@ func _lamp(p: Vector3, col: Color, size: float, kind: String):
 	var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m; mi.position = p; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); lamps.append([mi, kind])
 
-## Nacelle, hot end and a fan that turns. k: size, 1 is the 737's
-func _turbofan(st: Shape, o: Vector3, k: float, W: Color):
-	var L := func(p: Array, seg: int, col: Color, inward := false): st.lathe(o, p.map(func(e): return [e[0] * k, e[1] * k]), seg, col, inward)
-	L.call([[0.86, -1.82], [0.95, -2.0], [1.04, -1.94]], 28, Color(0.72, 0.73, 0.75))
-	L.call([[1.04, -1.94], [1.12, -1.5], [1.16, -0.7], [1.12, 0.4], [0.94, 1.7]], 28, W)
-	L.call([[0.86, -1.82], [0.80, -1.3], [0.80, -0.9]], 28, Color(0.22, 0.23, 0.25), true)
-	L.call([[0.94, 1.7], [0.64, 1.62]], 28, Color(0.05, 0.05, 0.05))
-	L.call([[0.66, 1.5], [0.58, 2.1], [0.45, 2.75]], 22, Color(0.28, 0.25, 0.22)); L.call([[0.45, 2.75], [0.36, 2.6]], 22, Color(0.04, 0.04, 0.04))
-	L.call([[0.32, 2.5], [0.18, 3.0], [0.0, 3.35]], 14, Color(0.22, 0.2, 0.18))
-	var fan := Shape.new()
-	for j in 22:
-		var a0 := TAU * j / 22; var u0 := Vector3(cos(a0), sin(a0), 0) * k; var u1 := Vector3(cos(a0 + 0.21), sin(a0 + 0.21), 0) * k
-		fan.quad([u0 * 0.24, u0 * 0.79, u1 * 0.79 + Vector3(0, 0, 0.2) * k, u1 * 0.24 + Vector3(0, 0, 0.14) * k], Color(0.16, 0.165, 0.175), Vector3.FORWARD)
-	fan.lathe(Vector3.ZERO, [[0.0, -0.42 * k], [0.14 * k, -0.28 * k], [0.27 * k, 0.02 * k]], 14, Color(0.10, 0.10, 0.11)); fan.lathe(Vector3.ZERO, [[0.0, 0.24 * k], [0.8 * k, 0.24 * k]], 18, Color(0.015, 0.015, 0.015), true)
-	var fn := fan.node(paint); fn.position = o + Vector3(0, 0, -1.05 * k); add_child(fn); fans.append(fn)
+## Nacelle, hot end and a fan that turns. k: size, 1 is the 737's. kind: "flat" the 737's intake, flattened underneath;
+## "short" a big engine whose cowl ends early, with the hot core showing; "slim" the narrow ones at a tail.
+## Every profile is walked so that the side you can see faces out (Shape.turned), and every mouth ends in a wall.
+func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
+	var w := 0.92 if kind == "slim" else 1.0; var fl := 0.12 if kind == "flat" else 0.0; var dz := -0.9 if kind == "short" else 0.0          # dz: how much sooner the cowl ends
+	var L := func(p: Array, seg: int, col: Color): st.turned(o, p.map(func(e): return [e[0] * k * w, e[1] * k, e[2] if e.size() > 2 else 0.0]), seg, col)
+	var lip := Color(0.72, 0.73, 0.75); var dark := Color(0.05, 0.05, 0.055); var hot := Color(0.24, 0.21, 0.18)
+	L.call([[0.80, -0.75], [0.80, -1.3, fl * 0.55], [0.84, -1.75, fl]], 32, Color(0.22, 0.23, 0.25))          # the duct, seen from inside
+	L.call([[0.84, -1.75, fl], [0.86, -1.9, fl], [0.92, -1.99, fl], [0.99, -2.0, fl], [1.05, -1.93, fl]], 32, lip)
+	L.call([[1.05, -1.93, fl], [1.12, -1.5, fl], [1.16, -0.7, fl * 0.7], [1.12, 0.4 + dz * 0.5, fl * 0.2], [0.94, 1.7 + dz]], 32, W)
+	L.call([[0.94, 1.7 + dz], [0.89, 1.68 + dz]], 32, W)
+	L.call([[0.89, 1.68 + dz], [0.91, 1.0 + dz]], 32, dark)                       # inside the cowl's mouth, and its end wall
+	L.call([[0.91, 1.0 + dz], [0.55, 1.0 + dz]], 32, dark)
+	L.call([[0.70, 1.0 + dz], [0.68, 1.5 + dz * 0.6], [0.58, 2.1], [0.47, 2.75]], 26, hot)          # the core and its nozzle
+	L.call([[0.47, 2.75], [0.43, 2.75]], 26, hot); L.call([[0.43, 2.75], [0.42, 2.3]], 26, dark); L.call([[0.42, 2.3], [0.0, 2.3]], 26, dark)
+	L.call([[0.30, 2.3], [0.28, 2.6], [0.17, 3.0], [0.0, 3.35]], 18, Color(0.20, 0.19, 0.175))
+	L.call([[0.0, -0.75], [0.80, -0.75]], 32, Color(0.012, 0.012, 0.014))          # behind the fan
+	# the fan: twisted blades, and a spinner with a white spiral
+	var hub := Node3D.new(); hub.position = o + Vector3(0, 0, -1.05 * k); add_child(hub); fans.append(hub)
+	var tip := 0.755 * w; var blades := Shape.new(); var N := 22
+	for j in N:
+		var a0 := TAU * j / N; var rows := [[], []]
+		for q in [[0.20, 0.20, 0.03], [0.40, 0.23, 0.07], [0.58, 0.25, 0.11], [tip, 0.24, 0.13]]:          # radius, width round the hub, depth: more twisted outwards
+			var r: float = q[0]; var lead := a0 + 0.35 * (r - 0.2); var trail: float = lead + q[1]
+			rows[0].append(Vector3(cos(lead) * r, sin(lead) * r, -q[2]) * Vector3(k, k, k)); rows[1].append(Vector3(cos(trail) * r, sin(trail) * r, q[2]) * Vector3(k, k, k))
+		for i in 3:
+			var p := [rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]]; var col := Color(0.19, 0.20, 0.215).darkened(0.12 * (2 - i))
+			blades.quad(p, col, Vector3.FORWARD); blades.quad(p, col, Vector3.BACK)
+	var bn := blades.node(paint); hub.add_child(bn)
+	var nose := Shape.new(); var cone := [[0.0, -0.42], [0.09, -0.35], [0.17, -0.21], [0.22, -0.02], [0.22, 0.12]]
+	nose.turned(Vector3.ZERO, cone.map(func(e): return [e[0] * k, e[1] * k]), 20, Color(0.10, 0.10, 0.11))
+	var on_cone := func(t: float, turn: float) -> Vector3:
+		var z := lerpf(-0.40, -0.04, t); var i := 0
+		while i < cone.size() - 2 and z > cone[i + 1][1]: i += 1
+		var r: float = lerpf(cone[i][0], cone[i + 1][0], inverse_lerp(cone[i][1], cone[i + 1][1], z)) + 0.008
+		return Vector3(cos(turn) * r, sin(turn) * r, z) * k
+	for i in 16:
+		var t0 := i / 16.0; var t1 := (i + 1) / 16.0; var a := t0 * TAU; var b := t1 * TAU
+		var p := [on_cone.call(t0, a), on_cone.call(t1, b), on_cone.call(t1, b + 0.55), on_cone.call(t0, a + 0.55)]
+		var out: Vector3 = p[0] + p[2]; out.z = -0.1 * k
+		nose.quad(p, Color(0.75, 0.75, 0.73), out); nose.quad(p, Color(0.75, 0.75, 0.73), -out)
+	hub.add_child(nose.node(paint))
+	var dn := fan_disc(k, tip); dn.set_meta("blades", bn); hub.add_child(dn); discs.append(dn)          # at speed the blades blur into a disc
 	_bit(o.x, o.y, o.z - 2.0 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
+
+## An air intake: lip, dark duct and the wall at its end. c: middle of the mouth, z of it in c.z; half: of the outline the lip meets; deep: of the duct.
+func _intake(f: Shape, c: Vector3, half: Vector2, sq: float, deep: float, col: Color, seg := 28):
+	f.turned(c, [[0.82, deep], [0.87, 0.06]], seg, Color(0.04, 0.04, 0.045), half, sq)
+	f.turned(c, [[0.87, 0.06], [0.93, -0.04], [1.0, 0.0]], seg, col, half, sq)
+	f.turned(c, [[0.0, deep], [0.82, deep]], seg, Color(0.012, 0.012, 0.014), half, sq)
+
+## A fighter's jet pipe: petals outside, a dark pipe inside with the flame holder at its end. r: at the body.
+func _nozzle(f: Shape, o: Vector3, r: float, z0: float, len: float, col: Color):
+	f.turned(o, [[0.0, z0], [r, z0]], 28, col)          # its front, where it stands out past the body
+	f.turned(o, [[r, z0], [r * 0.98, z0 + len * 0.29], [r * 0.85, z0 + len * 0.75], [r * 0.76, z0 + len], [r * 0.69, z0 + len]], 28, col)
+	f.turned(o, [[r * 0.69, z0 + len], [r * 0.66, z0 + len * 0.5], [r * 0.63, z0 + 0.1]], 28, Color(0.03, 0.028, 0.026))
+	f.turned(o, [[r * 0.63, z0 + 0.1], [0.0, z0 + 0.1]], 28, Color(0.012, 0.01, 0.009))
+	f.turned(o, [[r * 0.22, z0 + 0.1], [r * 0.16, z0 + 0.3], [0.0, z0 + 0.42]], 14, Color(0.09, 0.075, 0.065))
 
 func _b737():
 	body_mat = _mat(1, 0.22)
@@ -212,7 +269,7 @@ func _b737():
 			var q := Shape.at(wg, x)
 			st.loft([[q[1] + q[2] * 0.5, q[3] - 0.22, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.30, 0.13, 0.20, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.26, 0.10, 0.15, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.2, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		# engine
-		_turbofan(st, Vector3(4.85 * m, -1.92, -4.6), 1.0, W)
+		_turbofan(st, Vector3(4.85 * m, -1.92, -4.6), 1.0, W, "flat")
 		st.loft([[-6.0, -0.85, 0.0, 0.1, 2.0], [-4.6, -0.92, 0.17, 0.42, 2.6], [-2.4, -1.12, 0.19, 0.5, 2.6], [-0.2, -1.15, 0.12, 0.3, 2.4], [1.2, -1.1, 0.0, 0.1, 2.0]], 10, W, 2, 4.85 * m)
 		# tailplane
 		var ht := [[0.0, 14.6, 4.6, 0.85, 0.10], [7.15, 18.9, 1.35, 1.62, 0.09]]
@@ -262,8 +319,8 @@ func _crj100():
 		_reg_wing(st, wg, m, [1.5, 6.2, 6.7, 9.6, 10.6], G)
 		var wn := Shape.new(); wn.wing(wl, 0.0, 1.4, 0.0, 1.0, m, B, true); var w3 := wn.node(tail_mat); w3.position = Vector3(10.6 * m, 0.35, 3.4); w3.rotation.z = -0.12 * m; add_child(w3)
 		# the engine sits high on the tail cone, on a short pylon
-		_turbofan(st, Vector3(2.2 * m, 0.45, 4.7), 0.62, W)
-		st.loft([[4.2, 0.35, 0.0, 0.1, 2.0], [5.0, 0.38, 0.30, 0.34, 2.6], [7.4, 0.36, 0.34, 0.38, 2.6], [8.6, 0.36, 0.0, 0.1, 2.0]], 10, W, 2, 1.7 * m)
+		_turbofan(st, Vector3(2.2 * m, 0.45, 4.7), 0.62, W, "slim")
+		st.loft([[3.9, 0.35, 0.0, 0.08, 2.0], [4.5, 0.38, 0.30, 0.30, 2.6], [5.3, 0.38, 0.30, 0.30, 2.6], [6.0, 0.38, 0.0, 0.08, 2.0]], 10, W, 2, 1.7 * m)
 		var ht := [[0.0, 9.5, 2.3, 3.75, 0.08], [4.35, 11.0, 1.1, 3.95, 0.07]]
 		st.wing(ht, 0.0, 4.35, 0.0, 0.68, m, G); st.wing(ht, 0.0, 0.5, 0.68, 1.0, m, G); _hinge(ht, 0.5, 4.3, 0.68, m, G, "elevator", paint)
 	var fin := [[0.6, 4.4, 7.0, 0.0, 0.03], [1.2, 6.0, 5.4, 0.0, 0.05], [1.8, 7.2, 4.4, 0.0, 0.10], [3.75, 9.6, 2.2, 0.0, 0.09]]
@@ -335,7 +392,7 @@ func _a380():
 		for x in [7.5, 12.0, 19.0, 24.0]:
 			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.26, 0.38, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.20, 0.28, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		for e in [[12.0, -3.1, -8.0, -1.2], [25.6, -1.35, 2.6, 0.5]]:
-			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.45, W)
+			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.45, W, "short")
 			st.loft([[e[2] - 2.2, e[1] + 1.5, 0.0, 0.1, 2.0], [e[2], e[1] + 1.65, 0.26, 0.6, 2.6], [e[2] + 3.4, e[3] - 0.5, 0.28, 0.75, 2.6], [e[2] + 6.4, e[3] - 0.5, 0.18, 0.45, 2.4], [e[2] + 8.4, e[3] - 0.45, 0.0, 0.1, 2.0]], 10, W, 2, e[0] * m)
 		var ht := [[0.0, 25.0, 10.5, 2.7, 0.09], [15.2, 33.0, 3.0, 4.1, 0.08]]
 		st.wing(ht, 0.5, 15.2, 0.0, 0.70, m, G); st.wing(ht, 0.5, 2.5, 0.70, 1.0, m, G); _hinge(ht, 2.5, 15.0, 0.70, m, G, "elevator", paint)
@@ -358,7 +415,7 @@ func _f16():
 	f.loft([[-8.75, -0.12, 0.0, 0.0, 2.0], [-8.2, -0.1, 0.13, 0.12, 2.0], [-7.0, -0.04, 0.34, 0.33, 2.0], [-5.6, 0.04, 0.50, 0.50, 2.1], [-4.2, 0.10, 0.62, 0.56, 2.3], [-2.5, 0.12, 0.80, 0.58, 2.4], [-0.5, 0.06, 0.98, 0.66, 2.5], [2.0, 0.02, 1.0, 0.70, 2.4], [4.0, 0.0, 0.80, 0.68, 2.1], [5.3, 0.0, 0.60, 0.60, 2.0]], 28, S, 4)
 	# chin intake and belly
 	f.loft([[-4.15, -0.80, 0.62, 0.30, 2.6], [-3.2, -0.80, 0.66, 0.36, 2.6], [-1.0, -0.72, 0.72, 0.44, 2.6], [1.5, -0.52, 0.72, 0.42, 2.4], [3.8, -0.30, 0.50, 0.40, 2.2], [4.9, -0.2, 0.2, 0.3, 2.0]], 24, S, 3)
-	f.loft([[-4.16, -0.80, 0.55, 0.24, 2.6], [-3.4, -0.80, 0.50, 0.22, 2.6], [-3.3, -0.8, 0.0, 0.0, 2.6]], 24, Color(0.012, 0.012, 0.014), 2)
+	_intake(f, Vector3(0, -0.80, -4.15), Vector2(0.62, 0.30), 2.6, 0.9, S, 24)
 	var wg := [[0.0, -2.9, 5.6, 0.02, 0.045], [0.9, -2.0, 4.65, 0.02, 0.045], [4.65, 1.25, 1.3, 0.0, 0.04]]
 	var lx := [[0.3, -5.3, 4.2, 0.12, 0.025], [0.75, -4.0, 3.0, 0.08, 0.025], [1.3, -1.9, 1.3, 0.03, 0.03]]
 	for m in [1.0, -1.0]:
@@ -376,11 +433,12 @@ func _f16():
 		# airbrakes beside the nozzle
 		for u in [1.0, -1.0]:
 			var ab := Shape.new(); ab.quad([Vector3(-0.25, 0, 0), Vector3(0.25, 0, 0), Vector3(0.22, 0, 0.95), Vector3(-0.22, 0, 0.95)], S, Vector3.UP * u); ab.quad([Vector3(-0.25, -0.02 * u, 0), Vector3(0.25, -0.02 * u, 0), Vector3(0.22, -0.02 * u, 0.95), Vector3(-0.22, -0.02 * u, 0.95)], Color(0.3, 0.05, 0.03), Vector3.DOWN * u)
+			for e in [[-0.25, 0.0, -0.22, 0.95, -1, 0], [0.22, 0.95, 0.25, 0.0, 1, 0], [-0.22, 0.95, 0.22, 0.95, 0, 1], [0.25, 0.0, -0.25, 0.0, 0, -1]]: ab.quad([Vector3(e[0], 0, e[1]), Vector3(e[2], 0, e[3]), Vector3(e[2], -0.02 * u, e[3]), Vector3(e[0], -0.02 * u, e[1])], S, Vector3(e[4], 0, e[5]))          # its edges
 			var an := ab.node(body_mat); an.position = Vector3(0.87 * m, -0.02 + 0.09 * u, 4.85); add_child(an); hinges.append([an, Vector3.RIGHT, an.transform, "abrake", -u])
 	var fin := [[0.45, 0.9, 4.6, 0.0, 0.05], [0.95, 1.9, 3.5, 0.0, 0.05], [3.35, 4.2, 1.35, 0.0, 0.04]]
 	f.wing(fin, 0.45, 3.35, 0.0, 0.74, 1.0, S, true); f.wing(fin, 0.45, 1.1, 0.74, 1.0, 1.0, S, true); _hinge(fin, 1.1, 3.25, 0.74, 1.0, S, "rudder", body_mat, true)
 	var dk := Color(0.10, 0.098, 0.095)
-	f.lathe(Vector3.ZERO, [[0.60, 5.28], [0.59, 5.6], [0.50, 6.2], [0.46, 6.4]], 24, dk); f.lathe(Vector3.ZERO, [[0.46, 6.4], [0.42, 6.0], [0.38, 5.4], [0.0, 5.35]], 24, Color(0.03, 0.028, 0.026), true)
+	_nozzle(f, Vector3.ZERO, 0.60, 5.28, 1.12, dk)
 	f.rod(Vector3(0, -0.12, -8.7), Vector3(0, -0.12, -9.5), 0.022, 6, Color(0.3, 0.3, 0.3))
 	add_child(f.node(body_mat))
 	# cockpit tub, seat and pilotless canopy
@@ -409,8 +467,8 @@ func _f18():
 	f.loft([[-8.75, -0.12, 0.0, 0.0, 2.0], [-8.2, -0.1, 0.13, 0.12, 2.0], [-7.0, -0.04, 0.34, 0.33, 2.0], [-5.6, 0.04, 0.50, 0.50, 2.1], [-4.2, 0.10, 0.62, 0.56, 2.3], [-2.5, 0.12, 0.80, 0.58, 2.4], [-0.5, 0.06, 0.98, 0.66, 2.5], [2.0, 0.02, 1.0, 0.70, 2.4], [4.0, 0.0, 0.80, 0.68, 2.1], [5.3, 0.0, 0.60, 0.60, 2.0]], 28, S, 4)
 	# chin intake and belly
 	for m in [1.0, -1.0]:      # two cheek intakes
-		f.loft([[-4.2, -0.30, 0.0, 0.1, 2.4], [-3.7, -0.28, 0.34, 0.42, 2.4], [-1.0, -0.26, 0.42, 0.46, 2.4], [1.5, -0.10, 0.40, 0.44, 2.4], [3.4, 0.0, 0.12, 0.14, 2.0]], 22, S, 2, 0.80 * m)
-		f.loft([[-4.21, -0.30, 0.30, 0.36, 2.4], [-3.5, -0.28, 0.28, 0.32, 2.4], [-3.4, -0.28, 0.0, 0.0, 2.4]], 20, Color(0.012, 0.012, 0.014), 2, 0.80 * m)
+		f.loft([[-4.2, -0.29, 0.31, 0.39, 2.4], [-3.7, -0.28, 0.34, 0.42, 2.4], [-1.0, -0.26, 0.42, 0.46, 2.4], [1.5, -0.10, 0.40, 0.44, 2.4], [3.4, 0.0, 0.12, 0.14, 2.0]], 22, S, 2, 0.80 * m)
+		_intake(f, Vector3(0.80 * m, -0.29, -4.2), Vector2(0.31, 0.39), 2.4, 0.9, S, 22)
 	var wg := [[0.0, -2.9, 5.6, 0.02, 0.045], [0.9, -2.0, 4.65, 0.02, 0.045], [4.65, 1.25, 1.3, 0.0, 0.04]]
 	var lx := [[0.3, -5.3, 4.2, 0.12, 0.025], [0.75, -4.0, 3.0, 0.08, 0.025], [1.3, -1.9, 1.3, 0.03, 0.03]]
 	for m in [1.0, -1.0]:
@@ -428,14 +486,15 @@ func _f18():
 		# airbrakes beside the nozzle
 		for u in [1.0, -1.0]:
 			var ab := Shape.new(); ab.quad([Vector3(-0.25, 0, 0), Vector3(0.25, 0, 0), Vector3(0.22, 0, 0.95), Vector3(-0.22, 0, 0.95)], S, Vector3.UP * u); ab.quad([Vector3(-0.25, -0.02 * u, 0), Vector3(0.25, -0.02 * u, 0), Vector3(0.22, -0.02 * u, 0.95), Vector3(-0.22, -0.02 * u, 0.95)], Color(0.3, 0.05, 0.03), Vector3.DOWN * u)
+			for e in [[-0.25, 0.0, -0.22, 0.95, -1, 0], [0.22, 0.95, 0.25, 0.0, 1, 0], [-0.22, 0.95, 0.22, 0.95, 0, 1], [0.25, 0.0, -0.25, 0.0, 0, -1]]: ab.quad([Vector3(e[0], 0, e[1]), Vector3(e[2], 0, e[3]), Vector3(e[2], -0.02 * u, e[3]), Vector3(e[0], -0.02 * u, e[1])], S, Vector3(e[4], 0, e[5]))          # its edges
 			var an := ab.node(body_mat); an.position = Vector3(0.87 * m, -0.02 + 0.09 * u, 4.85); add_child(an); hinges.append([an, Vector3.RIGHT, an.transform, "abrake", -u])
 	var fin := [[0.45, 0.9, 4.6, 0.95, 0.05], [0.95, 1.9, 3.5, 0.95, 0.05], [3.35, 4.2, 1.35, 0.95, 0.04]]
 	for m in [1.0, -1.0]:
 		f.wing(fin, 0.45, 3.35, 0.0, 0.74, m, S, true); f.wing(fin, 0.45, 1.1, 0.74, 1.0, m, S, true); _hinge(fin, 1.1, 3.25, 0.74, m, S, "rudder", body_mat, true)
 	var dk := Color(0.10, 0.098, 0.095)
-	f.lathe(Vector3.ZERO, [[0.64, 5.30], [0.0, 5.31]], 24, dk)          # the back of the body between the two nozzles
+	f.turned(Vector3.ZERO, [[0.601, 5.30], [0.0, 5.301]], 28, dk)          # the back of the body between the two nozzles
 	for m in [1.0, -1.0]:
-		f.lathe(Vector3(0.62 * m, 0, 0), [[0.42, 5.28], [0.41, 5.6], [0.35, 6.2], [0.32, 6.4]], 20, dk); f.lathe(Vector3(0.62 * m, 0, 0), [[0.32, 6.4], [0.29, 6.0], [0.26, 5.4], [0.0, 5.35]], 20, Color(0.03, 0.028, 0.026), true)
+		_nozzle(f, Vector3(0.62 * m, 0, 0), 0.42, 5.28, 1.12, dk)
 	f.rod(Vector3(0, -0.12, -8.7), Vector3(0, -0.12, -9.5), 0.022, 6, Color(0.3, 0.3, 0.3))
 	add_child(f.node(body_mat))
 	# cockpit tub, seat and pilotless canopy
@@ -462,18 +521,25 @@ func _f18():
 
 func _b2():
 	body_mat = _mat(9, 0.3); var K := Color.WHITE; var f := Shape.new()
+	# the cockpit hides the body, so the wing outside it is a part of its own, in the same paint, for the crew to see
+	var wm := _twin(body_mat); var w := Shape.new(); const ROOT := 2.4
 	# the middle of the wing, thick enough for two crew side by side, and its smooth nose
 	f.loft([[-9.6, 0.15, 0.0, 0.0, 2.0], [-9.3, 0.2, 0.5, 0.3, 2.0], [-8.6, 0.3, 1.1, 0.7, 2.0], [-7.5, 0.4, 1.7, 1.1, 2.0], [-6.2, 0.35, 2.1, 1.4, 2.0], [-3.5, 0.2, 2.4, 1.5, 2.0], [0.0, 0.0, 2.5, 1.3, 2.0], [4.0, -0.2, 2.2, 0.9, 2.0], [8.0, -0.3, 1.2, 0.4, 2.0], [10.3, -0.3, 0.3, 0.12, 2.0], [10.6, -0.3, 0.0, 0.0, 2.0]], 32, K, 4)
 	var wg := [[0.0, -10.5, 21.0, -0.15, 0.11], [5.0, -7.3, 18.5, -0.15, 0.10], [12.0, -2.7, 10.0, -0.1, 0.08], [19.0, 1.8, 7.0, -0.05, 0.07], [26.2, 6.5, 2.0, 0.05, 0.06]]
 	for m in [1.0, -1.0]:
-		f.wing(wg, 0.0, 26.2, 0.0, 0.86, m, K); f.wing(wg, 0.0, 3.0, 0.86, 1.0, m, K); f.wing(wg, 10.5, 11.5, 0.86, 1.0, m, K); f.wing(wg, 25.6, 26.2, 0.86, 1.0, m, K)
-		_hinge(wg, 3.0, 10.5, 0.86, m, K, "elevon", body_mat); _hinge(wg, 11.5, 25.6, 0.86, m, K, "elevon", body_mat)
-		# four engines inside: a scoop on top of the wing for each, and the slot at the back
+		f.wing(wg, 0.0, ROOT, 0.0, 0.86, m, K); f.wing(wg, 0.0, ROOT, 0.86, 1.0, m, K)
+		w.wing(wg, ROOT, 26.2, 0.0, 0.86, m, K); w.wing(wg, ROOT, 3.0, 0.86, 1.0, m, K); w.wing(wg, 10.5, 11.5, 0.86, 1.0, m, K); w.wing(wg, 25.6, 26.2, 0.86, 1.0, m, K)
+		_hinge(wg, 3.0, 10.5, 0.86, m, K, "elevon", wm); _hinge(wg, 11.5, 25.6, 0.86, m, K, "elevon", wm)
+		# four engines inside: an intake standing on the wing for each, and a flat outlet near the back
 		for x in [3.2, 5.6]:
-			var q := Shape.at(wg, x)
-			f.loft([[q[1] + 0.5, 0.82, 0.0, 0.0, 2.0], [q[1] + 1.1, 0.78, 0.55, 0.12, 2.0], [q[1] + 3.0, 0.7, 0.55, 0.06, 2.0]], 10, Color(0.015, 0.015, 0.018), 2, x * m)
+			var q := Shape.at(wg, x); var D := Color(0.04, 0.04, 0.045)
+			var at := Vector3(x * m, Shape.pt(q, 0.13, 1.0, 1.0, false).y + 0.16, q[1] + q[2] * 0.09); var half := Vector2(0.72, 0.27)
+			_intake(w, at, half, 3.0, 0.9, K, 24); w.turned(at, [[1.0, 0.0], [1.04, 0.7], [0.82, 2.2], [0.05, 3.6]], 24, K, half, 3.0)
+			var out := Vector3(x * m, Shape.pt(q, 0.72, 1.0, 1.0, false).y + 0.05, q[1] + q[2] * 0.72); half = Vector2(0.80, 0.14)
+			w.turned(out, [[0.05, -2.4], [1.0, -0.7], [1.0, 0.0]], 24, K, half, 4.0); w.turned(out, [[1.0, 0.0], [0.86, 0.0]], 24, K, half, 4.0)
+			w.turned(out, [[0.86, 0.0], [0.80, -0.7]], 24, D, half, 4.0); w.turned(out, [[0.80, -0.7], [0.0, -0.7]], 24, Color(0.012, 0.012, 0.014), half, 4.0)
 	_hump_glass()
-	add_child(f.node(body_mat))
+	add_child(f.node(body_mat)); add_child(w.node(wm))
 	_leg(Vector3(0, -0.7, -6.8), -2.45, 0.30, 0.18, 0.18, Vector3.RIGHT, 1.65, Vector3(0, -0.1, -0.8))
 	for m in [-1.0, 1.0]: _leg(Vector3(4.6 * m, -0.7, 2.4), -2.35, 0.42, 0.30, 0.0, Vector3.BACK, -1.5 * m, Vector3(-1.0 * m, -0.1, 0), 0.9)
 	_lamp(Vector3(-26.4, 0.1, 6.8), Color(1, 0.05, 0.03), 1.0, "nav"); _lamp(Vector3(26.4, 0.1, 6.8), Color(0.05, 1, 0.25), 1.0, "nav")
@@ -484,6 +550,21 @@ func _hump_glass(): pass
 
 # ---- the seaplanes
 var discs := []                      # the blur of each turning propeller
+## The two kinds of blur, a jet engine's and a propeller's. They can be made without a plane: the menu prepares both for the graphics driver, whatever plane is chosen.
+static func fan_disc(k: float, tip: float) -> MeshInstance3D:
+	var g := Shape.new(); var rings := []
+	for q in [[0.19, 0.55], [0.40, 0.78], [0.55, 0.62], [tip, 0.70]]:
+		var row := []; for j in 32: row.append(Vector3(cos(TAU * j / 32), sin(TAU * j / 32), 0) * q[0] * k + Vector3(0, 0, -0.05 * k))
+		rings.append(row)
+	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(Color(0.39, 0.41, 0.44) * [0.94, 1.04, 1.0][i], 0.90), Vector3.FORWARD)
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.5
+	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
+static func prop_disc(R: float) -> MeshInstance3D:
+	var g := Shape.new(); var rim := []; var hub := []
+	for j in 40: var d := Vector3(cos(TAU * j / 40), sin(TAU * j / 40), 0) * R; rim.append(d); hub.append(d * 0.12)
+	g.grid([hub, rim], true, Color.WHITE)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.11, 0.16); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
 ## A propeller at `o` turning round z, with its blades, spinner and the blur they make.
 func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 	var h := Node3D.new(); h.position = o; var s := Shape.new(); var K := Color(0.03, 0.032, 0.036)
@@ -493,17 +574,14 @@ func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 			var c: Vector3 = v * q[2] + Vector3(0, 0, 0.05); var d: Vector3 = v * q[3] + Vector3(0, 0, 0.025)
 			for out in [-1.0, 1.0]: s.quad([u * R * q[0] - c, u * R * q[1] - d, u * R * q[1] + d, u * R * q[0] + c], q[4], Vector3(0, 0, out))
 	s.lathe(Vector3.ZERO, [[0.0, -0.32], [0.09, -0.24], [0.14, -0.10], [0.15, 0.08]], 16, spin_col); h.add_child(s.node(paint))
-	var g := Shape.new(); var n := 40; var rim := []; var hub := []
-	for j in n: rim.append(Vector3(cos(TAU * j / n), sin(TAU * j / n), 0) * R); hub.append(Vector3(cos(TAU * j / n), sin(TAU * j / n), 0) * R * 0.12)
-	g.grid([hub, rim], true, Color.WHITE)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.11, 0.16); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var dn := g.node(m); dn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dn.visible = false; h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
+	var dn := prop_disc(R); h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
 
 ## A nine-cylinder engine behind an open cowling, seen from the front.
 func _radial(st: Shape, o: Vector3, R: float, len: float, col: Color):
-	st.lathe(o, [[R * 0.80, 0.02], [R * 0.90, -0.05], [R * 0.97, 0.05], [R, 0.25], [R, len]], 28, col)
-	st.lathe(o, [[R * 0.80, 0.02], [R * 0.82, 0.30]], 28, Color(0.05, 0.05, 0.05), true); st.lathe(o, [[0.0, 0.34], [R * 0.84, 0.34]], 24, Color(0.02, 0.02, 0.02), true)
-	st.lathe(o, [[0.0, -0.16], [R * 0.20, -0.12], [R * 0.28, 0.10], [R * 0.30, 0.34]], 16, Color(0.22, 0.23, 0.24))
+	st.turned(o, [[R * 0.80, 0.02], [R * 0.90, -0.05], [R * 0.97, 0.05], [R, 0.25], [R, len]], 32, col)
+	st.turned(o, [[R * 0.82, 0.30], [R * 0.80, 0.02]], 32, Color(0.05, 0.05, 0.05)); st.turned(o, [[0.0, 0.30], [R * 0.82, 0.30]], 32, Color(0.02, 0.02, 0.02))
+	st.turned(o, [[R, len], [0.0, len]], 32, col)          # the firewall, painted like the cowl: the skin behind is not drawn for the pilot, who sees it
+	st.turned(o, [[0.0, -0.16], [R * 0.20, -0.12], [R * 0.28, 0.10], [R * 0.30, 0.30]], 16, Color(0.22, 0.23, 0.24))
 	for j in 9: var a := TAU * j / 9.0; var u := Vector3(sin(a), cos(a), 0); st.rod(o + u * R * 0.28 + Vector3(0, 0, 0.18), o + u * R * 0.78 + Vector3(0, 0, 0.18), R * 0.11, 8, Color(0.20, 0.19, 0.18))
 
 func _colours(m: ShaderMaterial, top: Color, belly: Color, stripe: Color, tail: Color):
@@ -606,7 +684,7 @@ func _b747():
 		for x in [6.0, 9.6, 15.0, 19.0]:
 			var q := Shape.at(wg, x); st.loft([[q[1] + q[2] * 0.5, q[3] - 0.5, 0.0, 0.0, 2.0], [q[1] + q[2] * 0.72, q[3] - 0.62, 0.24, 0.36, 2.0], [q[1] + q[2] * 0.95, q[3] - 0.5, 0.18, 0.26, 2.0], [q[1] + q[2] * 1.16, q[3] - 0.4, 0.0, 0.0, 2.0]], 8, G, 2, x * m)
 		for e in [[11.7, -2.45, -5.6, -0.95], [20.8, -1.40, 1.6, 0.25]]:
-			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.28, W)
+			_turbofan(st, Vector3(e[0] * m, e[1], e[2]), 1.28, W, "short")
 			st.loft([[e[2] - 2.0, e[1] + 1.35, 0.0, 0.1, 2.0], [e[2], e[1] + 1.45, 0.24, 0.55, 2.6], [e[2] + 3.0, e[3] - 0.45, 0.26, 0.7, 2.6], [e[2] + 5.6, e[3] - 0.45, 0.16, 0.4, 2.4], [e[2] + 7.4, e[3] - 0.4, 0.0, 0.1, 2.0]], 10, W, 2, e[0] * m)
 		var ht := [[0.0, 24.8, 9.0, 1.5, 0.09], [11.0, 33.4, 2.7, 2.9, 0.08]]
 		st.wing(ht, 0.5, 11.0, 0.0, 0.70, m, G); st.wing(ht, 0.5, 1.9, 0.70, 1.0, m, G); _hinge(ht, 1.9, 10.8, 0.70, m, G, "elevator", paint)
@@ -633,10 +711,13 @@ func _sr71():
 		f.wing(wg, 0.0, 8.45, 0.0, 0.86, m, K); f.wing(wg, 0.0, 1.3, 0.86, 1.0, m, K); f.wing(wg, 4.4, 6.6, 0.86, 1.0, m, K); f.wing(wg, 8.2, 8.45, 0.86, 1.0, m, K)
 		_hinge(wg, 1.3, 4.4, 0.86, m, K, "elevon", body_mat); _hinge(wg, 6.6, 8.2, 0.86, m, K, "elevon", body_mat)
 		var o := Vector3(5.45 * m, 0.0, -4.6)
-		f.lathe(o, [[0.78, 0.0], [0.80, 0.06], [0.87, 0.7], [0.94, 3.2], [0.94, 9.0], [0.86, 11.6], [0.72, 13.0]], 28, K)
-		f.lathe(o, [[0.78, 0.0], [0.75, 0.06], [0.70, 0.9], [0.60, 1.6]], 28, Color(0.03, 0.03, 0.03), true)
-		f.lathe(o, [[0.0, -2.1], [0.20, -1.2], [0.40, -0.2], [0.50, 0.5], [0.46, 1.6]], 20, K)        # intake spike
-		f.lathe(o, [[0.72, 13.0], [0.62, 12.2], [0.52, 11.0], [0.0, 10.9]], 24, Color(0.05, 0.045, 0.04), true)
+		f.turned(o, [[0.78, 0.0], [0.80, 0.06], [0.87, 0.7], [0.94, 3.2], [0.94, 9.0], [0.86, 11.6], [0.72, 13.0]], 30, K)
+		f.turned(o, [[0.60, 1.6], [0.70, 0.9], [0.75, 0.06], [0.78, 0.0]], 30, Color(0.03, 0.03, 0.03))
+		f.turned(o, [[0.0, 1.6], [0.60, 1.6]], 30, Color(0.012, 0.012, 0.012))
+		f.turned(o, [[0.0, -2.1], [0.20, -1.2], [0.40, -0.2], [0.50, 0.5], [0.46, 1.6]], 22, K)        # intake spike
+		f.turned(o, [[0.72, 13.0], [0.66, 13.0]], 30, Color(0.10, 0.09, 0.08))
+		f.turned(o, [[0.66, 13.0], [0.60, 12.2], [0.52, 11.0]], 30, Color(0.05, 0.045, 0.04))
+		f.turned(o, [[0.52, 11.0], [0.0, 11.0]], 30, Color(0.015, 0.012, 0.01)); f.turned(o, [[0.18, 11.0], [0.0, 11.6]], 14, Color(0.08, 0.07, 0.06))
 		_flame(o + Vector3(0, 0, 12.7), 1.65); _bit(o.x, 0.0, o.z - 2.2, o.z + 13.2, 0.98, 0.98, 1.0)
 		# fins stand on the engines and lean inwards; they turn as one piece
 		var fin := [[0.72, 3.2, 5.6, -0.02, 0.035], [1.1, 3.7, 5.1, -0.12, 0.04], [3.55, 6.6, 2.5, -0.78, 0.035]]
@@ -674,9 +755,20 @@ func _conc():
 		_hinge(wg, 1.5, 3.3, 0.88, m, W, "elevon", wm); _hinge(wg, 7.2, 9.7, 0.88, m, W, "elevon", wm); _hinge(wg, 9.7, 12.2, 0.88, m, W, "elevon", wm)
 		var G := Color(0.40, 0.41, 0.42); var D := Color(0.02, 0.02, 0.022)
 		f.loft([[1.2, -1.86, 1.80, 0.64, 9.0], [2.0, -1.86, 1.84, 0.68, 9.0], [7.0, -1.80, 1.84, 0.70, 8.0], [12.4, -1.72, 1.80, 0.72, 6.0], [13.6, -1.70, 1.72, 0.70, 5.0]], 40, G, 3, 5.2 * m); _bit(5.2 * m, -1.86, 1.0, 15.4, 1.9, 0.8, -1.2)
+		# two intakes side by side in one square box: lips, dark ducts with a wall at the end, the divider and the slanting ramps
+		var pod := Vector3(5.2 * m, -1.86, 1.2); var half := Vector2(1.80, 0.64)
+		f.turned(pod, [[0.93, 2.0], [0.95, 0.0]], 40, D, half, 9.0); f.turned(pod, [[0.95, 0.0], [1.0, 0.0]], 40, Color(0.62, 0.63, 0.65), half, 9.0); f.turned(pod, [[0.0, 2.0], [0.93, 2.0]], 40, Color(0.012, 0.012, 0.014), half, 9.0)
+		f.box(Transform3D(Basis(), Vector3(5.2 * m, -1.86, 2.1)), Vector3(0.08, 1.20, 1.76), G)
+		for x in [4.34, 6.06]:
+			var p := [Vector3((x - 0.80) * m, -1.29, 1.22), Vector3((x + 0.80) * m, -1.29, 1.22), Vector3((x + 0.80) * m, -1.72, 3.1), Vector3((x - 0.80) * m, -1.72, 3.1)]
+			f.quad(p, Color(0.15, 0.15, 0.16), Vector3.DOWN)
+		# behind: the wall the two round nozzles come out of
+		f.turned(Vector3(5.2 * m, -1.70, 13.57), [[0.0, 0.0], [1.0, 0.0], [1.0, 0.012], [0.0, 0.012]], 40, Color(0.08, 0.075, 0.07), Vector2(1.74, 0.72), 5.0)          # a thin slab: its rim stands out
 		for x in [4.3, 6.1]:
-			f.box(Transform3D(Basis(), Vector3(x * m, -1.86, 1.28)), Vector3(1.56, 1.08, 0.10), D); f.quad([Vector3((x - 0.78) * m, -1.50, 1.1), Vector3((x + 0.78) * m, -1.50, 1.1), Vector3((x + 0.78) * m, -2.05, 4.0), Vector3((x - 0.78) * m, -2.05, 4.0)], Color(0.15, 0.15, 0.16), Vector3.FORWARD)
-			var o := Vector3(x * m, -1.70, 0.0); f.lathe(o, [[0.70, 13.4], [0.69, 14.2], [0.60, 15.2]], 22, Color(0.20, 0.18, 0.16)); f.lathe(o, [[0.60, 15.2], [0.56, 14.4], [0.48, 13.6], [0.0, 13.5]], 22, Color(0.035, 0.03, 0.028), true); _flame(o + Vector3(0, 0, 14.9), 1.35)
+			var o := Vector3(x * m, -1.70, 0.0)
+			f.turned(o, [[0.0, 13.4], [0.70, 13.4]], 26, Color(0.20, 0.18, 0.16))
+			f.turned(o, [[0.70, 13.4], [0.69, 14.2], [0.60, 15.2], [0.55, 15.2]], 26, Color(0.20, 0.18, 0.16)); f.turned(o, [[0.55, 15.2], [0.52, 14.4], [0.48, 13.6]], 26, Color(0.035, 0.03, 0.028))
+			f.turned(o, [[0.48, 13.6], [0.48, 13.65], [0.0, 13.65]], 26, Color(0.015, 0.012, 0.01)); f.turned(o, [[0.16, 13.65], [0.0, 14.2]], 14, Color(0.08, 0.07, 0.06)); _flame(o + Vector3(0, 0, 14.9), 1.35)
 	var B := Color(0.012, 0.19, 0.205)          # our own deep green tail
 	var fin := [[1.0, 5.0, 17.6, 0.0, 0.02], [1.7, 8.2, 14.0, 0.0, 0.035], [3.4, 12.2, 9.4, 0.0, 0.04], [6.9, 18.4, 2.9, 0.0, 0.04]]
 	f.wing(fin, 1.0, 6.9, 0.0, 0.76, 1.0, B, true); f.wing(fin, 1.0, 1.9, 0.76, 1.0, 1.0, B, true); f.wing(fin, 6.7, 6.9, 0.76, 1.0, 1.0, B, true)
@@ -798,7 +890,9 @@ func _spin_fans(f: FlightModel, dt: float):
 		var e := 0
 		for j in f.s.engines.size():
 			if absf(f.s.engines[j] - fans[i].position.x) < absf(f.s.engines[e] - fans[i].position.x): e = j
-		if i < discs.size(): discs[i].visible = f.en1[e] * f.spin[e] > 0.12
+		if i < discs.size():
+			discs[i].visible = f.en1[e] * f.spin[e] > 0.12
+			if discs[i].has_meta("blades"): discs[i].get_meta("blades").visible = not discs[i].visible
 		fans[i].rotate_z(((4.0 + f.en1[e] * 42.0) * f.spin[e] + f.V * 0.03) * dt)
 
 func pose(f: FlightModel, dt: float, night: bool):

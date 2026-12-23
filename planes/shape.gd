@@ -86,6 +86,35 @@ func lathe(o: Vector3, prof: Array, seg: int, col: Color, inward := false):
 		for i in range(k, n.size()): n[i] = -n[i]
 		for i in range(i0, ix.size(), 3): var t := ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t
 
+## Like lathe, but which side is seen is stated, not guessed: it lies on the right hand of someone walking the profile with z going right.
+## So a walk from front to back shows the outside and one from back to front the inside; a disc walked outwards from the middle
+## is seen from the front, walked in towards the middle from behind. Each triangle is wound that way, so flat discs are never inside out.
+## sc: half width and half height for r = 1, sq: squareness as in loft. A third number in a profile point flattens the bottom by that share.
+func turned(o: Vector3, prof: Array, seg: int, col: Color, sc := Vector2.ONE, sq := 2.0):
+	var k := v.size(); var R := prof.size(); var e := 2.0 / sq
+	var flat := func(i: int, a: int) -> Vector3:      # the normal of the band from point a to the next, at column i
+		var t := TAU * i / seg; var d := Vector2(prof[a + 1][0] - prof[a][0], prof[a + 1][1] - prof[a][1])
+		return Vector3(cos(t) * d.y / sc.x, sin(t) * d.y / sc.y, -d.x).normalized()
+	for i in R:
+		var f: float = prof[i][2] if prof[i].size() > 2 else 0.0
+		for j in seg:
+			var t := TAU * j / seg; var cs := cos(t); var sn := sin(t)
+			var y: float = signf(sn) * pow(absf(sn), e) * prof[i][0] * sc.y; if sn < 0.0: y *= 1.0 - f
+			v.append(o + Vector3(signf(cs) * pow(absf(cs), e) * prof[i][0] * sc.x, y, prof[i][1]) - off)
+			var m := Vector3.ZERO
+			if i > 0: m += flat.call(j, i - 1)
+			if i < R - 1: var q: Vector3 = flat.call(j, i); m = q if m == Vector3.ZERO or m.dot(q) < 0.5 else m + q
+			n.append(m.normalized()); c.append(col); if detail: e1.append(Vector2.ZERO); e2.append(Vector2.ZERO)
+	for i in R - 1:
+		for j in seg:
+			var j1 := (j + 1) % seg; var m: Vector3 = (flat.call(j, i) as Vector3) + (flat.call(j1, i) as Vector3)
+			var a := k + i * seg + j; var b := k + i * seg + j1
+			for t in [[a, b, a + seg], [b, b + seg, a + seg]]:
+				var g := (v[t[1]] - v[t[0]]).cross(v[t[2]] - v[t[0]])
+				if g.length_squared() < 1e-14: continue
+				if g.dot(m) > 0.0: ix.append_array([t[0], t[2], t[1]])
+				else: ix.append_array([t[0], t[1], t[2]])
+
 func box(t: Transform3D, size: Vector3, col: Color):
 	var h := size * 0.5
 	for ax in 3:

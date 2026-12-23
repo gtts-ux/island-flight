@@ -44,19 +44,20 @@ func _ready():
 	elif a[0] == "--pit": await pit_pics(a[1], a[2])
 	elif a[0] == "--menu1": await menu1(a[1], a[2])
 	elif a[0] == "--cabin": await cabin(a[1], a[2] if a.size() > 2 else "b737", a[3] if a.size() > 3 else "Midday")
-	elif a[0] == "--back": await back(a[1])
+	elif a[0] == "--back": await back(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--night": await night(a[1])
 	elif a[0] == "--boom": await barrier(a[1])
 	elif a[0] == "--damage": await damage(a[1], a[2] if a.size() > 2 else "")
-	elif a[0] in ["--pit", "--ring", "--clicks", "--mouse", "--trip", "--fov"]:
+	elif a[0] in ["--pit", "--ring", "--readme", "--clicks", "--mouse", "--trip", "--fov"]:
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
 		if a[0] == "--pit": await t.pics(a[1])
 		elif a[0] == "--ring": await t.ring(a[1], a[2] if a.size() > 2 else "")
-		elif a[0] == "--clicks": await t.clicks()
+		elif a[0] == "--readme": await t.readme(a[1])
+		elif a[0] == "--clicks": await t.clicks(a[1] if a.size() > 1 else "", a[2] if a.size() > 2 else "")
 		elif a[0] == "--fov": await t.fovs(a[1])
 		elif a[0] == "--trip": await t.trip()
 		else: await t.mouse()
-		if not a[0] in ["--pit", "--ring"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
+		if not a[0] in ["--pit", "--ring", "--readme"]: print("FAILED %d" % t.bad if t.bad else "ALL PASSED")
 	elif a[0] == "--race": await race(a[1], int(a[2]), int(a[3]))
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
 	elif a[0] == "--steps": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.steps(a[1])
@@ -495,11 +496,15 @@ func cabin_holes(only: Array = []):
 		main._drop()
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Looking back at your own plane
-func back(dir: String):
-	for k in ["f16", "sr71"]:
-		for v in [["fwd", 0.0, 0.0], ["side", 1.5, -0.1], ["l", 2.3, 0.0], ["r", -2.3, 0.0], ["bl", 2.9, 0.1], ["br", -2.9, 0.1], ["up", -2.5, 0.6], ["down", 1.9, -0.6]]:
-			if v[0] == "fwd": Settings.d.plane = k; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 1; await wait(1.0)
-			main.look = Vector2(v[1], v[2]); main.look_idle = 0.0; await wait(0.4); await snap("%s/b_%s_%s.jpg" % [dir, k, v[0]])
+func back(dir: String, only := ""):
+	for k in ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]:
+		if only != "" and k != only: continue
+		Settings.d.plane = k; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 1; main.hud.visible = false; await wait(1.5); var sheet: Image = null; var n := 0; var w := 0; var hh := 0
+		for v in [[0.0, 0.0], [1.5, -0.1], [2.3, 0.0], [2.9, 0.1], [-1.5, -0.1], [-2.3, 0.0], [-2.9, 0.1], [-2.5, 0.6], [1.9, -0.6]]:
+			main.look = Vector2(v[0], v[1]); main.look_idle = 0.0; await wait(0.6); main.look_idle = 0.0; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.resize(im.get_width() / 2, im.get_height() / 2)
+			if sheet == null: w = im.get_width(); hh = im.get_height(); sheet = Image.create(w * 3, hh * 3, false, im.get_format())
+			sheet.blit_rect(im, Rect2i(0, 0, w, hh), Vector2i(n % 3 * w, n / 3 * hh)); n += 1
+		sheet.save_jpg("%s/back_%s.jpg" % [dir, k], 0.85); print("saved back_%s" % k)
 ## Frame time at night in the 747, lights on and off, and while walking
 func ms(nm: String):
 	await wait(1.5); var a := Time.get_ticks_usec(); for k in 150: await get_tree().process_frame
