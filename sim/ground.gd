@@ -86,6 +86,8 @@ var state := ""                  # at the gate: "board", "leave", "push", "" oth
 var gt := 0.0                    # seconds in this state
 var push := PackedVector2Array(); var push_s := 0.0; var push_v := 0.0; var push_len := 0.0
 var spot := Vector2.ZERO; var nose := Vector2(0, -1); var door := Vector3.ZERO; var bridge := Vector3.ZERO; var tunnel := 0.0          # our plane at the gate, the walkway to its door and how far that is out
+var others: Traffic = null          # the other planes, so that the tug does not push us into one
+var hold_s := -1.0; var waited := false          # how far the tug goes before it has to look down the taxiway; -1: nowhere to look
 var tug: Unit; var gate_units: Array[Unit] = []; var told := 0.0; var landed := false; var flew := false
 var rng := RandomNumberGenerator.new()
 
@@ -477,25 +479,41 @@ func _hub():
 		shuttle(u, [h, Vector2(h.x, R), Vector2(s[1], R), Vector2(s[1], s[2]), Vector2(s[3], s[2]), Vector2(s[3], s[4])], 40.0, 15.0, 12.0 + 31.0 * n)
 		var toward := signf(s[3] - p.x)          # which way the nose is
 		var beside: float = s[3] + toward * (9.0 if n < 2 else -7.0)
-		if n < 2: queue([Vector3(s[3] + toward * 1.6, 0, s[4] + 3.0), Vector3(beside, 0, p.y + 10.6), Vector3(beside, 4.4 if n == 0 else 3.2, p.y + 3.8)], 12, u, "plane", 0)
+		if n < 2: queue([Vector3(s[3] + toward * 1.6, 0, s[4] + 3.0), Vector3(beside, 0, p.y + 10.6), Vector3(beside, 4.4 if n == 0 else 3.2, p.y + 3.8)], 8, u, "plane", 0)
 		var st := add("stairs" if n < 2 else "belt", Vector2(beside, p.y + (6.8 if n < 2 else 7.6)), Vector2(0, -1), WHITE if n < 2 else YELLOW, 0); st.tall = 4.4 if n == 0 else 3.2
 		man(Vector2(s[3] + toward * 4.0, p.y + 7.0), true, 0); man(Vector2(s[3] - toward * 3.0, p.y + 11.0), true, 1)
+	# the stands around our gate: stairs, loader, fuel, baggage and passengers, all at once. [where the plane stands, which way its nose is]
+	var busy := [[Vector2(-162, -500), 1.0], [Vector2(-162, -575), 1.0], [Vector2(-318, -575), -1.0], [Vector2(-78, -650), -1.0], [Vector2(-402, -650), 1.0]]
+	for n in busy.size():
+		var p: Vector2 = busy[n][0]; var t: float = busy[n][1]; var lv := 0 if n < 3 else 1
+		var at := func(ahead: float, out: float) -> Vector2: return p + Vector2(t * ahead, out)
+		var st := add("stairs", at.call(13.0, -6.8), Vector2(0, 1), WHITE, lv); st.tall = 3.0
+		add("belt", at.call(10.0, 6.8), Vector2(0, -1), YELLOW, lv)
+		if n % 2 == 0:
+			add("tanker", at.call(-3.0, -13.5), Vector2(t, 0), WHITE, lv)
+			queue([Vector3(p.x + t * 27.0, 0, p.y - 9.0), Vector3(p.x + t * 13.0, 0, p.y - 12.0), Vector3(p.x + t * 13.0, 3.0, p.y - 3.8)], 6, null, "", lv)
+		if n < 3:
+			add("tractor", at.call(12.0, 12.0), Vector2(t, 0), YELLOW, lv)
+			for k in 2: add("cart", at.call(8.9 - 3.1 * k, 12.0), Vector2(t, 0), [WHITE, Color(0.2, 0.35, 0.6)][k], lv)
+		walker(at.call(10.0, 10.5), at.call(2.0, 9.0), true, lv); man(at.call(16.0, -10.0), true, lv)
 	# baggage trains: out from the hall, to the planes, and back
 	for n in 3:
 		var a: float = [-240.0, 250.0, -480.0][n] + 2.2; var t := add("tractor", Vector2(a, T), Vector2(0, 1), YELLOW, 0 if n < 2 else 2)
 		round_trip(t, [Vector2(a, T), Vector2(a, -436), Vector2(a - 4.4, -436), Vector2(a - 4.4, T)], 20.0 + 37.0 * n, {0: [14.0, ""], 1: [18.0, "plane"]}); train(t, 3)
-	var loop := [Vector2(-700, R), Vector2(700, R), Vector2(700, R + 0.1), Vector2(-700, R + 0.1)]
+	# along the terminal front, and a second road nearer the taxiway: buses and baggage where our plane comes by
+	var loop := [Vector2(-700, R), Vector2(400, R), Vector2(400, R + 0.1), Vector2(-700, R + 0.1)]
 	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), WHITE), loop, 10.0)
-	round_trip(add("bus", Vector2.ZERO, Vector2(1, 0), Color(0.75, 0.55, 0.1), 1), loop, 75.0, {1: [12.0, ""]})
-	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), BLUE, 2), loop, 150.0)
-	# standing about: beside the hall, between the piers, and out on the sides
-	for k in 4:
-		var u: float = [-205.0, -55.0, 190.0, 300.0][k]
-		add(["tug", "stairs", "belt", "tug"][k], Vector2(u, T), Vector2(0, 1), [YELLOW, WHITE, YELLOW, WHITE][k], 0 if k < 2 else 1)
-		add("cart", Vector2(u + 6.0, T), Vector2(0, 1), WHITE, 1); man(Vector2(u - 4.0, T + 3.0))
-		walker(Vector2(u - 30.0, -727.0), Vector2(u + 30.0, -727.0), k % 2 == 0, 0 if k < 2 else 1)
-	for k in 5: add(["car", "tug", "tanker", "car", "stairs"][k], Vector2(560.0 + 16.0 * k, -700), Vector2(0, 1), [YELLOW, YELLOW, WHITE, WHITE, WHITE][k], 1)
-	for k in 8: walker(Vector2(-440.0 + 125.0 * k, -431.0), Vector2(-420.0 + 125.0 * k, -427.0), true, 0 if k < 4 else 2)
+	round_trip(add("bus", Vector2.ZERO, Vector2(1, 0), Color(0.75, 0.55, 0.1)), loop, 75.0, {1: [12.0, ""]})
+	var t1 := add("tractor", Vector2.ZERO, Vector2(1, 0), YELLOW); round_trip(t1, loop, 190.0); train(t1, 3)
+	var near_way := [Vector2(-640, -262), Vector2(240, -262), Vector2(240, -278), Vector2(-640, -278)]
+	round_trip(add("bus", Vector2.ZERO, Vector2(1, 0), Color(0.2, 0.4, 0.55)), near_way, 55.0)
+	var t2 := add("tractor", Vector2.ZERO, Vector2(1, 0), YELLOW); round_trip(t2, near_way, 130.0); train(t2, 3)
+	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), BLUE, 2), near_way, 185.0)
+	# people beside the hall
+	for k in 2:
+		var u: float = [-205.0, -55.0][k]
+		walker(Vector2(u - 30.0, -727.0), Vector2(u + 30.0, -727.0), k % 2 == 0, k)
+	for k in 4: walker(Vector2(-440.0 + 125.0 * k, -431.0), Vector2(-420.0 + 125.0 * k, -427.0), true, 0 if k < 2 else 2)
 	_station([-652.0, -640.0, -628.0], -743.0)
 
 func _camp():
@@ -528,6 +546,9 @@ func _begin_gate():
 		var to: Vector2 = [at.call(n * 0.35 + 3.0, wide + 8.0), at.call(n * 0.35 - 2.0, wide + 2.0), at.call(n + 2.0, 3.0), at.call(-8.0, f.s.b * 0.5 - 4.0), at.call(n + 5.0, -5.0), at.call(n * 0.2, -wide - 7.0)][k]
 		var m := walker(p, to); m.crew = true
 	push = push_way(i, plane); push_len = (push.size() - 1) * STEP; push_s = 0.0; push_v = 0.0
+	hold_s = -1.0; waited = false
+	if i != Map.BIG:          # the piers' push ends far from the taxiway
+		for j in push.size(): if push[j].y < -245.0: hold_s = j * STEP
 ## Where the tug takes the plane: straight back, then round, so that the nose ends up along the way out.
 static func push_way(at: int, id: String) -> PackedVector2Array:
 	var s := stand(at, id); var u: float = s[0]; var v: float = s[1]
@@ -552,7 +573,11 @@ func _gate_step(dt: float):
 		var left := push_len - push_s
 		var i0 := mini(int(push_s / STEP), push.size() - 2)
 		var bend := (push[i0 + 1] - push[i0]).angle_to(push[mini(i0 + 9, push.size() - 1)] - push[mini(i0 + 8, push.size() - 2)])
-		push_v = move_toward(push_v, minf(4.5 if absf(bend) > 0.03 else 9.0, 0.3 + left * 0.3), 1.2 * dt); push_s = minf(push_s + push_v * dt, push_len)
+		var want := minf(4.5 if absf(bend) > 0.03 else 9.0, 0.3 + left * 0.3)
+		if push_s <= hold_s + 0.5 and _passing():          # wait short of the taxiway; once on it, the others stop for us
+			want = minf(want, sqrt(maxf(hold_s - push_s, 0.0) * 1.6))          # no harder than it can brake
+			if not waited and hold_s - push_s < 25.0: waited = true; say("Wait: a plane is passing", 6.0)
+		push_v = move_toward(push_v, want, 1.2 * dt); push_s = minf(push_s + push_v * dt, push_len)
 	var k := push_s / STEP; var j := mini(int(k), push.size() - 2)
 	p = push[j].lerp(push[j + 1], minf(k - j, 1.0))
 	if push_s > 0.01:
@@ -567,6 +592,15 @@ func _gate_step(dt: float):
 			told = clock
 			say("The nose points at the terminal: press Ready for pushback and the tug takes you out" if state == "board" else "Wait for the tug", 4.0)
 	if state == "push" and push_s >= push_len - 0.05 and gt > 3.0: _release()
+## Is another plane on our piece of the taxiway, or coming to it before we are round the corner?
+func _passing() -> bool:
+	if others == null: return false
+	for p in others.all:
+		if not p.phase in ["taxi", "line up"]: continue
+		var at := local(p.pos); var du := at.x - spot.x
+		if absf(at.y + 180.0) > 45.0 or absf(du) > 900.0: continue          # far out too: at full speed it cannot stop for us
+		if du > -90.0 and du < 160.0 or p.v > 0.5 and du * turned(p.q * Vector3.FORWARD).x < 0.0: return true
+	return false
 ## Keeps the plane where the tug has it. Height, pitch and roll stay the physics' own.
 func _hold(p: Vector2, d: Vector2):
 	var w := world(p)
