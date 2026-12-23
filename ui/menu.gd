@@ -87,6 +87,17 @@ func _list(wide: float, room := 0.0, start: Row = null):
 		var sc := ScrollContainer.new(); sc.custom_minimum_size.y = room - rows[-1].custom_minimum_size.y; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; v.add_child(sc); into = VBoxContainer.new(); into.add_theme_constant_override("separation", 0); into.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(into)
 	for i in rows.size(): rows[i].first = i == 0; rows[i].last = i == rows.size() - 1; rows[i].gutter = 16.0 if into != v else 0.0; (v if i == rows.size() - 1 else into).add_child(rows[i])
 	rows[0].focus_neighbor_top = rows[0].get_path_to(rows[-1]); rows[-1].focus_neighbor_bottom = rows[-1].get_path_to(rows[0]); _go(start if start else rows[0])
+## The lines in two columns, low on the left. Left and right go across, and from the foot of the first it goes on at the top of the second.
+func _columns(wide: float, gap: float, start: Row):
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(gap)); holder.add_child(h); h.set_anchors_preset(PRESET_BOTTOM_LEFT); h.grow_vertical = GROW_DIRECTION_BEGIN; h.offset_left = Look.LEFT - Row.X; h.offset_bottom = -FOOT; h.offset_top = -FOOT
+	var n := rows.size(); var half := (n + 1) / 2
+	for c in 2:
+		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.custom_minimum_size.x = Row.X + wide; h.add_child(v)
+		for i in range(c * half, mini((c + 1) * half, n)): rows[i].first = i % half == 0; rows[i].last = i % half == half - 1 or i == n - 1; v.add_child(rows[i])
+	for i in n:
+		rows[i].side = rows[mini(i + half, n - 1) if i < half else i - half]
+		rows[i].focus_neighbor_top = rows[i].get_path_to(rows[posmod(i - 1, n)]); rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[(i + 1) % n])
+	_go(start if start else rows[0])
 func _go(b: Control): (func(): if is_instance_valid(b) and b.is_inside_tree(): b.grab_focus()).call_deferred()
 func _row(w: String) -> Row:
 	for r in rows: if r.word == w: return r
@@ -162,10 +173,10 @@ func _about(s: Dictionary) -> String:
 	var b: String = RegEx.create_from_string("^\\d+ tonnes, ").sub(s.blurb, ""); b = b.left(1).to_upper() + b.substr(1)
 	return "%s, %s t. %s" % [s.kind, "%.1f" % (s.mass / 1000.0) if s.mass < 9500.0 else str(roundi(s.mass / 1000.0)), b]
 func _planes():
-	var s: Dictionary = Specs.ALL[Settings.d.plane]; _head(s.title, s.kind); hint = "TO GO BACK"; _tell(Vector2(520, 0), 420, true); var on: Row
+	var s: Dictionary = Specs.ALL[Settings.d.plane]; _head(s.title, s.kind); hint = "TO GO BACK"; _tell(Vector2(860, 0), 400, true); var on: Row
 	for k in Specs.ALL:
 		var r := _add(Specs.ALL[k].short, func(): Settings.put("plane", k); came = "Plane"; preview.emit(); show_page.call_deferred("plan"), 21, 38.0); r.set_meta("id", k); if k == Settings.d.plane: on = r
-	_list(300, 0.0, on)
+	_columns(300, 30.0, on)
 func _tell_plane(k: String): var s: Dictionary = Specs.ALL[k]; title_.text = s.title; sub.text = s.kind; tell.text = _about(s); _fit()
 ## Where from and where to, on a chart: click a place to fly there.
 func _route():

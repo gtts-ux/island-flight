@@ -206,7 +206,7 @@ func warning() -> String: return alert()[1]
 func alert() -> Array:
 	if f == null: return ["", ""]
 	if f.stalled: return ["stall", "STALL: push the nose down"]
-	if f.contact > 0 or f.V < 30 or f.agl <= 0: return ["", ""]
+	if f.contact > 0 or f.V < minf(30.0, f.s.vref) or f.agl <= 0: return ["", ""]
 	var down := -f.vel.y; var n: int = f.s.flaps.size()
 	if down > 6.0 and f.agl / down < (6.0 if f.gear < 0.9 else 3.0) or hill_ahead(): return ["pull_up", "PULL UP"]
 	if down > 6.5 + f.agl * 0.035 and f.agl < 300: return ["sink_rate", "SINK RATE"]

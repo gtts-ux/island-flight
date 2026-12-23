@@ -196,7 +196,7 @@ const ALL := {
 		body = [Vector3(0, -0.1, -1.75), Vector3(0, 0.1, 4.0), Vector3(-3.55, 1.05, -0.2), Vector3(3.55, 1.05, -0.2), Vector3(-2.8, -0.55, 0.15), Vector3(2.8, -0.55, 0.15), Vector3(0, -0.62, 0.3), Vector3(0, 1.0, 3.8)],
 		nmax = 5.0, nmin = -1.5, dn = 1.5, gam = 28.0, bank = 58.0, pmax = 95.0, amax = 13.5, tail = 14.0, sink_ok = 4.0, fbw = false,
 		vr = 21.0, vref = 25.0, cruise = 44.0, chase = 9.5, eye = Vector3(0, 0.72, 0.98), start_flap = 0, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
-		ap = {far = 6500.0, bank = 0.6, climb = 0.07, up = 0.10, speed_first = true, dn = -0.08, alt = 1100.0, slow = 36.0, slow_d = 3000.0, base = 0.62},
+		ap = {far = 8500.0, bank = 0.6, climb = 0.07, up = 0.10, speed_first = true, dn = -0.12, alt = 1100.0, slow = 36.0, slow_d = 3000.0, base = 0.62},
 	},
 	"spit": {
 		title = "Supermarine Spitfire", sound = "merlin", short = "Spitfire", kind = "Old fighter", nocabin = true, blurb = "The British fighter of 1943: oval wings, one V12 engine of 1,600 horsepower. Light and quick on the stick.",
@@ -210,7 +210,7 @@ const ALL := {
 		body = [Vector3(0, 0.0, -3.4), Vector3(0, 0.25, 5.9), Vector3(-5.55, 0.12, 0.2), Vector3(5.55, 0.12, 0.2), Vector3(0, -0.72, 0.6), Vector3(0, 1.75, 5.5)],
 		nmax = 6.5, nmin = -2.5, dn = 2.2, gam = 45.0, bank = 62.0, pmax = 115.0, amax = 13.5, tail = 13.0, sink_ok = 4.4, fbw = false,
 		vr = 43.0, vref = 46.0, cruise = 115.0, chase = 14.5, eye = Vector3(0, 0.80, 1.22), start_flap = 0, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
-		ap = {far = 9000.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 74.0, slow_d = 6500.0, base = 0.42},
+		ap = {far = 9000.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 74.0, slow_d = 6500.0, base = 0.56, slip = true},
 	},
 	"p51": {
 		title = "P-51 Mustang", sound = "merlin", short = "Mustang", kind = "Old fighter", nocabin = true, blurb = "The American escort fighter of 1944: bare metal, a clear bubble to look out of, and faster than the Spitfire.",
@@ -224,7 +224,7 @@ const ALL := {
 		body = [Vector3(0, 0.05, -3.45), Vector3(0, 0.25, 6.2), Vector3(-5.6, -0.12, 0.25), Vector3(5.6, -0.12, 0.25), Vector3(0, -1.0, 1.6), Vector3(0, 1.85, 5.7)],
 		nmax = 6.5, nmin = -2.5, dn = 2.0, gam = 45.0, bank = 62.0, pmax = 105.0, amax = 13.5, tail = 13.0, sink_ok = 4.6, fbw = false,
 		vr = 47.0, vref = 50.0, cruise = 128.0, chase = 15.0, eye = Vector3(0, 0.82, 0.72), start_flap = 1, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
-		ap = {far = 9500.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 78.0, slow_d = 7000.0, base = 0.42},
+		ap = {far = 9500.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 78.0, slow_d = 7000.0, base = 0.54, slip = true},
 	},
 	# sweep: from this Mach number the wings fold back, and at the second they are all the way back.
 	"f14": {
@@ -236,7 +236,7 @@ const ALL := {
 		engines = [-1.45, 1.45], start_time = 11.0, thrust = 150000.0, ab = 98000.0, reverse = 0.0, spool = 0.5, thrust_y = 0.0, sweep = [0.52, 0.88],
 		flaps = [0.0, 1.0], flap_names = ["UP", "DOWN"], vfe = 135.0, vle = 145.0, vne = 400.0, gear_time = 4.0,
 		wheels = [Vector3(0, -2.62, -6.55), Vector3(-2.5, -2.62, 0.95), Vector3(2.5, -2.62, 0.95)], k = [1.9e5, 5.4e5, 5.4e5], steer = 0.7,
-		body = [Vector3(0, -0.15, -10.6), Vector3(0, 0.0, 7.0), Vector3(-9.7, 0.05, 3.1), Vector3(9.7, 0.05, 3.1), Vector3(0, -1.0, -3.5), Vector3(-1.45, -1.12, 1.0), Vector3(1.45, -1.12, 1.0), Vector3(-1.75, 2.3, 7.0), Vector3(1.75, 2.3, 7.0)],
+		body = [Vector3(0, -0.15, -10.6), Vector3(0, 0.0, 7.0), Vector3(-9.7, 0.05, 3.1), Vector3(9.7, 0.05, 3.1), Vector3(0, -1.0, -3.5), Vector3(-1.0, -1.12, 1.0), Vector3(1.0, -1.12, 1.0), Vector3(-1.75, 2.3, 7.0), Vector3(1.75, 2.3, 7.0)],
 		nmax = 7.0, nmin = -2.5, dn = 2.6, gam = 60.0, bank = 66.0, pmax = 120.0, amax = 18.0, tail = 11.0, sink_ok = 5.0, fbw = true,
 		vr = 70.0, vref = 70.0, cruise = 200.0, chase = 27.0, eye = Vector3(0, 1.08, -6.35), start_flap = 1, pit = "fighter", see = "all", wcap = 0.032, hud = true, hook = true,
 		ap = {far = 10500.0, bank = 0.8, climb = 0.15, up = 0.20, dn = -0.075, alt = 3200.0, slow = 120.0, slow_d = 9000.0},

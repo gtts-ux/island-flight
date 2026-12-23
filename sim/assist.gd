@@ -38,6 +38,9 @@ func update(f: FlightModel, pitch: float, roll: float, yaw: float, dt: float):
 		_pitch(f, qS, (qc - f.w.x) * (8.0 if f.on_water else 3.0) + lift_off)
 		_roll(f, qS, (-bank * 1.5 - (-f.w.z)) * 3.0)
 		f.dr = clampf(f.steer, -1, 1)
+		if s.wheels[0].z > 0.0 and f.V > s.vr * 0.4:          # with the tail wheel up only the rudder keeps it straight: no turn so tight, and no slide so wide, that it falls over
+			var skid: float = (f.q.inverse() * f.vel).x / f.V
+			f.dr = clampf(f.dr + signf(f.w.y) * maxf(absf(f.w.y) - 0.15 * f.G / f.V, 0.0) * 20.0 + signf(skid) * maxf(absf(skid) - 0.05, 0.0) * 12.0, -1, 1)
 		gamma_cmd = gam; was_ground = true
 		return
 	if was_ground: gamma_cmd = maxf(gam, 0.0); was_ground = false

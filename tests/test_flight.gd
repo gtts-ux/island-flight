@@ -240,7 +240,7 @@ func _ice():
 			f.place(Map.to_world(I, Map.aim(I) - 6450, 0, 6450 * tan(Map.glide(I)) - s.wheels[1].y), Map.ISLANDS[I].hdg, s.vref * 1.12); f.flap_i = s.flaps.size() - 1; f.flap = 1.0; f.throttle = 0.5; f.n1 = 0.5; f.air_time = 9.0; a.was_ground = false; a.gamma_cmd = f.gamma()
 			f.hook = s.has("hook"); f.hook_k = float(f.hook)
 			var p := Autopilot.new(f, a, Map, I); p.anywhere = true; var t := 0.0; var td := 1e9; var wide := 0.0
-			while t < 240.0 and f.crashed == "" and f.wreck == "" and p.phase != "done":
+			while t < 240.0 * maxf(1.0, 45.0 / s.vref) and f.crashed == "" and f.wreck == "" and p.phase != "done":          # the triplane needs longer for the way in
 				p.update(DT); f.step(DT); t += DT
 				if f.contact > 0: td = minf(td, p.loc().x); wide = maxf(wide, absf(p.loc().y))
 			out.append([f.crashed == "" and f.wreck == "" and p.phase == "done" and p.loc().x < 800.0 and wide < 24.0, td, p.loc().x, wide, f.crashed + f.wreck, f.last_sink])
@@ -481,7 +481,7 @@ func _damage():
 			res = _hold(f, a, 25.0, vref * 1.5)
 			ok(f.crashed != "" or f.pos.y < y0 - 300.0, "%s: with both wings gone it falls (%.0f m up from %.0f)" % [m, f.pos.y, y0])
 			# nose into the water
-			r = _hurt(id, easy, 80.0, vref * 1.3); f = r[0]; a = r[1]; f.q = Quaternion(Vector3.UP, -PI / 2) * Quaternion(Vector3.RIGHT, -deg_to_rad(15.0)); f.vel = f.q * Vector3(0, 0, -vref * 1.3)
+			r = _hurt(id, easy, minf(80.0, vref * 1.6), vref * 1.3); f = r[0]; a = r[1]; f.q = Quaternion(Vector3.UP, -PI / 2) * Quaternion(Vector3.RIGHT, -deg_to_rad(15.0)); f.vel = f.q * Vector3(0, 0, -vref * 1.3)
 			t = 0.0
 			while t < 8.0 and f.crashed == "": f.step(DT); t += DT
 			ok(f.crashed != "" and f.wreck == "", "%s: nose first into the sea is a full crash: %s" % [m, f.crashed])
@@ -501,7 +501,8 @@ func _damage():
 			t = 0.0
 			while t < 5.0 and f.crashed == "": f.step(DT); t += DT
 			ok(f.crashed != "", "%s: a hard flat hit on the sea is a crash: %s" % [m, f.crashed])
-			# gear up on the runway
+			# gear up on the runway: not for wheels that never fold
+			if s.has("fixed_gear"): continue
 			f = FlightModel.new(s, Map.height, Map.on_pavement); a = Assist.new(); a.easy = easy
 			f.place(Map.to_world(0, -1500, 0, 18.0), 90, vref * 1.1); f.gear_down = false; f.gear = 0.0; f.air_time = 5.0; f.flap_i = s.flaps.size() - 1; f.flap = s.flaps[-1]; f.throttle = 0.4; f.n1 = 0.4
 			res = _hold(f, a, 40.0, vref * 1.1, -0.015, 10.0)

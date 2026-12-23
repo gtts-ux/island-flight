@@ -8,6 +8,7 @@ var turn := Callable()           # turn.call(1) is the next value, turn.call(-1)
 var act := Callable()            # what a click or Enter does; without it they take the next value
 var big := 32; var first := false; var last := false; var stars := -1; var slide: HSlider; var gutter := 0.0          # gutter: room for the scroll bar
 var glow := 0.0; var fresh := 1.0; var old := ""; var way := 1
+var side: Row                    # the line beside it in the other column: left and right go there
 const X := 50.0                  # the word begins here; left of it are the dot and the arrow
 
 func _init(w: String, size_ := 32, high := 73.0):
@@ -36,7 +37,8 @@ func _gui_input(e: InputEvent):
 	for k in [["ui_left", -1], ["ui_right", 1]]:
 		if e.is_action_pressed(k[0], true):
 			accept_event()
-			if slide: slide.value += slide.step * k[1] * (1.0 if slide.step >= 1.0 else 2.0)
+			if side: side.grab_focus()
+			elif slide: slide.value += slide.step * k[1] * (1.0 if slide.step >= 1.0 else 2.0)
 			else: step(k[1])
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and turn.is_valid(): accept_event(); step(-1)
 func _val() -> int: return big if big < 30 else 26

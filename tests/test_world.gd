@@ -27,7 +27,8 @@ func _air():
 func _skins():
 	var n := 6000; var dirs := []
 	for i in n: var y := 1.0 - 2.0 * (i + 0.5) / n; var r := sqrt(1.0 - y * y); var a := PI * (3.0 - sqrt(5.0)) * i; dirs.append(Vector3(cos(a) * r, y, sin(a) * r))
-	for run in Specs.ALL.keys() + ["conc droop"]:
+	var some := Array(OS.get_cmdline_user_args()).filter(func(x): return Specs.ALL.has(x))          # skins spit p51: only these
+	for run in (some if some.size() else Specs.ALL.keys() + ["conc droop"]):
 		var id: String = run.split(" ")[0]; var body := PlaneModel.new().build(id); var parts := []; var box := AABB()
 		if run.ends_with("droop"):      # Concorde's nose down, as for take-off and landing
 			for h in body.hinges:
@@ -81,7 +82,7 @@ func _gear():
 			while nd != body: xf = nd.transform * xf; nd = nd.get_parent()
 			parts.append([mi.mesh.generate_triangle_mesh(), xf.affine_inverse()])
 		var worst := 0.0; var where := ""
-		for l in body.legs:
+		for l in ([] if Specs.ALL[id].has("fixed_gear") else body.legs):          # wheels that never fold stand on struts outside
 			var top := Vector3.ZERO; var nd: Node = l[0]
 			while nd != body: top = nd.transform * top; nd = nd.get_parent()
 			var near := INF; var seen := {}

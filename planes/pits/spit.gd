@@ -66,7 +66,7 @@ const HIDE := Color(0.070, 0.035, 0.018, 0.7)
 func _sides_():
 	cap_h = 0.0085
 	# left: throttle and propeller lever on a quadrant, and the wheel that trims
-	var q := panel(Vector3(-0.372, -0.385, -0.225), -82); st.box(Transform3D(Basis(), Vector3(-0.390, -0.430, -0.225)), Vector3(0.066, 0.084, 0.250), BLK)
+	var q := panel(Vector3(-0.356, -0.425, -0.225), -82); st.box(Transform3D(Basis(), Vector3(-0.376, -0.470, -0.225)), Vector3(0.066, 0.084, 0.250), BLK)
 	var h := Shape.new(); h.box(Transform3D(Basis(), Vector3(0, 0, 0.042)), Vector3(0.006, 0.014, 0.084), STEEL); h.pillow(Transform3D(Basis(), Vector3(0.010, 0, 0.094)), Vector3(0.040, 0.030, 0.034), BROWN, 0.8); h.rod(Vector3(0.030, 0, 0.094), Vector3(0.034, 0, 0.094), 0.006, 10, RED)
 	put("throttle 0", "lever", q, 0.004, 0.030, {sh = h, a = [36, -36], slot = false, deep = -0.014}); plate(q, 0.004, 0.030, 0.010, 0.120, BLACK, 0.0016, 0.003); word(q, 0.0, -0.060, "THROTTLE", 0.0085)
 	st.rod(q * Vector3(-0.018, 0.020, -0.01), q * Vector3(-0.018, 0.050, 0.055), 0.004, 8, STEEL); st.pillow(Transform3D(q.basis, q * Vector3(-0.018, 0.053, 0.062)), Vector3(0.018, 0.022, 0.022), BLACK, 0.8)
