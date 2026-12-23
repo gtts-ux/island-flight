@@ -17,7 +17,7 @@ func _set_reach(v): reach = v; mat.set_shader_parameter("range_end", v); mat_off
 
 static var off: Shader
 func setup(i: int):
-	idx = i
+	idx = i; add_to_group("forest")
 	dens = FileAccess.get_file_as_bytes("res://baked/%s_forest.bin" % Map.ISLANDS[i].id)
 	mat.shader = load("res://world/tree.gdshader"); mat.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	if off == null: off = Shader.new(); off.code = mat.shader.code.replace("render_mode ", "render_mode shadows_disabled, ")
@@ -64,9 +64,42 @@ func _palm(leaves := 9, cuts := 3) -> ArrayMesh:
 		for q in cuts: var m := b + q * 2; ix.append_array([m, m + 1, m + 2, m + 1, m + 3, m + 2, m, m + 2, m + 1, m + 1, m + 2, m + 3])
 	return _mesh(v, n, c, ix)
 
+# ---- a forest fire: trees that burn turn dark brown, burnt ones are black and smaller. Only the main thread knows about it: the planting
+# threads plant green trees as always, and they are painted when they are shown.
+var burnt: ForestFire = null
+var dirty := {}                  # tile -> true: its trees have to be painted again, one tile a frame
+func show_fire(f: ForestFire):
+	burnt = f; dirty.clear()
+	for k in tiles:          # all green again first
+		for n in tiles[k]:
+			if n.has_meta("green"): n.multimesh.buffer = n.get_meta("green"); n.remove_meta("green")
+## The fire has changed at these places of the world.
+func scorch(places: Array):
+	var o := Map.origin(idx)
+	for p in places:
+		for dx in [-12.0, 12.0]:
+			for dz in [-12.0, 12.0]: dirty[Vector2i(floori((p.x + dx - o.x) / T), floori((p.z + dz - o.y) / T))] = true
+func _paint_fire(n: MultiMeshInstance3D):
+	var green: PackedFloat32Array = n.get_meta("green") if n.has_meta("green") else n.multimesh.buffer
+	var buf := green.duplicate(); var any := false
+	for i in buf.size() / 16:
+		var j := i * 16; var l := burnt.tree_level(buf[j + 3], buf[j + 11])
+		if l == 0: continue
+		any = true; var k := 0.85 if l == 1 else 0.60; var tall := 0.9 if l == 1 else 0.62
+		for a in [0, 2, 8, 10]: buf[j + a] *= k
+		buf[j + 5] *= tall
+		var c := Color(0.085, 0.040, 0.012) if l == 1 else Color(0.018, 0.015, 0.012)
+		buf[j + 12] = c.r; buf[j + 13] = c.g; buf[j + 14] = c.b
+	if any: n.set_meta("green", green); n.multimesh.buffer = buf
+
 func update(cam: Vector3):
+	if burnt and not dirty.is_empty():
+		var k: Vector2i = dirty.keys()[0]; dirty.erase(k)
+		for n in tiles.get(k, []): _paint_fire(n)
 	if not jobs.is_empty() and WorkerThreadPool.is_task_completed(jobs[0][0]):
-		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); if tiles.has(j[2]): tiles[j[2]] = _show(j[1], j[2])
+		var j = jobs.pop_front(); WorkerThreadPool.wait_for_task_completion(j[0]); if tiles.has(j[2]):
+			tiles[j[2]] = _show(j[1], j[2])
+			if burnt: dirty[j[2]] = true
 	var o := Map.origin(idx); var cx := floori((cam.x - o.x) / T); var cz := floori((cam.z - o.y) / T)
 	var r := ceili(reach / T); var top := int(Map.size(idx) / T) - 1
 	if Vector2i(cx, cz) != gone:
