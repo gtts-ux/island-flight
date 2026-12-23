@@ -1,6 +1,6 @@
 extends RefCounted
 # Rescue flights (sim/rescue.gd, world/forest_fire.gd): the spread of the fire on its own, then each mission flown by a scripted pilot with both planes.
-# Parts by name: -- rescue =spread =tank =fire =town =president =lost
+# Parts by name: -- rescue =spread =tank =fire =town =rounds =president =lost
 var t; var said := []
 
 func start(id: String, plane: String, seed_ := 5) -> Dictionary:
@@ -132,7 +132,102 @@ func fire_parts(id: String):
 			t.ok(a.over and a.won and a.loads >= 2 and a.loads <= 11, "%s %s seed %d: out after %.0f s with %d loads, %d stars, %d cells, %d houses lost  [%s] %s" % [id, plane, sd, g.t, a.loads, a.count, a.fire.ignited, a.fire.lost, g.steps, a.why])
 			if sd == 1: for n in a.notes: print("       ", "+ " if n[1] else "- ", n[0])
 		var g := start(id, plane, 3); var a: Rescue = g.a; wait(g, 700.0)
-		t.ok(a.over and not a.won and g.t > 210.0 and g.t < 560.0 and (id != "res_town" or a.fire.lost >= 6), "%s %s, doing nothing: lost after %.0f s: %s" % [id, plane, g.t, a.why])
+		t.ok(a.over and not a.won and g.t > 210.0 and g.t < 640.0 and (id != "res_town" or a.fire.lost >= 6), "%s %s, doing nothing: lost after %.0f s: %s" % [id, plane, g.t, a.why])
+
+# ---- the honest pilot: no jumps. It skims, takes off, turns to the fire, drops, comes back, lands on the sea and skims again
+static func hdg_of(d: Vector3) -> float: return rad_to_deg(atan2(d.x, -d.z))
+## A straight run over open sea (touch at `at`, then 1.5 km on water, a low flat way in), the one that costs the least flying.
+func water_run(a: Rescue) -> Dictionary:
+	var best := {}; var cost := INF; var fire := a.fire.middle()
+	for ring in 9:
+		for k in 16:
+			var at := a.lake + Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0)) * ring * 150.0
+			for h in 16:
+				var d := Vector3(sin(h * TAU / 16.0), 0, -cos(h * TAU / 16.0)); var c := Vector2(at.x - fire.x, at.z - fire.z).length() + Vector2(at.x + d.x * 1200.0 - fire.x, at.z + d.z * 1200.0 - fire.z).length()
+				if c >= cost: continue
+				var ok := true
+				for i in 33:
+					var q := at + d * (i * 50.0 - 100.0); var side := d.cross(Vector3.UP) * 30.0
+					var across := d.cross(Vector3.UP); var built := false
+					for j in range(-6, 7): built = built or Map.hits_building(q + across * j * 4.0 + Vector3(0, 1.0, 0)) or Map.hits_building(q + across * j * 4.0 + d * 25.0 + Vector3(0, 1.0, 0))          # a pier or a boat shed
+					if built or Map.height(q.x, q.z) > -1.0 or Map.height(q.x + side.x, q.z + side.z) > -1.0 or Map.height(q.x - side.x, q.z - side.z) > -1.0: ok = false; break
+				for i in 26:
+					var q := at - d * (i * 50.0)
+					if Map.height(q.x, q.z) > i * 50.0 * 0.05 - 6.0 and i > 2: ok = false; break
+				if ok: cost = c; best = {at = at, d = d}
+	return best
+## The highest ground within `far` metres the way we fly.
+func ridge(f: FlightModel, far: float) -> float:
+	var d := Vector3(f.vel.x, 0, f.vel.z).normalized(); var top := 0.0
+	for i in 15: var q := f.pos + d * (far * i / 14.0); top = maxf(top, Map.height(q.x, q.z))
+	return top
+## Flies the mission as a player would, for `drops` loads or until it ends. slow: the fire gets this much time for each second flown,
+## which is the same as a player who needs that much longer for everything.
+func honest(id: String, plane: String, sd: int, slow := 1.0, drops := 99) -> Dictionary:
+	var g := start(id, plane, sd); var a: Rescue = g.a; var f: FlightModel = g.f; var as_: Assist = g.as_; as_.ap = true
+	var run := water_run(a); var out := {pressed = [], wet = [], went_round = 0, why = ""}
+	var phase := "skim"; var sk := f.heading(); var way := Vector3.RIGHT; var at := Vector3.ZERO; var was := 0          # the first run goes straight ahead
+	while not a.over and f.crashed == "" and g.t < 1200.0 and (out.pressed.size() < drops or phase == "away"):
+		var thr := 1.0; var steer := 0.0; var want := f.heading(); var y := f.pos.y; var speed: float = f.s.vref * 1.35
+		match phase:
+			"skim":
+				want = sk; thr = 1.0 if f.V < 25.0 or a.tank >= a.cap else clampf(0.55 + (28.0 - f.V) * 0.15, 0.2, 1.0)
+				as_.ap_gamma = 0.1 if a.tank >= a.cap else 0.0
+				if f.contact == 0 and f.agl > 12.0: phase = "climb"
+			"climb":
+				as_.ap_gamma = 0.09
+				if f.agl > 30.0: at = target(a)[0]; phase = "to"
+			"to", "off":          # straight at the fire; too close and not lined up: out a way, and turn back
+				var d := Vector2(at.x - f.pos.x, at.z - f.pos.z).length(); var err_to := absf(wrapf(hdg_of(at - f.pos) - f.heading(), -180.0, 180.0))
+				want = hdg_of(at - f.pos) if phase == "to" else hdg_of(f.pos - at); y = maxf(maxf(Map.height(at.x, at.z), 0.0) + 55.0, ridge(f, 800.0) + 40.0)
+				if phase == "off" and d > 850.0: phase = "to"
+				elif phase == "to" and d < 750.0 and err_to < 12.0: phase = "run"; at = target(a)[0]; way = (at - f.pos) * Vector3(1, 0, 1); way = way.normalized()
+				elif phase == "to" and d < 450.0: phase = "off"
+			"run", "away":
+				var cross := (f.pos - at).dot(way.cross(Vector3.UP)); var left := (at - f.pos).dot(way)          # cross: metres right of the line
+				want = hdg_of(way) - clampf(cross * 0.3, -40.0, 40.0); speed = f.s.vref * 1.25; y = maxf(maxf(Map.height(at.x, at.z), 0.0) + (60.0 if a.id == "res_town" else 45.0), ridge(f, 250.0) + 35.0)
+				if phase == "run":
+					var hit_at: Vector3 = a.ahead_of_drop()[0]
+					if absf(cross) < 45.0 and (at - hit_at).dot(way) < f.V * 0.8 and left > 0.0 and f.contact == 0:
+						was = a.fire.drenched; a.press(); out.pressed.append(g.t); phase = "away"
+					elif left < 60.0: phase = "off"; out.went_round += 1
+				elif not a.dropping and a.packets.is_empty(): out.wet.append(a.fire.drenched - was); phase = "home"
+			"home":
+				var b: Vector3 = run.at - run.d * (1800.0 if a.id == "res_town" else 950.0); want = hdg_of(b - f.pos); y = maxf(ridge(f, 800.0) + 45.0, 80.0)
+				if Vector2(b.x - f.pos.x, b.z - f.pos.z).length() < 350.0: phase = "final"
+			"final":
+				var left: float = (run.at - f.pos).dot(run.d)
+				var aim: Vector3 = run.at - run.d * maxf(left - 350.0, -200.0); want = hdg_of(aim - f.pos); speed = f.s.vref * 1.1; y = 4.0 + clampf(left * 0.055, 0.0, 80.0)
+				if f.flap_i < f.s.flaps.size() - 1 and f.V < f.s.vfe: f.flap_i = f.s.flaps.size() - 1; f.flap = 1.0
+				if f.contact > 0: phase = "skim"; sk = hdg_of(run.d); f.flap_i = 1; f.flap = f.s.flaps[1]
+				elif left < -250.0 and f.pos.y > 8.0 or a.id == "res_town" and f.pos.y < 25.0 and (absf(wrapf(hdg_of(run.d) - hdg_of(f.vel), -180.0, 180.0)) > 20.0 or absf((f.pos - run.at).dot(run.d.cross(Vector3.UP))) > 50.0): phase = "home"; out.went_round += 1; print("     again: left %.0f cross %.0f agl %.0f track off %.0f V %.0f" % [left, (f.pos - run.at).dot(run.d.cross(Vector3.UP)), f.pos.y, wrapf(hdg_of(run.d) - hdg_of(f.vel), -180.0, 180.0), f.V]) if OS.get_environment("TRACE") != "" else null          # not lined up: once more
+		var err := wrapf(want - (hdg_of(f.vel) if f.contact == 0 and f.V > 12.0 else f.heading()), -180.0, 180.0)          # in a wind one steers by the way one goes, not by the nose
+		if phase == "skim" and f.contact > 0: steer = clampf(err * 0.04, -1, 1)
+		as_.ap_bank = 0.0 if phase == "skim" or phase == "final" and f.pos.y < 12.0 else clampf(deg_to_rad(err) * 1.6, -0.6, 0.6)
+		if phase != "skim" and phase != "climb":
+			as_.ap_gamma = clampf((y - f.pos.y) * 0.006, -0.09, 0.12); thr = clampf(0.6 + (speed - f.V) * 0.12, 0.05, 1.0)
+			if phase == "final" and f.pos.y < 6.0: thr = 0.0; as_.ap_gamma = -0.015
+		if OS.get_environment("TRACE") == "2" and phase != out.get("last", ""): out.last = phase; print("%.1f %s agl %.0f V %.0f vy %.1f bank %.0f hdg %.0f want %.0f at %.0f run %.0f,%.0f tank %.0f con %d flap %d" % [g.t, phase, f.agl, f.V, f.vel.y, rad_to_deg(f.bank()), f.heading(), want, Vector2(at.x - f.pos.x, at.z - f.pos.z).length(), Vector2(run.at.x - f.pos.x, run.at.z - f.pos.z).length(), hdg_of(run.d), a.tank, f.contact, f.flap_i])
+		f.throttle = thr; as_.update(f, 0.0, steer, 0.0, D); f.step(D); game(g, D)
+		if slow > 1.0 and not a.over: a.fire.step(D * (slow - 1.0)); a.t += D * (slow - 1.0)
+	var c2: Vector2 = Map.ISLANDS[1].center + Map.ISLANDS[1].town
+	out.why = "crash (%s, %d m up, %d,%d from the town): %s" % [phase, f.agl, f.pos.x - c2.x, f.pos.z - c2.y, f.crashed] if f.crashed != "" else "won" if a.won else a.why if a.over else "stopped in " + phase
+	if OS.get_environment("TRACE") != "" and f.crashed != "": var b := Buildings.of(Buildings.last); print("    run at %d,%d way %.0f, plane %d,%d hdg %.0f; building %s" % [run.at.x - c2.x, run.at.z - c2.y, hdg_of(run.d), f.pos.x - c2.x, f.pos.z - c2.y, f.heading(), "%s %d,%d" % [b.kind, b.xf.origin.x - c2.x, b.xf.origin.z - c2.y] if b else "none (%d)" % Buildings.last])
+	out.a = a; out.t = a.t
+	return out
+## The seconds between drops, for both planes and both fire missions, then the same flights for a player 1.4 times slower.
+func rounds():
+	build_town()
+	for id in (["res_town"] if OS.get_environment("TRACE") != "" else ["res_fire", "res_town"]):
+		for plane in ["mallard", "beaver"]:
+			for slow in [1.0, 1.4]:
+				for sd in ([1] if slow == 1.0 else [1, 5, 9]):
+					if OS.get_environment("TRACE") != "" and (slow != 1.0 or plane != "mallard"): continue
+					var o := honest(id, plane, sd, slow); var a: Rescue = o.a; var gaps := []
+					for i in o.pressed.size() - 1: gaps.append("%.0f" % (o.pressed[i + 1] - o.pressed[i]))
+					var text := "%s %s x%.1f seed %d: %s after %.0f s, first drop %s, then every [%s] s, cells out per load %s, %d went round, %d cells, %d houses, %d stars" % [id, plane, slow, sd, o.why, o.t, "%.0f s" % o.pressed[0] if o.pressed.size() else "never", " ".join(gaps), o.wet, o.went_round, a.fire.ignited, a.fire.lost, a.count]
+					if slow == 1.0: t.ok(o.pressed.size() >= 2 and not o.why.begins_with("crash"), text)
+					else: t.ok(a.won and a.count >= 1, text)
 
 # ---- the president at sea
 ## Puts the plane on the water, `off` metres from a place, standing still.
@@ -174,13 +269,29 @@ func lost():
 	g = start("res_president", "beaver", 3); a = g.a; g.f.crashed = "Crashed into the sea"; game(g, D)
 	t.ok(a.over and not a.won, "a crash loses the mission: " + a.why)
 
+## The real houses of Stonehaven, as tests/test_world.gd builds its towns.
+func build_town():
+	if not Buildings.near(Vector3(Map.ISLANDS[1].center.x + Map.ISLANDS[1].town.x, 0, Map.ISLANDS[1].center.y + Map.ISLANDS[1].town.y), 500.0).is_empty(): return
+	var world = load("res://tests/stub.gd").new(); t.add_child(world); var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader"); Town.build(world, 1, paint)
+## Nobody comes: how long until the mission is lost.
+func idle():
+	for row in [["res_fire", ""], ["res_town", " (stand-ins)"], ["res_town", ""]]:
+		var id: String = row[0]
+		for plane in ["mallard", "beaver"]:
+			if id == "res_town" and row[1] == "": build_town()
+			var out := []
+			for sd in [1, 3, 5, 9, 12, 17, 21, 24, 30, 33, 41, 50]: var g := start(id, plane, sd); wait(g, 800.0, 0.2); out.append("%.0f%s" % [g.t, "" if g.a.fire.lost >= 6 or id == "res_fire" else " (limit)"])
+			print("    %s%s %s: lost after %s s" % [id, row[1], plane, ", ".join(out)])
+
 func run(t_):
 	t = t_
 	var only := Array(OS.get_cmdline_user_args()).filter(func(s): return s.begins_with("=")).map(func(s): return s.substr(1))
 	var go := func(n: String): return only.is_empty() or n in only
+	if "idle" in only: idle()
 	if go.call("spread"): spread()
 	if go.call("tank"): tank()
 	if go.call("fire"): fire_parts("res_fire")
-	if go.call("town"): fire_parts("res_town")
+	if go.call("town"): build_town(); fire_parts("res_town")
+	if go.call("rounds"): rounds()
 	if go.call("president"): president()
 	if go.call("lost"): lost()

@@ -2,12 +2,13 @@ class_name RescueView
 extends Node3D
 # What the rescue flights show: the water in the air, burnt ground and black trees, fire and smoke (through the game's Fires), and at sea the
 # president's half sunk 747, the yellow rafts, their orange smoke and a shark's fin. Sim/rescue.gd says what happens; this only shows it.
+const SLOTS := 2048; const PER := 32          # cells of burnt ground: room for so many, and so many at most are laid in one picture
 const DROPS := 1400; const ORANGE := Color(0.95, 0.40, 0.04)
 static var _water: ShaderMaterial; static var _ground: ShaderMaterial; static var _paint: StandardMaterial3D
 
 var act                                  # the Rescue
 var water := MultiMeshInstance3D.new(); var scorch := MeshInstance3D.new(); var clock := 0.0; var _n := 0; var _spray := 0.0; var _wait := 0.0; var _slow := 0.0
-var _img: Image; var _tex: ImageTexture; var _laid := {}; var _v := PackedVector3Array(); var _nor := PackedVector3Array(); var _uv := PackedVector2Array(); var _ix := PackedInt32Array(); var forest
+var _img: Image; var _tex: ImageTexture; var _laid := {}; var _todo: Array[int] = []; var _used := 0; var _mesh: ArrayMesh; var forest
 var liner: MeshInstance3D; var boats := []; var fin: MeshInstance3D
 
 static func water_mat() -> ShaderMaterial:
@@ -44,7 +45,7 @@ static func _wreck() -> MeshInstance3D:
 ## Everything a first rescue flight would otherwise have to prepare in the middle of it.
 static func warm_up(w: Warm):
 	w.add(water_mat(), _quad(), [false, false])
-	w.add(ground_mat(), _sheet(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]), PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]), PackedVector2Array([Vector2.ZERO, Vector2.ONE, Vector2.ZERO]), PackedInt32Array([0, 1, 2])))
+	w.add(ground_mat(), _sheet(1))
 	w.add(paint_mat(), _raft(3, true))
 	var m := _wreck(); for i in m.mesh.get_surface_count(): w.add(m.mesh.surface_get_material(i), m.mesh)
 	m.free()
@@ -54,8 +55,8 @@ func _ready():
 	for i in DROPS: mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 	water.multimesh = mm; water.material_override = water_mat(); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); add_child(water)
 	if act.fire_mission():
-		_img = Image.create(ForestFire.N, ForestFire.N, false, Image.FORMAT_RGBA8); _tex = ImageTexture.create_from_image(_img); ground_mat().set_shader_parameter("look_tex", _tex)
-		scorch.material_override = ground_mat(); scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(scorch)
+		_img = Image.create(ForestFire.N, ForestFire.N, false, Image.FORMAT_RGBA8); _tex = ImageTexture.create_from_image(_img); ground_mat().set_shader_parameter("look_tex", _tex); ground_mat().set_shader_parameter("org", act.fire.org)
+		_mesh = _sheet(SLOTS); scorch.mesh = _mesh; scorch.custom_aabb = AABB(Vector3(act.fire.org.x, -10, act.fire.org.y), Vector3(ForestFire.N * ForestFire.CELL, 800, ForestFire.N * ForestFire.CELL)); scorch.material_override = ground_mat(); scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(scorch)
 		for s in get_tree().get_nodes_in_group("forest"):
 			if s.idx == 1: forest = s; forest.show_fire(act.fire)
 		return
@@ -151,6 +152,7 @@ func _fire(dt: float):
 		fire.changed.clear()
 		if forest and is_instance_valid(forest): forest.scorch(cells.keys().map(func(k): return fire.place(k)))
 		_scorched(cells.keys())
+	_lay()
 func _look(k: int) -> Color:
 	var fire: ForestFire = act.fire
 	match fire.state[k]:
@@ -159,28 +161,36 @@ func _look(k: int) -> Color:
 		ForestFire.WET: return Color(0.0, 0.45, 0.0, 0.9) if fire.born[k] != 0.0 else Color(0.0, 1.0, 0.0, 0.6)
 		ForestFire.FRESH: return Color(0.0, 1.0, 0.0, 0.5 * clampf(fire.water[k] / ForestFire.NEED * 2.0, 0.0, 1.0))
 	return Color(0, 0, 0, 0)
-## The ground under the fire and the water. The colours are a small picture, a point for each cell; the mesh over the land only grows when
-## the fire reaches new ground, so a change costs next to nothing.
+## The ground under the fire and the water. The colours are a small picture, a point for each cell. The mesh over the land is made once,
+## with every piece folded up to nothing; a piece is unfolded onto the land when the fire reaches new ground. Making the mesh anew each time
+## once stopped the picture for 60 ms.
 func _scorched(changed: Array):
-	var fire: ForestFire = act.fire; var N := ForestFire.N; var grown := false
+	var fire: ForestFire = act.fire; var N := ForestFire.N
 	for k in changed:
 		_img.set_pixel(k % N, k / N, _look(k))
 		for o in [-N - 1, -N, -N + 1, -1, 0, 1, N - 1, N, N + 1]:
 			var n: int = k + o
-			if n < 0 or n >= N * N or _laid.has(n): continue
-			_laid[n] = true; grown = true; var from := _v.size()
-			for b in 3:
-				for a in 3:
-					var x: int = (n % N) * 2 + a; var z: int = (n / N) * 2 + b; var p := fire.org + Vector2(x, z) * ForestFire.CELL * 0.5
-					_v.append(Vector3(p.x, maxf(Map.height(p.x, p.y), 0.0) + 0.35, p.y)); _uv.append(Vector2(x, z) / (N * 2.0)); _nor.append(Vector3.UP)
-			for b in 2:
-				for a in 2:
-					var q := from + b * 3 + a; _ix.append_array([q, q + 1, q + 3, q + 1, q + 4, q + 3])
+			if n >= 0 and n < N * N and not _laid.has(n): _laid[n] = true; _todo.append(n)
 	_tex.update(_img)
-	if grown: scorch.mesh = _sheet(_v, _nor, _uv, _ix)
-static func _sheet(v: PackedVector3Array, nor: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
-	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return mesh
+func _lay():
+	var n := mini(mini(_todo.size(), PER), SLOTS - _used)
+	if n <= 0: return
+	var fire: ForestFire = act.fire; var N := ForestFire.N; var v := PackedVector3Array()
+	for i in n:
+		var c: int = _todo[i]
+		for b in 3:
+			for a in 3:
+				var p := fire.org + Vector2((c % N) * 2 + a, (c / N) * 2 + b) * ForestFire.CELL * 0.5
+				v.append(Vector3(p.x, maxf(Map.height(p.x, p.y), 0.0) + 0.35, p.y))
+	_todo = _todo.slice(n); RenderingServer.mesh_surface_update_vertex_region(_mesh.get_rid(), 0, _used * 9 * 12, v.to_byte_array()); _used += n          # places come first in the buffer, 12 bytes each
+static func _sheet(slots: int) -> ArrayMesh:
+	var v := PackedVector3Array(); v.resize(slots * 9); var nor := PackedVector3Array(); nor.resize(slots * 9); nor.fill(Vector3.UP); var ix := PackedInt32Array()
+	for s in slots:
+		for b in 2:
+			for a in 2:
+				var q := s * 9 + b * 3 + a; ix.append_array([q, q + 1, q + 3, q + 1, q + 4, q + 3])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE); return mesh
 
 # ---- the sea
 func _sea(cam: Vector3):

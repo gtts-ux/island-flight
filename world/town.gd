@@ -19,6 +19,7 @@ const PLAN := [
 	{lanes = [[[-1450, 2450], [-1560, 2480], [-1640, 2400]], [[-1450, 2450], [-1420, 2590], [-1500, 2690]], [[-1450, 2450], [-1330, 2500], [-1250, 2470]], [[-1425, 2360], [-1530, 2300], [-1660, 2320]]],
 		squares = [[-1400, 2420, 30, 26]], yards = [[-1270, 2540, 44, 30]], most = 30, reach = 270.0, span = 900.0},
 ]
+static var marks := {}               # landmark -> its building's number, for the tests
 static var ranges := {}              # island -> [the first of its buildings' numbers, one past the last] (Buildings), for the tests
 
 var i := 0; var rng := RandomNumberGenerator.new(); var b := MeshBuilder.new(); var at := Vector2.ZERO; var parent: Node3D; var bmat: Material
@@ -36,9 +37,9 @@ func _build():
 	ranges[i] = [from, Buildings.all.size()]
 	b.xf = Transform3D.IDENTITY; var mi := b.build(bmat); mi.visibility_range_end = 9000.0; parent.add_child(mi)
 	_ground()
-	var mesh := tree_meshes(); var kinds := {}
+	var kinds := {}
 	for t in trees: kinds.get_or_add(t[2], []).append([t[0], t[1]])
-	for k in kinds: swarm(parent, mesh[k], tree_material(2200.0), kinds[k], 2400.0, 1200.0)
+	plant(parent, kinds, 2200.0, 2400.0, 1200.0)
 	still(parent, parked); _traffic(); glow(parent, lamps)
 
 # ---- the ground
@@ -69,7 +70,13 @@ func _ground():
 	var tex := ImageTexture.create_from_image(Image.create_from_data(GRAIN, GRAIN, false, Image.FORMAT_RGBA8, data))
 	paint(parent, i, {ground = tex, ground_at = at + corner, ground_span = span, lane_col = [Vector3(0.12, 0.12, 0.125), Vector3(0.14, 0.135, 0.13), Vector3(0.36, 0.29, 0.19), Vector3(0.17, 0.175, 0.19)][i]})
 
+static var grounds := {}          # island -> the square its ground picture covers
+## Is anything of the town's ground in this square of the world?
+static func reaches(island: int, r: Rect2) -> bool:
+	if grounds.has(island): return (grounds[island] as Rect2).intersects(r)
+	var m: Dictionary = Map.ISLANDS[island]; var th: Vector2 = m.town_half; return th.x > 0.0 and Rect2(m.center + m.town - th, th * 2.0).intersects(r)
 static func paint(world: Node3D, island: int, p: Dictionary):
+	if p.has("ground_at"): grounds[island] = Rect2(p.ground_at, Vector2.ONE * p.ground_span)
 	var t = world.terrains[island]
 	for m in (t.paints() if t.has_method("paints") else [t.mat]):
 		for k in p: m.set_shader_parameter(k, p[k])
@@ -119,7 +126,7 @@ func house(p: Vector2, ax: Vector2, w: float, d: float, floors: int, shop := fal
 	var step := stand(p, ax, w, d); var h := floors * 3.0 + 0.3; var rise := rng.randf_range(2.4, 3.4)
 	var wl: Color = WALL[rng.randi() % WALL.size()]; var rf: Color = ROOF[rng.randi() % ROOF.size()]
 	if i == 1: wl = [Color(0.46, 0.44, 0.41), Color(0.55, 0.52, 0.46), Color(0.37, 0.36, 0.35), Color(0.66, 0.64, 0.60), Color(0.50, 0.40, 0.32)][rng.randi() % 5]; rf = [Color(0.13, 0.14, 0.17), Color(0.20, 0.20, 0.22), Color(0.30, 0.13, 0.09)][rng.randi() % 3]
-	if i == 2: wl = [Color(0.85, 0.82, 0.70), Color(0.30, 0.60, 0.62), Color(0.85, 0.50, 0.40), Color(0.80, 0.68, 0.30), Color(0.50, 0.66, 0.44)][rng.randi() % 5]; rf = [Color(0.45, 0.32, 0.14), Color(0.55, 0.40, 0.18), Color(0.45, 0.16, 0.10)][rng.randi() % 3]
+	if i == 2: wl = [Color(0.85, 0.82, 0.70), Color(0.80, 0.70, 0.52), Color(0.52, 0.62, 0.56), Color(0.78, 0.60, 0.50), Color(0.84, 0.83, 0.78)][rng.randi() % 5]; rf = [Color(0.45, 0.32, 0.14), Color(0.55, 0.40, 0.18), Color(0.45, 0.16, 0.10)][rng.randi() % 3]
 	if i == 3: wl = [Color(0.34, 0.19, 0.10), Color(0.44, 0.26, 0.13), Color(0.26, 0.15, 0.09)][rng.randi() % 3]; rf = Color(0.82, 0.85, 0.90); rise = rng.randf_range(4.2, 5.4)
 	b.begin(kind, Vector3(w, step + h + rise, d))
 	var y := base(w, d, step)
@@ -134,7 +141,7 @@ func house(p: Vector2, ax: Vector2, w: float, d: float, floors: int, shop := fal
 
 ## A church: nave, tower with its cap (a spire or an onion), one building.
 func church(p: Vector2, ax: Vector2, wall: Color, roof: Color, onion := false):
-	var step := stand(p, ax, 36.0, 15.0); b.begin("hall", Vector3(36, step + 34, 15)); var y := base(36.0, 15.0, step)
+	var step := stand(p, ax, 36.0, 15.0); marks["church%d" % i] = b.begin("hall", Vector3(36, step + 34, 15)); var y := base(36.0, 15.0, step)
 	b.gable(Vector3(4.5, y + 4.5, 0), Vector3(25, 9.0, 13), 6.0, wall, roof, MeshBuilder.PLAIN)
 	for k in 5:
 		for s: float in [-1.0, 1.0]: b.box(Vector3(-4.0 + k * 4.4, y + 5.0, s * 6.56), Vector3(1.3, 4.6, 0.1), Color(0.16, 0.22, 0.34), MeshBuilder.GLASS)
@@ -219,6 +226,11 @@ func _garden(p: Vector2, back: Vector2, d: float):
 	if rng.randf() < 0.18:
 		var q := p + Vector2(-back.y, back.x) * 8.5; var g := Map.height(at.x + q.x, at.y + q.y)
 		if g > 1.0 and Map.verge(at.x + q.x, at.y + q.y) > 2.0 and lane_dist(i, q) > 5.0 and not taken.any(func(t): return Town.overlap([at + q, back, Vector2(-back.y, back.x), 2.3, 1.0], t)): parked.append([Vector3(at.x + q.x, g, at.y + q.y), atan2(-back.y, back.x), PAINT[rng.randi() % PAINT.size()]])
+## Clumps of trees round a village, never one by itself in a meadow. dark: how many of them are conifers.
+func _groves(mid: Vector2, from: float, to: float, count: int, dark: float):
+	for k in count:
+		var c := mid + Vector2.from_angle(TAU * (k + rng.randf() * 0.6) / count) * rng.randf_range(from, to)
+		for n in rng.randi_range(6, 10): tree(c + Vector2.from_angle(n * 2.4) * (4.0 + n * 2.0), 1 if rng.randf() < dark else 0)
 ## kind: 0 leafy, 1 conifer, 2 palm
 func tree(q: Vector2, kind: int):
 	var x := at.x + q.x; var z := at.y + q.y; var g := Map.height(x, z)
@@ -233,11 +245,12 @@ func tree(q: Vector2, kind: int):
 func _verdant():
 	# the square: the church on its north side, the town hall on the west, stalls and a fountain in the middle
 	church(Vector2(-2318, 128), Vector2.RIGHT, Color(0.70, 0.66, 0.56), Color(0.34, 0.12, 0.07))
-	var p := Vector2(-2386, 168); var step := stand(p, Vector2(0, 1), 26, 13); b.begin("hall", Vector3(26, step + 24, 13)); var y := base(26, 13, step)
+	var p := Vector2(-2386, 168); var step := stand(p, Vector2(0, 1), 26, 13); marks.townhall0 = b.begin("hall", Vector3(26, step + 24, 13)); var y := base(26, 13, step)
 	b.gable(Vector3(0, y + 4.4, 0), Vector3(26, 9.4, 13), 4.0, Color(0.72, 0.50, 0.30), Color(0.20, 0.10, 0.09))
 	b.box(Vector3(0, y + 10, 0), Vector3(6, 20, 6), Color(0.76, 0.70, 0.56), MeshBuilder.HOUSE); b.cyl(Vector3(0, y + 20, 0), 4.2, 0.1, 6.0, 4, Color(0.10, 0.30, 0.25), MeshBuilder.PLAIN, false)
 	for s: float in [-1.0, 1.0]: b.box(Vector3(0, y + 17.4, s * 3.05), Vector3(2.4, 2.4, 0.1), Color(0.9, 0.88, 0.75))
-	b.box(Vector3(0, y + 4.0, -6.6), Vector3(8, 0.3, 1.2), Color(0.6, 0.05, 0.04)); solid(26, step + 14, 13)
+	b.box(Vector3(0, y + 4.0, -6.6), Vector3(8, 0.3, 1.2), Color(0.6, 0.05, 0.04))
+	Map.add_box(b.xf * Transform3D(Basis.IDENTITY, Vector3(0, y + 19.0, 0)), Vector3(3.0, 7.0, 3.0), b.id); solid(26, step + 14, 13)          # the clock tower has its own box
 	_fountain(Vector2(-2316, 180))
 	for k in 6: var q := Vector2(-2350 + k * 11.0 + (8.0 if k > 2 else 0.0), 196); b.xf = Transform3D(Basis.IDENTITY, Vector3(at.x + q.x, Map.height(at.x + q.x, at.y + q.y), at.y + q.y)); b.box(Vector3(0, 0.8, 0), Vector3(3.6, 1.6, 2.4), Color(0.35, 0.22, 0.10)); b.gable(Vector3(0, 2.4, 0), Vector3(3.8, 0.2, 2.8), 0.8, Color(0.8, 0.8, 0.75), [Color(0.65, 0.08, 0.05), Color(0.08, 0.30, 0.55), Color(0.85, 0.65, 0.10)][k % 3])
 	for x in [-2360, -2320, -2280]: lamps.append([Vector3(at.x + x, Map.height(at.x + x, at.y + 203.0) + 5.0, at.y + 203.0), Color(1.0, 0.75, 0.42), 0.55])
@@ -248,8 +261,11 @@ func _verdant():
 		if fits(q + a * 18.0, a, 9, 8, 3.0): house(q + a * 18.0, a, 9, 8, 2)
 		if fits(q - a * 15.0, a, 7, 7, 3.0): _silo(q - a * 15.0)
 	_harbour_a()
-	for k in 70: tree(Vector2(-2300, 200) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(150, 460), 0 if rng.randf() < 0.7 else 1)
+	_groves(Vector2(-2300, 200), 150.0, 460.0, 11, 0.2)
 func _fountain(q: Vector2):
+	for k in 24:          # not in the road: a few steps to the side until it is clear of every street
+		var p := q + Vector2.from_angle(k * 2.4) * (k * 1.0)
+		if Map.verge(at.x + p.x, at.y + p.y) > 6.5 and lane_dist(i, p) > LANE + 6.0 and not taken.any(func(t): return Town.overlap([at + p, Vector2.RIGHT, Vector2.DOWN, 5.2, 5.2], t)): q = p; break
 	b.xf = Transform3D(Basis.IDENTITY, Vector3(at.x + q.x, Map.height(at.x + q.x, at.y + q.y), at.y + q.y))
 	b.cyl(Vector3(0, -0.8, 0), 5.0, 5.0, 1.6, 12, Color(0.62, 0.60, 0.55)); b.cyl(Vector3(0, 0.8, 0), 4.2, 4.2, 0.05, 12, Color(0.10, 0.28, 0.40)); b.cyl(Vector3(0, 0.5, 0), 0.6, 0.35, 3.0, 8, Color(0.66, 0.64, 0.58)); b.cyl(Vector3(0, 3.5, 0), 1.4, 1.6, 0.3, 10, Color(0.66, 0.64, 0.58))
 func _silo(q: Vector2):
@@ -278,10 +294,10 @@ func _stonehaven():
 	pier(Vector2(-500, 5142), Vector2(-500, 5240), 6.0); pier(Vector2(-500, 5232), Vector2(-556, 5232), 4.0); pier(Vector2(-500, 5200), Vector2(-462, 5200), 4.0)
 	for k in 10: boat(Vector2(-550.0 + (k % 5) * 12.0 + (40.0 if k > 4 else 0.0), 5200.0 + (k / 5) * 46.0 + rng.randf_range(-3, 3)), PI * 0.5 + rng.randf_range(-0.25, 0.25), rng.randf_range(7, 11), [Color(0.7, 0.7, 0.68), Color(0.45, 0.06, 0.04), Color(0.05, 0.18, 0.40), Color(0.60, 0.42, 0.08)][k % 4])
 	_lighthouse(Vector2(-322, 5222))
-	for k in 60: tree(Vector2(-150, 4350) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(110, 340), 1 if rng.randf() < 0.6 else 0)
+	_groves(Vector2(-150, 4350), 130.0, 320.0, 9, 0.15)
 func _lighthouse(q: Vector2):
 	while Map.height(at.x + q.x, at.y + q.y) < 1.0 and q.y > 5000.0: q.y -= 4.0
-	var step := stand(q, Vector2.RIGHT, 9, 9); b.begin("tower", Vector3(9, step + 28, 9)); var y := base(9, 9, step)
+	var step := stand(q, Vector2.RIGHT, 9, 9); marks.lighthouse = b.begin("tower", Vector3(9, step + 28, 9)); var y := base(9, 9, step)
 	for k in 4: b.cyl(Vector3(0, y + k * 5.0 - 0.3, 0), 3.8 - k * 0.38, 3.42 - k * 0.38, 5.3 if k == 0 else 5.0, 12, Color(0.85, 0.83, 0.78) if k % 2 == 0 else Color(0.62, 0.06, 0.04), MeshBuilder.PLAIN, k == 3)
 	b.cyl(Vector3(0, y + 20, 0), 3.2, 3.2, 0.4, 12, Color(0.12, 0.12, 0.13)); b.cyl(Vector3(0, y + 20.4, 0), 1.8, 1.8, 2.8, 8, Color(0.9, 0.8, 0.4), MeshBuilder.GLASS); b.cyl(Vector3(0, y + 23.2, 0), 2.4, 0.1, 2.4, 8, Color(0.55, 0.05, 0.03))
 	lamps.append([b.xf * Vector3(0, y + 21.8, 0), Color(1.0, 0.92, 0.6), 1.4]); solid(8, step + 26, 8)
@@ -289,7 +305,7 @@ func _lighthouse(q: Vector2):
 func _coral():
 	# the hotel: two low wings round a pool
 	for q in [[1718, -130, 34.0, 10.0, Vector2.RIGHT], [1745, -92, 26.0, 10.0, Vector2(0, 1)]]:
-		var p := Vector2(q[0], q[1]); var step := stand(p, q[4], q[2], q[3]); b.begin("flat", Vector3(q[2], step + 10, q[3])); var y := base(q[2], q[3], step)
+		var p := Vector2(q[0], q[1]); var step := stand(p, q[4], q[2], q[3]); marks.hotel = b.begin("flat", Vector3(q[2], step + 10, q[3])); var y := base(q[2], q[3], step)
 		b.box(Vector3(0, y + 3.0, 0), Vector3(q[2], 6.2, q[3]), Color(0.90, 0.86, 0.76), MeshBuilder.HOUSE, Color(0.6, 0.55, 0.45)); b.gable(Vector3(0, y + 6.2, 0), Vector3(q[2], 0.3, q[3]), 2.2, Color(0.9, 0.86, 0.76), Color(0.62, 0.22, 0.10))
 		for s: float in [-1.0, 1.0]: b.box(Vector3(0, y + 3.0, s * (q[3] * 0.5 + 0.5)), Vector3(q[2], 0.2, 1.1), Color(0.75, 0.72, 0.64))
 		solid(q[2], step + 8, q[3])
@@ -323,7 +339,7 @@ func _hut(p: Vector2, turn: float):
 	for s: float in [-1.0, 1.0]:
 		for t: float in [-1.0, 1.0]: b.cyl(Vector3(s * 3.4, -1.0, t * 2.9), 0.22, 0.22, floor_ + 1.0, 5, wood.darkened(0.3))
 	b.box(Vector3(0, floor_ + 0.15, 0), Vector3(8.4, 0.3, 7.4), wood, MeshBuilder.PLAIN, wood.lightened(0.2))
-	b.box(Vector3(0, floor_ + 1.6, -0.6), Vector3(6.4, 2.7, 5.0), [Color(0.80, 0.70, 0.48), Color(0.35, 0.62, 0.60), Color(0.85, 0.55, 0.42)][rng.randi() % 3], MeshBuilder.HOUSE)
+	b.box(Vector3(0, floor_ + 1.6, -0.6), Vector3(6.4, 2.7, 5.0), [Color(0.80, 0.70, 0.48), Color(0.54, 0.64, 0.56), Color(0.82, 0.62, 0.50)][rng.randi() % 3], MeshBuilder.HOUSE)
 	b.gable(Vector3(0, floor_ + 3.1, -0.2), Vector3(7.6, 0.3, 6.4), 2.8, Color(0.55, 0.40, 0.18), Color(0.58, 0.44, 0.20))
 	b.box(Vector3(0, floor_ * 0.5, 4.4), Vector3(1.4, 0.2, 2.6), wood); solid(8, floor_ + 5.0, 7)
 func _parasol(q: Vector2, k: int):
@@ -372,18 +388,26 @@ func _traffic():
 ## Cars that drive by themselves on the graphics card (cars.gdshader). Each: [start, direction, metres right of the middle, length of its stretch, speed].
 static func moving(world: Node3D, island: int, cars: Array, r: RandomNumberGenerator):
 	if cars.is_empty(): return
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = car_mesh(); mm.instance_count = cars.size()
-	var box := Rect2(cars[0][0], Vector2.ZERO)
-	for k in cars.size():
-		var q: Array = cars[k]; var d: Vector2 = q[1]; mm.set_instance_transform(k, Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(q[0].x, 0, q[0].y)))
-		mm.set_instance_custom_data(k, Color(r.randf(), q[4], q[2], q[3])); mm.set_instance_color(k, PAINT[r.randi() % PAINT.size()]); box = box.expand(q[0])
-	var mat := ShaderMaterial.new(); mat.shader = load("res://world/cars.gdshader"); mat.set_shader_parameter("height_map", world.terrains[island].mat.get_shader_parameter("height_map")); mat.set_shader_parameter("origin", Map.origin(island)); mat.set_shader_parameter("size", Map.size(island))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; box = box.grow(60.0); mi.custom_aabb = AABB(Vector3(box.position.x, 0, box.position.y), Vector3(box.size.x, 700, box.size.y)); world.add_child(mi)
+	var mat := ShaderMaterial.new(); mat.shader = no_shade(load("res://world/cars.gdshader")); mat.set_shader_parameter("height_map", world.terrains[island].mat.get_shader_parameter("height_map")); mat.set_shader_parameter("origin", Map.origin(island)); mat.set_shader_parameter("size", Map.size(island))
+	var parts := {}          # one swarm for each square of the map, by the middle of each car's stretch
+	for q in cars: var m: Vector2 = q[0] + q[1] * (q[3] * 0.5); parts.get_or_add(Vector2i(floori(m.x / 900.0), floori(m.y / 900.0)), []).append(q)
+	for part in parts.values():
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = car_mesh(); mm.instance_count = part.size()
+		var box := Rect2(part[0][0], Vector2.ZERO)
+		for k in part.size():
+			var q: Array = part[k]; var d: Vector2 = q[1]; mm.set_instance_transform(k, Transform3D(Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(q[0].x, 0, q[0].y)))
+			mm.set_instance_custom_data(k, Color(r.randf(), q[4], q[2], q[3])); mm.set_instance_color(k, PAINT[r.randi() % PAINT.size()]); box = box.expand(q[0]).expand(q[0] + d * q[3])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; box = box.grow(15.0); mi.custom_aabb = AABB(Vector3(box.position.x, 0, box.position.y), Vector3(box.size.x, 700, box.size.y))
+		mi.visibility_range_end = 4500.0 + box.size.length() * 0.5; world.add_child(mi)
 static var _car: Mesh
+## Two boxes without their undersides. From afar only the lower one: a list for faces smaller than 0.9 m, see MeshBuilder.
 static func car_mesh() -> Mesh:
 	if _car == null:
 		var car := Shape.new(); car.box(Transform3D(Basis(), Vector3(0, 0.62, 0)), Vector3(4.4, 0.75, 1.8), Color.WHITE); car.box(Transform3D(Basis(), Vector3(-0.2, 1.2, 0)), Vector3(2.4, 0.55, 1.6), Color.WHITE)
-		var n := car.node(null); _car = n.mesh; n.free()
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = car.v; a[Mesh.ARRAY_NORMAL] = car.n; a[Mesh.ARRAY_COLOR] = car.c; var all := PackedInt32Array(); var low := PackedInt32Array()
+		for q in [0, 1, 2, 4, 5, 6, 7, 8, 10, 11]:
+			all.append_array(car.ix.slice(q * 6, q * 6 + 6)); if q < 6: low.append_array(car.ix.slice(q * 6, q * 6 + 6))
+		a[Mesh.ARRAY_INDEX] = all; _car = ArrayMesh.new(); (_car as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {0.9: low})
 	return _car
 ## Parked cars: [place, heading, colour].
 static func still(world: Node3D, cars: Array):
@@ -401,6 +425,41 @@ static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: 
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = list.size()
 		for n in list.size(): var x: Transform3D = list[n][0]; x.origin -= mid; mm.set_instance_transform(n, x); mm.set_instance_color(n, list[n][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.position = mid; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = far; world.add_child(mi)
+## Trees: one swarm for each kind and square with the plain far meshes, and the rounder forest trees in place of those the camera is close to.
+static func plant(world: Node3D, kinds: Dictionary, range_end: float, far: float, chunk: float):
+	var near := Near.new(); var mesh := tree_meshes(); near.mat = tree_material(range_end); near.mat.set_shader_parameter("upto", Near.R)
+	var mat := tree_material(range_end); mat.shader = no_shade(mat.shader); mat.set_shader_parameter("from", Near.R)
+	for k in kinds:
+		swarm(world, mesh[k], mat, kinds[k], far, chunk)
+		for t in kinds[k]: var p: Vector3 = t[0].origin; near.cells.get_or_add(Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)), []).append([t[0], t[1], k])
+	world.add_child(near)
+## The same paint without the search for a plane's shadow: none ever falls that far from the camera.
+static var _dim := {}
+static func no_shade(sh: Shader) -> Shader:
+	if not _dim.has(sh): var q := Shader.new(); q.code = sh.code.replace("render_mode ", "render_mode shadows_disabled, "); _dim[sh] = q
+	return _dim[sh]
+## Within 200 m of the camera the forest's near trees stand. The plain far ones hide themselves there (tree.gdshader).
+class Near extends Node3D:
+	const R := 200.0; const MOVE := 25.0
+	var mat: ShaderMaterial; var cells := {}; var nodes := []; var last := Vector3(1e9, 0, 0)          # cells: 64 m squares -> [transform, colour, kind]
+	func _ready():
+		var s = load("res://world/scatter.gd").new()
+		for m in [s._leafy(), s._conifer(), s._palm(6, 2)]:
+			var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = m
+			mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; add_child(mi); nodes.append(mi)
+		s.free()
+	func _process(_dt: float):
+		var cam := get_viewport().get_camera_3d()
+		if cam == null or cam.global_position.distance_to(last) < MOVE: return
+		last = cam.global_position; var found := [[], [], []]; var mid := Vector2i(floori(last.x / 64.0), floori(last.z / 64.0)); var reach := int((R + MOVE) / 64.0) + 1
+		for x in range(mid.x - reach, mid.x + reach + 1):
+			for z in range(mid.y - reach, mid.y + reach + 1):
+				for t in cells.get(Vector2i(x, z), []): if last.distance_to((t[0] as Transform3D).origin) < R + MOVE: found[t[2]].append(t)
+		for k in 3:
+			var mi: MultiMeshInstance3D = nodes[k]; mi.visible = not found[k].is_empty()
+			if found[k].is_empty(): continue
+			var mm := mi.multimesh; mm.instance_count = found[k].size(); mi.position = last
+			for n in found[k].size(): var t: Array = found[k][n]; var x: Transform3D = t[0]; x.origin -= last; mm.set_instance_transform(n, x); mm.set_instance_color(n, t[1])
 ## Leafy tree, conifer and palm, the plain ones the forests use far off.
 static var _trees := []
 static func tree_meshes() -> Array:

@@ -70,6 +70,16 @@ func whole():
 	var w := get_window(); if w.mode != Window.MODE_FULLSCREEN and w.size != DisplayServer.screen_get_size(): w.borderless = true; w.size = DisplayServer.screen_get_size(); w.position = Vector2i.ZERO
 func px() -> int: return main.view.size.y
 
+## A hot Mac slows itself down by half, and then a comparison says nothing. With COOL=1 every scene waits, at 4 pictures a second, until it is cool again.
+func cool():
+	if not OS.has_environment("COOL"): return
+	var t0 := Time.get_ticks_msec(); Engine.max_fps = 4
+	while Time.get_ticks_msec() - t0 < 60000:
+		var o := []; OS.execute("pmset", ["-g", "therm"], o); var at: int = o[0].find("CPU_Speed_Limit") if o.size() else -1
+		if at < 0 or int(o[0].substr(at).get_slice("=", 1).strip_edges().get_slice("\n", 0)) >= 97: break
+		await wait(1.0)
+	Engine.max_fps = 0; await wait(0.3)
+
 func run(presets: Array, scenes: Array, secs: float, fixed: bool):
 	print("window %d x %d%s" % [get_window().size.x, get_window().size.y, ", picture height held" if fixed else ""])
 	var n0: int = main.warm.queue.size(); var t0 := Time.get_ticks_msec(); var long := 0.0; var a0 := Time.get_ticks_usec()
@@ -79,6 +89,7 @@ func run(presets: Array, scenes: Array, secs: float, fixed: bool):
 	for p in presets:
 		var low := 1e9
 		for s in scenes:
+			if OS.has_environment("COOL"): setup(p, s); main.set_physics_process(false); await wait(1.0); await cool(); main.set_physics_process(true)
 			setup(p, s); if fixed: Settings.d.auto_res = false; main.scale_k = 1.0; main._scale()
 			RenderingServer.viewport_set_measure_render_time(main.view.get_viewport_rid(), true)
 			var from := Time.get_ticks_msec(); var hit := []

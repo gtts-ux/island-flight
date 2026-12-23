@@ -169,7 +169,8 @@ func update(dt: float, pp: Vector3, pv: Vector3):
 				continue
 			"taxi", "line up":
 				if p.f.is_broken() and p.pos.distance_to(pp) > 1500.0: p.f.cut = [1.0, 1.0]          # a lost wing tip is mended at the airport, when nobody looks
-				var ahead := p.pos + p.q * Vector3(0, 0, -45); var block := Vector2(pp.x - ahead.x, pp.z - ahead.z).length() < 42.0 and absf(pp.y - p.pos.y) < 12.0
+				var fw := p.q * Vector3.FORWARD; var to_you := pp - p.pos; var front := to_you.x * fw.x + to_you.z * fw.z          # you, seen from it: how far ahead, and room to brake in
+				var ahead := p.pos + fw * 45.0; var block := front > 0.0 and front < 85.0 + p.v * p.v / 2.8 and absf(to_you.x * fw.z - to_you.z * fw.x) < 42.0 and absf(to_you.y) < 12.0
 				for o in all: if o != p and Vector2(o.pos.x - ahead.x, o.pos.z - ahead.z).length() < 60.0 and absf(o.pos.y - p.pos.y) < 15.0: block = true
 				var want := 0.0 if block else clampf(p.left() * 0.35, 0.0 if p.left() < 1.0 else 2.0, TAXI); p.v = move_toward(p.v, want, dt * 1.4)
 				if p.left() < 2.0:

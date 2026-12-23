@@ -2,6 +2,7 @@ shader_type spatial;
 // HUB is switched on by terrain.gd for the big island only: several runways, main roads, a round city. The others must not pay for that.
 // PLAIN is switched on for tiles with no airport, town or main road on them: most of the ground, and less than half the work.
 // ICE: the glacier island's own short runway instead of the usual airport.
+// NOTOWN, NOPORT: for tiles without a piece of the city or town, and for those without a piece of the airport.
 // FAR as well for tiles so far off that the finest grain is only its own average.
 render_mode diffuse_lambert, specular_disabled, cull_back;
 uniform sampler2D height_map : filter_linear, repeat_disable;
@@ -116,6 +117,7 @@ void fragment() {
 	vec2 tfw = max(fwidth(tp), vec2(0.02));
 	float wf = max(length(fwidth(wp.xz)) * 0.7, 0.02);
 #ifdef HUB
+#ifndef NOTOWN
 	// the city and the farms round it, block by block. It takes the place of the lawn
 	vec2 blk = floor(tp / BLK); ivec2 cell_ = ivec2(blk) + ivec2(28, 36);
 	if (cell_.x >= 0 && cell_.y >= 0 && cell_.x < 56 && cell_.y < 72) {
@@ -124,7 +126,8 @@ void fragment() {
 			vec2 lp = tp - blk * BLK; vec2 q = lp - BLK * 0.5; float f = max(tfw.x, tfw.y); float fine = clamp(0.7 / f, 0.0, 1.0); float var_ = pl.b; vec3 b_;
 			vec3 paving = vec3(0.20, 0.195, 0.185) * dt.a; vec3 green = vec3(0.095, 0.15, 0.048) * mix(0.75, 1.25, nm.g) * dt.r;
 			if (k == 1) {          // the business centre: pale paving in large slabs
-				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.26, 0.25, 0.235) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
+				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.36, 0.31, 0.24) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
+				b_ = mix(b_, vec3(0.27, 0.15, 0.10) * dt.a, step(fract(lp.x / 19.5), 0.11) * fine);          // bands of brick across the stone
 				b_ = mix(b_, green, bx(q, vec2(0.0), vec2(3.5, 14.0), tfw) * step(0.5, var_));
 			} else if (k == 2) b_ = vec3(0.225, 0.19, 0.155) * mix(0.75, 1.2, d1.g) * mix(0.9, 1.1, nm.r);          // old town cobbles
 			else if (k == 3) {          // flats round a courtyard with a path across
@@ -182,7 +185,7 @@ void fragment() {
 			if (fl != 0) {
 				float walk = max(cov(hx + (hx > 5.0 ? 3.5 : 2.2) - ex, tfw.x), cov(hz + (hz > 5.0 ? 3.5 : 2.2) - ez, tfw.y));
 				float road = max(cov(hx - ex, tfw.x), cov(hz - ez, tfw.y));
-				c = mix(c, vec3(0.22, 0.215, 0.21) * dt.a, walk);
+				c = mix(c, (dot(tp, tp) < 640000.0 ? vec3(0.31, 0.27, 0.22) : vec3(0.22, 0.215, 0.21)) * dt.a, walk);
 				c = mix(c, vec3(0.105, 0.105, 0.115) * dt.a, road);
 				float mx = 0.0;
 				if (hx > 5.0 && ez > hz + 4.0) mx = max(cov(0.2 - abs(ex - 0.3), tfw.x), cov(0.15 - abs(ex - 3.6), tfw.x) * step(fract(tp.y / 9.0), 0.4));
@@ -198,6 +201,7 @@ void fragment() {
 			n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.6));
 		}
 	}
+#endif
 	// main roads: two carriageways with a green strip between them
 	vec2 rm = road_n > 0 ? texelFetch(road_map, ivec2(uv * 256.0), 0).rg : vec2(0.0);
 	if (rm.x > 0.0) {
@@ -222,6 +226,7 @@ void fragment() {
 		}
 	}
 #else
+#ifndef NOTOWN
 	// a small town's ground, and its side streets
 	vec2 tu = (wp.xz - ground_at) / ground_span;
 	if (tu.x > 0.0 && tu.y > 0.0 && tu.x < 1.0 && tu.y < 1.0) {
@@ -235,6 +240,7 @@ void fragment() {
 		c = mix(c, lane_col * dt.a, cov(2.7 - ld, max(wf, 0.6)) * near_);
 		emi += vec3(1.0, 0.62, 0.28) * night * 0.07 * exp(-ld / 6.0) * near_ + vec3(1.0, 0.75, 0.5) * night * 0.06 * stone;
 	}
+#endif
 	// the roads out of town: grey tar with a thin middle line and a soft gravel edge
 	vec2 rm = road_n > 0 ? texelFetch(road_map, ivec2(uv * 256.0), 0).rg : vec2(0.0);
 	if (rm.x > 0.0) {
@@ -278,7 +284,7 @@ void fragment() {
 		c = mix(c, vec3(0.80, 0.10, 0.05), red * rw * 0.9); c = mix(c, vec3(0.035, 0.04, 0.05), blk * rw * 0.85);
 		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), max(rw, yard)));
 	}
-#else
+#elif !defined(NOPORT)
 	// airport pavement
 	vec2 rel = wp.xz - ap_pos;
 	vec2 p = vec2(dot(rel, ap_dir), dot(rel, vec2(-ap_dir.y, ap_dir.x)));
@@ -292,16 +298,17 @@ void fragment() {
 		float lawn = bx(p, vec2(0.0, -270.0), vec2(1700.0, 350.0), vec2(40.0));
 #endif
 		c = mix(c, vec3(0.135, 0.16, 0.068) * mix(0.8, 1.15, ns.r) * dt.r * (1.0 + 0.10 * (step(0.5, fract(p.y / 48.0)) - 0.5) * clamp(6.0 / max(fw.x, fw.y), 0.0, 1.0)), lawn);
-		float tx = bx(p, vec2(0.0, -180.0), vec2(1491.5, 11.5), fw);
-		float ln = bx(p, vec2(0.0, -180.0), vec2(1480.0, 0.25), fw);
-		for (int i = -2; i <= 2; i++) {
-			float cx = i == 0 ? 0.0 : (abs(i) == 1 ? 750.0 : 1480.0) * sign(float(i));
+		// Each pixel only works out what it is near to: the taxiway along the runway, one of the five that cross it, the apron, the runway.
+		float tx = 0.0, ln = 0.0;
+		if (abs(p.y + 180.0) < 13.0 + fw.y) { tx = bx(p, vec2(0.0, -180.0), vec2(1491.5, 11.5), fw); ln = bx(p, vec2(0.0, -180.0), vec2(1480.0, 0.25), fw); }
+		float cx = abs(p.x) < 375.0 ? 0.0 : (abs(p.x) < 1115.0 ? 750.0 : 1480.0) * sign(p.x);
+		if (abs(p.x - cx) < 13.0 + fw.x) {
 			tx = max(tx, bx(p, vec2(cx, -95.0), vec2(11.5, 90.0), fw));
 			ln = max(ln, bx(p, vec2(cx, -105.0), vec2(0.25, 75.0), fw));
 			ln = max(ln, bx(p, vec2(cx, -62.0), vec2(11.0, 0.4), fw));
 #ifdef HUB
 			tx = max(tx, bx(p, vec2(cx, more * 0.5), vec2(11.5, more * 0.5), fw)); ln = max(ln, bx(p, vec2(cx, more * 0.5), vec2(0.25, more * 0.5), fw));
-				for (int j = 1; j < lanes; j++) for (int k = -1; k < 2; k += 2) ln = max(ln, bx(p, vec2(cx, float(j) * LANE - (k > 0 ? 62.0 : LANE - 62.0)), vec2(11.0, 0.4), fw));
+			for (int j = 1; j < lanes; j++) for (int k = -1; k < 2; k += 2) ln = max(ln, bx(p, vec2(cx, float(j) * LANE - (k > 0 ? 62.0 : LANE - 62.0)), vec2(11.0, 0.4), fw));
 #endif
 		}
 		float ap = max(bx(p, vec2(0.0, -335.0), vec2(450.0, 145.0), fw), bx(p, vec2(760.0, -335.0), vec2(290.0, 145.0), fw));
@@ -311,10 +318,12 @@ void fragment() {
 #else
 		if (ap > 0.0 && abs(p.x) < 400.0) ln = max(ln, bx(vec2((fract(p.x / 70.0) - 0.5) * 70.0, p.y), vec2(0.0, -400.0), vec2(0.25, 70.0), fw));
 #endif
-		vec2 sl = abs(fract(p / 7.5) - 0.5) * 7.5;
-		float seam = 1.0 - 0.18 * clamp((min(sl.x, sl.y) < 0.08 ? 1.0 : 0.0) * (0.3 / max(fw.x, fw.y)), 0.0, 1.0);
 		c = mix(c, vec3(0.17, 0.17, 0.175) * dt.a, tx);
-		c = mix(c, vec3(0.30, 0.295, 0.28) * mix(0.8, 1.1, d2.a * 2.0 - 0.5) * mix(0.85, 1.1, ns.g) * seam, ap);
+		if (ap > 0.0) {
+			vec2 sl = abs(fract(p / 7.5) - 0.5) * 7.5;
+			float seam = 1.0 - 0.18 * clamp((min(sl.x, sl.y) < 0.08 ? 1.0 : 0.0) * (0.3 / max(fw.x, fw.y)), 0.0, 1.0);
+			c = mix(c, vec3(0.30, 0.295, 0.28) * mix(0.8, 1.1, d2.a * 2.0 - 0.5) * mix(0.85, 1.1, ns.g) * seam, ap);
+		}
 		c = mix(c, vec3(0.65, 0.42, 0.03), ln * max(tx, ap) * 0.9);
 		// runway
 #ifdef HUB
@@ -324,6 +333,7 @@ void fragment() {
 #endif
 		float ax = abs(p.x), ay = abs(p.y);
 		float rw = bx(p, vec2(0.0), vec2(1560.0, 26.0), fw);
+		if (rw > 0.0) {
 		vec3 asp = vec3(0.20, 0.20, 0.205) * mix(0.75, 1.2, dt.a * 0.5) * mix(0.8, 1.2, ns.g);
 		float e = 1500.0 - ax; // distance from threshold
 		float wear = exp(-pow((e - 420.0) / 230.0, 2.0)) * exp(-pow((ay - 3.8) / 3.2, 2.0));
@@ -347,6 +357,7 @@ void fragment() {
 		asp = mix(asp, vec3(0.62), mk * (0.86 - 0.3 * ns.r));
 		asp = mix(asp, vec3(0.06), wear * 0.75);
 		c = mix(c, asp, rw);
+		}
 		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), max(rw, max(tx, ap))));
 		emi += vec3(1.0, 0.75, 0.45) * night * ap * 0.05;
 	}
