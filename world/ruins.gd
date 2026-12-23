@@ -230,6 +230,7 @@ func _topple(r: Ruin, o: Buildings.One, way: Vector3, had_top: float):
 	var high := had_top - r.cut
 	if high < 2.0 or o.q.is_empty() or o.node == null: return
 	var mast := o.kind == "mast"; var half := minf(o.size.x, o.size.z) * 0.5; var base := o.xf.origin.y
+	if not mast: way = _room_to_fall(o, way, half * 2.0 + high * 0.45)
 	var pivot := Vector3(o.xf.origin.x, r.cut, o.xf.origin.z) + way * (0.0 if mast else half)
 	var m := _top_mesh(o, r.cut, WHOLE if had_top >= o.top() else had_top, pivot)
 	if m == null: return
@@ -241,6 +242,15 @@ func _topple(r: Ruin, o: Buildings.One, way: Vector3, had_top: float):
 		r.turn = 1.75; r.secs = clampf(sqrt(high / 7.0), 1.5, 3.0)
 		var land := Vector3(o.xf.origin.x, base + half * 0.7, o.xf.origin.z) + way * (half * 2.0 + high * 0.45)
 		r.to = land - Basis(r.axis, r.turn) * r.mid
+## The way the top goes: onward with the plane, or as near to that as there is open ground, or it would lie out of sight inside the next tower.
+static func _room_to_fall(o: Buildings.One, way: Vector3, far: float) -> Vector3:
+	var was := Buildings.last; var best := way; var least := 99
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
+		var d := way.rotated(Vector3.UP, turn); var side := d.cross(Vector3.UP); var taken := 0
+		for p in [[far, 0.0], [far - 18.0, 0.0], [far + 18.0, 0.0], [far, 12.0], [far, -12.0]]: taken += int(Map.hits_building(o.xf.origin + d * p[0] + side * p[1] + Vector3(0, 3, 0)))
+		if taken < least: least = taken; best = d
+		if taken == 0: break
+	Buildings.last = was; return best
 func _fall(r: Ruin, dt: float):
 	r.t = minf(r.t + dt, r.secs); var k := r.t / r.secs; var o := Buildings.of(r.id)
 	var at := r.from.lerp(r.to, pow(k, 1.3)); at.y = lerpf(r.from.y, r.to.y, pow(k, 2.6))
