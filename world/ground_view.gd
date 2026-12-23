@@ -50,7 +50,7 @@ func _pools(i: int):
 			for v in [-500.0, -575.0, -650.0]: for s in [-1.0, 1.0]: spots.append([Vector2(u + s * 30.0, v), 24.0])
 	var mm := pool.multimesh; var n := mini(spots.size(), mm.instance_count)
 	for k in n:
-		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(spots[k][1], 1, spots[k][1])), at(spots[k][0], 0.1))); mm.set_instance_color(k, Color.WHITE)
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(spots[k][1], 1, spots[k][1]) * Vector3(2.1, 1, 2.1)), at(spots[k][0], 0.1))); mm.set_instance_color(k, Color.WHITE)
 	mm.visible_instance_count = n
 ## How well a place of the airport is lit at night, 0 to 1.
 static func lit(i: int, p: Vector2) -> float:
