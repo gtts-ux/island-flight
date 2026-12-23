@@ -1,6 +1,6 @@
 # Cockpits
 
-Every plane has its own cockpit in `planes/pits/<plane>.gd`. This page says how one is built, what it must keep to, and what each of the twelve looks like.
+Every plane has its own cockpit in `planes/pits/<plane>.gd`. This page says how one is built, what it must keep to, and what each of the sixteen looks like.
 
 ## How one is built
 
@@ -22,8 +22,9 @@ The parts are in `planes/pit_parts.gd`:
 | `tube(shape, points, radius, colour)` | A smooth bent tube: yokes, handles, hoses. |
 | `module`, `plate`, `screw`, `breakers`, `vent`, `pipe`, `word` | Panel details. |
 | `screen(panel, x, y, w, h, _src("pfd"))` | A screen: `pfd`, `map` (both square), `eng` (304 by 400), `sys`, `cdu` (square). |
-| `gauge(panel, x, y, r, "alt")` | A round instrument that works: spd, alt, vs, mach, hdg, hor, turn, n1 0, rpm 0, mp 0, egt 0, cht 0, ff 0, oil 0, noz 0, spike 0, skin, flap, g, aoa, trim, clock, `still HYD 0.7`. The number is the engine. |
+| `gauge(panel, x, y, r, "alt")` | A round instrument that works: spd, alt, vs, mach, hdg, hor, turn, n1 0, rpm 0, mp 0, egt 0, cht 0, ff 0, oil 0, noz 0, spike 0, skin, flap, g, aoa, sweep, trim, clock, `still HYD 0.7`. The number is the engine. |
 | `put("flaps", "lever", panel, x, y, {...})` | A control. What it does comes from its name, what it looks like from the second word: toggle, rocker, button, round, pull, lever, knob, wheel. All options are listed above `_job()`. |
+| `windscreen`, `hood`, `bow`, `arc` | A canopy of bent glass for a fighter: arches as `[z, half width, sill, height]`, glass from arch to arch, frames along them. `sides` and `across` are the walls of the tub under it. |
 | `ap_window(panel, x, y, 0..2)` | The little window with the chosen speed, heading or height. |
 | `gear_lamps`, `lamp` | Lamps. |
 | `yoke(place, shape, column)` | A wheel, yoke or stick that moves with the controls. |
@@ -50,7 +51,7 @@ The alpha of a colour is its material: 1.0 grained plastic, 0.9 painted metal, 0
     godot --headless --path . res://tests/test_pits.tscn -- <plane> quick alone      before you are done without `quick`: it finds slivers the quick one misses
     godot --headless --path . res://tools/bake_pits.tscn -- <plane>      once it is finished: works out the light from the windows, one minute
 
-## The twelve
+## The sixteen
 
 ### Boeing 737 (CX 0.42)
 Dark grey, a little worn, workmanlike. The narrow Boeing.
@@ -163,3 +164,32 @@ Black dials on black, blue-grey side walls, heavy titanium. A **V-shaped windscr
 - **Side windows** small and trapezoid; behind them metal. Metal canopy roof with a small round window is not there: leave it plain with ribs.
 - **Autopilot** on the right console in a long box.
 - **Seat:** dark red cushions, silver-grey frame.
+
+### Fokker Dr.I (alone, no roof)
+1917: wood, brass, linen and leather. The only cockpit you look out of, not through.
+- **Room:** an oval hole with a padded leather rim. Below it steel tubes, crossed wires and pale linen, a floor of boards, a wooden bar for the feet. A little brass windscreen of three panes.
+- **Panel:** one small wooden board. Speed, turn, horizon, climb and height in a row, the horizon in the middle; a large compass under it; oil and fuel beside that. The autopilot sits in a brass box on the left, the map in a wooden frame on the right, seven brass switches along the bottom.
+- **Throttle** on the left wall, the stick with a grip for both hands. No lever for wheels or flaps: there is nothing to move.
+- **Seat:** a bent metal bowl with a leather cushion.
+
+### Supermarine Spitfire (alone)
+Narrow, green inside, black panel. Everything within a hand's width.
+- **Glass:** a flat pane ahead, two bent ones, a mirror on the bow, a hood that bulges out at the sides. The slanted glass of the gunsight in front of you.
+- **Panel:** the six flying dials on their own black plate, speed, horizon and climb over height, compass and turn. Engine dials and the map on the right, the autopilot on the left, the switches along the bottom. The big round compass sits low between the knees.
+- **Left wall:** throttle on its quadrant, trim wheel, the little door with the red crowbar. **Right wall:** the tall wheel lever.
+- **Stick** with a ring to hold and a brass gun button.
+
+### P-51 Mustang (alone)
+Yellow-green walls, flat black panel, more room than the Spitfire.
+- **Glass:** one clear bubble with nothing in the way behind you, and the radio on the shelf under it.
+- **Panel:** the flying dials left of the middle with a white line round them, engine dials and map to the right, the autopilot far left. The middle goes on down between the knees: ignition, parking brake, fuel cock.
+- **Left shelf:** throttle with a twist grip, flaps, trim wheel; the wheel lever below it. **Right shelf:** all the electrical switches.
+- **Stick** with a black pistol grip.
+
+### F-14 Tomcat (two seats, one behind the other)
+A wide grey office under a long canopy.
+- **Screens:** flight over map, both in the middle.
+- **Dials:** left speed, height, climb, angle, wing sweep and G; right a column for each engine, compass and clock.
+- **Handles:** wheels on the left edge of the panel, the hook with yellow and black stripes on the right one, the launch button above it.
+- **Left shelf:** two throttles side by side, flaps, airbrake, parking brake. **Right shelf:** battery, engines, panel light.
+- **Behind you** the second office with its round radar screen, seen when you look over your shoulder. Three mirrors on the bow, striped loops over both seats.

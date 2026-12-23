@@ -145,7 +145,7 @@ func update(dt: float):
 				hd = _avoid(hd, dt)
 				var alt := plan(0.0 if join else left)
 				if join: alt = minf(alt, elev + (map.aim(to) - L.x) * tan(map.glide(to)) + 60.0)      # joining late: come down to the slope on the way
-				_level(maxf(alt, safe_alt))
+				_level(maxf(alt, safe_alt), want)
 			if v > s.vr * 1.3: tell("flap_i", 0)
 			elif v < s.vr * 1.12 and v < s.vfe * 0.95: tell("flap_i", mini(maxi(f.flap_i, 1), s.flaps.size() - 1))
 			if f.agl > 60.0 and v > s.vr * 1.1: tell("gear_down", false)
@@ -157,7 +157,9 @@ func update(dt: float):
 			hd = rwy_hdg() - drift + clampf(-L.y * 0.0011, -0.6, 0.6) - clampf(f.vel.dot(Vector3(-map.dir(to).y, 0, map.dir(to).x)) * end * 0.006, -0.3, 0.3)
 			var tgt: float = elev + maxf(x, 0.0) * tan(gl) - s.wheels[1].y
 			a.ap_gamma = clampf((tgt - f.pos.y) * 0.0022 - (gl if f.pos.y > tgt - 30.0 else 0.0), -0.095, 0.02)
-			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0): phase = "cruise"; warned = false; ahead = false      # missed it: go round
+			if s.ap.has("slip") and v > s.vfe * 1.1 and x > 5000.0 and f.pos.y < tgt + 170.0: a.ap_gamma = maxf(a.ap_gamma, 0.0)          # no airbrake and too fast for the flaps: fly level until it is slower, then come down with them
+			var hot: bool = s.ap.has("slip") and x < 8500.0 and v > (s.vle if x > 4500.0 else s.vfe * 1.04)          # still too fast for the wheels or the flaps: it cannot be slowed down in time
+			if x > 1200.0 and (f.pos.y > tgt + 260.0 or absf(L.y) > 900.0 or hot): phase = "cruise"; warned = false; ahead = false      # missed it: go round
 			if not autoland or map.by_hand(to) and not anywhere:
 				if f.agl < AHEAD and not ahead: ahead = true; event = "ahead"
 				if f.agl < 152.0 and not warned: warned = true; event = "soon"
@@ -176,7 +178,7 @@ func update(dt: float):
 	a.ap_bank = clampf(angle_difference(deg_to_rad(f.heading()), hd) * 1.3, -blim, blim)
 	if f.agl < 60.0 and phase == "cruise" and f.agl < 40.0: a.ap_bank = clampf(a.ap_bank, -0.15, 0.15)
 	f.burner = false
-	f.throttle = clampf(s.ap.get("base", 0.45) + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0, 0.0, 1.0)
+	f.throttle = clampf(s.ap.get("base", 0.45) + (want - v) * 0.06 + maxf(a.ap_gamma, 0.0) * 4.0 + (minf(a.ap_gamma + 0.05, 0.0) * 9.0 if s.has("fixed_gear") else 0.0), 0.0, 1.0)          # the light triplane gains speed at once when it goes down steeply
 	tell("airbrake", v > want + 15.0 and f.agl > 60.0)
 	a.update(f, 0, 0, yaw, dt)
 
@@ -188,10 +190,11 @@ func _meets_line(L: Vector2, R: float) -> bool:
 	var k := maxf(absf(th), 0.15)
 	return L.x + absf(L.y) / tan(k) + R * tan(k * 0.5) < -JOIN_MIN
 func _intercept(y: float, R: float) -> float: return minf(minf(acos(clampf(1.0 - y / (R * 1.3), -1.0, 1.0)), 1.4), y * 0.0022)
-func _level(alt: float):
-	var up: float = f.s.ap.up
+func _level(alt: float, want := 0.0):
+	var up: float = f.s.ap.up; var dn: float = f.s.ap.dn
+	if want > 0.0 and f.s.ap.has("slip"): dn = lerpf(dn, -0.012, clampf((f.ias() - want - 4.0) / 12.0, 0.0, 1.0))          # a slippery plane without an airbrake: slow first, then down
 	if f.s.ap.has("speed_first"): up = lerpf(0.045, up, clampf((f.ias() / f.s.vref - 1.08) / 0.30, 0.0, 1.0))
-	a.ap_gamma = clampf((alt - f.pos.y) * 0.0012 * 130.0 / maxf(f.V, 60.0), f.s.ap.dn, up)
+	a.ap_gamma = clampf((alt - f.pos.y) * 0.0012 * 130.0 / maxf(f.V, 60.0), dn, up)
 
 func off():
 	on = false; tell("airbrake", false); a.release(f)

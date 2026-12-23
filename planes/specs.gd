@@ -1,4 +1,8 @@
 class_name Specs
+## How far the nose points up when plane s stands on its wheels, in radians: 0 with a nose wheel.
+static func stand(s: Dictionary) -> float: var a: Vector3 = s.wheels[0]; var b: Vector3 = s.wheels[1]; return atan((a.y - b.y) / (a.z - b.z)) if a.z > 0.0 else 0.0
+## Where a parked plane sits over the ground: its height and its tilt.
+static func rest(s: Dictionary) -> Transform3D: var t := stand(s); return Transform3D(Basis(Vector3.RIGHT, t), Vector3(0, -(s.wheels[1].y + 0.21) * cos(t) + s.wheels[1].z * sin(t), 0))
 # All plane numbers live here. Axes: x right, y up, z back. Control power is per full deflection.
 # Inertia order: pitch (x), yaw (y), roll (z).
 # ap: autopilot habits. far: where the final approach starts, up/dn: steepest climb and descent, alt: highest cruise, slow: speed before the approach, from slow_d metres out. speed_first: a delta wing that has to gain speed before it can climb well.
@@ -178,5 +182,63 @@ const ALL := {
 		vr = 36.0, vref = 41.0, cruise = 78.0, chase = 24.0, eye = Vector3(-0.42, 1.08, -3.3), start_flap = 1, pit = "airliner", see = "all", wcap = 0.4,
 		float = {pts = [Vector3(-0.55, -1.4, -0.2), Vector3(0.55, -1.4, -0.2), Vector3(-0.4, -1.08, -3.6), Vector3(0.4, -1.08, -3.6), Vector3(-0.3, -1.0, 4.0), Vector3(0.3, -1.0, 4.0), Vector3(-7.4, -1.0, 0.2), Vector3(7.4, -1.0, 0.2)], k = [3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 3.6e4, 9.0e3, 9.0e3], hull = 6, keel = -1.4, draft = 0.48},
 		ap = {far = 8500.0, bank = 0.5, climb = 0.06, up = 0.085, speed_first = true, dn = -0.08, alt = 1800.0, slow = 64.0, slow_d = 5000.0, base = 0.66},
+	},
+	# The three old fighters stand on a tail wheel: wheels[0] is the one at the back. brakes: weaker than the others', or they stand on their nose.
+	"dr1": {
+		title = "Fokker Dr.I", sound = "rotary", short = "Triplane", kind = "Old fighter", nocabin = true, blurb = "The Red Baron's triplane of 1917: three wings, 110 horsepower, no roof. Slow, tiny, and it turns on the spot.",
+		mass = 586.0, I = Vector3(800.0, 1050.0, 560.0), S = 18.66, b = 7.19, c = 1.0,
+		CL0 = 0.32, CLa = 4.4, stall = 16.0, CD0 = 0.040, K = 0.072, flap_CL = 0.0, flap_CD = 0.0, gear_CD = 0.0,
+		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.7, wave = 12.0, CYb = 0.7,
+		Cm0 = 0.02, Cma = -0.7, Cmq = -20.0, Cmde = 0.55, Clb = -0.06, Clp = -0.5, Clda = 0.075, Cnb = 0.09, Cnr = -0.22, Cndr = 0.075, Cnda = -0.008,
+		engines = [0.0], start_time = 3.0, thrust = 3100.0, ab = 0.0, reverse = 0.0, spool = 1.1, thrust_y = 0.0, prop = 33.0,
+		flaps = [0.0], flap_names = ["NONE"], vfe = 70.0, vle = 90.0, vne = 72.0, gear_time = 1.0, fixed_gear = true, open_pit = true,
+		wheels = [Vector3(0, -0.52, 3.72), Vector3(-0.83, -1.62, -0.52), Vector3(0.83, -1.62, -0.52)], k = [9.0e3, 2.3e4, 2.3e4], steer = 0.7, brakes = 0.45, hurt = 0.6,
+		body = [Vector3(0, -0.1, -1.75), Vector3(0, 0.1, 4.0), Vector3(-3.55, 1.05, -0.2), Vector3(3.55, 1.05, -0.2), Vector3(-2.8, -0.55, 0.15), Vector3(2.8, -0.55, 0.15), Vector3(0, -0.62, 0.3), Vector3(0, 1.0, 3.8)],
+		nmax = 5.0, nmin = -1.5, dn = 1.5, gam = 28.0, bank = 58.0, pmax = 95.0, amax = 13.5, tail = 14.0, sink_ok = 4.0, fbw = false,
+		vr = 21.0, vref = 25.0, cruise = 44.0, chase = 9.5, eye = Vector3(0, 0.72, 0.98), start_flap = 0, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
+		ap = {far = 8500.0, bank = 0.6, climb = 0.07, up = 0.10, speed_first = true, dn = -0.12, alt = 1100.0, slow = 36.0, slow_d = 3000.0, base = 0.62},
+	},
+	"spit": {
+		title = "Supermarine Spitfire", sound = "merlin", short = "Spitfire", kind = "Old fighter", nocabin = true, blurb = "The British fighter of 1943: oval wings, one V12 engine of 1,600 horsepower. Light and quick on the stick.",
+		mass = 3350.0, I = Vector3(1.09e4, 1.45e4, 6.6e3), S = 22.48, b = 11.23, c = 2.0,
+		CL0 = 0.18, CLa = 4.9, stall = 16.0, CD0 = 0.0215, K = 0.066, flap_CL = 0.55, flap_CD = 0.075, gear_CD = 0.014,
+		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.80, wave = 10.0, CYb = 0.8,
+		Cm0 = 0.015, Cma = -0.55, Cmq = -15.0, Cmde = 0.46, Clb = -0.08, Clp = -0.45, Clda = 0.062, Cnb = 0.11, Cnr = -0.20, Cndr = 0.07, Cnda = -0.006,
+		engines = [0.0], start_time = 5.0, thrust = 15000.0, ab = 0.0, reverse = 0.0, spool = 0.8, thrust_y = 0.0, prop = 120.0,
+		flaps = [0.0, 1.0], flap_names = ["UP", "DOWN"], vfe = 74.0, vle = 90.0, vne = 212.0, gear_time = 4.5,
+		wheels = [Vector3(0, -0.45, 5.05), Vector3(-0.88, -1.78, -0.66), Vector3(0.88, -1.78, -0.66)], k = [4.2e4, 1.25e5, 1.25e5], steer = 0.7, brakes = 0.5, hurt = 0.8,
+		body = [Vector3(0, 0.0, -3.4), Vector3(0, 0.25, 5.9), Vector3(-5.55, 0.12, 0.2), Vector3(5.55, 0.12, 0.2), Vector3(0, -0.72, 0.6), Vector3(0, 1.75, 5.5)],
+		nmax = 6.5, nmin = -2.5, dn = 2.2, gam = 45.0, bank = 62.0, pmax = 115.0, amax = 13.5, tail = 13.0, sink_ok = 4.4, fbw = false,
+		vr = 43.0, vref = 46.0, cruise = 115.0, chase = 14.5, eye = Vector3(0, 0.80, 1.22), start_flap = 0, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
+		ap = {far = 9000.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 74.0, slow_d = 6500.0, base = 0.56, slip = true},
+	},
+	"p51": {
+		title = "P-51 Mustang", sound = "merlin", short = "Mustang", kind = "Old fighter", nocabin = true, blurb = "The American escort fighter of 1944: bare metal, a clear bubble to look out of, and faster than the Spitfire.",
+		mass = 4300.0, I = Vector3(1.55e4, 2.05e4, 9.2e3), S = 21.83, b = 11.28, c = 2.05,
+		CL0 = 0.15, CLa = 4.9, stall = 16.0, CD0 = 0.0178, K = 0.068, flap_CL = 0.75, flap_CD = 0.08, gear_CD = 0.015,
+		brake_CD = 0.0, brake_CL = 0.0, mcrit = 0.79, wave = 10.0, CYb = 0.8,
+		Cm0 = 0.015, Cma = -0.6, Cmq = -16.0, Cmde = 0.48, Clb = -0.08, Clp = -0.45, Clda = 0.060, Cnb = 0.12, Cnr = -0.20, Cndr = 0.072, Cnda = -0.006,
+		engines = [0.0], start_time = 5.0, thrust = 17000.0, ab = 0.0, reverse = 0.0, spool = 0.8, thrust_y = 0.0, prop = 135.0,
+		flaps = [0.0, 0.4, 1.0], flap_names = ["UP", "20", "50"], vfe = 78.0, vle = 90.0, vne = 226.0, gear_time = 5.5,
+		wheels = [Vector3(0, -0.62, 4.75), Vector3(-1.80, -1.95, -0.72), Vector3(1.80, -1.95, -0.72)], k = [5.2e4, 1.6e5, 1.6e5], steer = 0.7, brakes = 0.5, hurt = 0.8,
+		body = [Vector3(0, 0.05, -3.45), Vector3(0, 0.25, 6.2), Vector3(-5.6, -0.12, 0.25), Vector3(5.6, -0.12, 0.25), Vector3(0, -1.0, 1.6), Vector3(0, 1.85, 5.7)],
+		nmax = 6.5, nmin = -2.5, dn = 2.0, gam = 45.0, bank = 62.0, pmax = 105.0, amax = 13.5, tail = 13.0, sink_ok = 4.6, fbw = false,
+		vr = 47.0, vref = 50.0, cruise = 128.0, chase = 15.0, eye = Vector3(0, 0.82, 0.72), start_flap = 1, pit = "fighter", see = "all", long_nose = true, wcap = 0.4,
+		ap = {far = 9500.0, bank = 0.75, climb = 0.11, up = 0.16, speed_first = true, dn = -0.075, alt = 2400.0, slow = 78.0, slow_d = 7000.0, base = 0.54, slip = true},
+	},
+	# sweep: from this Mach number the wings fold back, and at the second they are all the way back.
+	"f14": {
+		title = "F-14 Tomcat", sound = "tomcat", short = "Tomcat", kind = "Jet fighter", seats = 2, blurb = "The big carrier fighter whose wings fold back by themselves when it goes fast. Two seats, two engines, a hook.",
+		mass = 25500.0, I = Vector3(3.1e5, 3.7e5, 9.0e4), S = 70.0, b = 19.55, c = 3.4,
+		CL0 = 0.08, CLa = 4.1, stall = 25.0, CD0 = 0.0205, K = 0.088, flap_CL = 0.42, flap_CD = 0.04, gear_CD = 0.026,
+		brake_CD = 0.075, brake_CL = 0.0, mcrit = 0.9, wave = 1.6, CYb = 1.0,
+		Cm0 = 0.0, Cma = -0.28, Cmq = -6.5, Cmde = 0.52, Clb = -0.08, Clp = -0.38, Clda = 0.052, Cnb = 0.20, Cnr = -0.34, Cndr = 0.07, Cnda = 0.0,
+		engines = [-1.45, 1.45], start_time = 11.0, thrust = 150000.0, ab = 98000.0, reverse = 0.0, spool = 0.5, thrust_y = 0.0, sweep = [0.52, 0.88],
+		flaps = [0.0, 1.0], flap_names = ["UP", "DOWN"], vfe = 135.0, vle = 145.0, vne = 400.0, gear_time = 4.0,
+		wheels = [Vector3(0, -2.62, -6.55), Vector3(-2.5, -2.62, 0.95), Vector3(2.5, -2.62, 0.95)], k = [1.9e5, 5.4e5, 5.4e5], steer = 0.7,
+		body = [Vector3(0, -0.15, -10.6), Vector3(0, 0.0, 7.0), Vector3(-9.7, 0.05, 3.1), Vector3(9.7, 0.05, 3.1), Vector3(0, -1.0, -3.5), Vector3(-1.0, -1.12, 1.0), Vector3(1.0, -1.12, 1.0), Vector3(-1.75, 2.3, 7.0), Vector3(1.75, 2.3, 7.0)],
+		nmax = 7.0, nmin = -2.5, dn = 2.6, gam = 60.0, bank = 66.0, pmax = 120.0, amax = 18.0, tail = 11.0, sink_ok = 5.0, fbw = true,
+		vr = 70.0, vref = 70.0, cruise = 200.0, chase = 27.0, eye = Vector3(0, 1.08, -6.35), start_flap = 1, pit = "fighter", see = "all", wcap = 0.032, hud = true, hook = true,
+		ap = {far = 10500.0, bank = 0.8, climb = 0.15, up = 0.20, dn = -0.075, alt = 3200.0, slow = 120.0, slow_d = 9000.0},
 	},
 }

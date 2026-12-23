@@ -5,8 +5,8 @@ extends Node
 # From the ground the plane is heard the way it really is: late, because sound needs its time; higher while it comes and
 # lower once it has passed; quieter, duller and from its own side. See heard().
 const ONCE := ["chirp", "crash", "beep", "clunk", "click", "sonic", "thump", "thunder"]
-const LOOPS := ["roar", "fan", "wind", "burner", "rain", "prop", "rumble", "buzz", "howl", "crackle", "olympus", "whine"]
-const MOTOR := ["roar", "fan", "burner", "prop", "rumble", "buzz", "howl", "crackle", "olympus", "whine"]          # the loops that belong to the engines
+const LOOPS := ["roar", "fan", "wind", "burner", "rain", "prop", "rumble", "buzz", "howl", "crackle", "olympus", "whine", "merlin", "rotary"]
+const MOTOR := ["roar", "fan", "burner", "prop", "rumble", "buzz", "howl", "crackle", "olympus", "whine", "merlin", "rotary"]          # the loops that belong to the engines
 # loop: [loudness at idle, more at full power, how that grows with the power, pitch at idle, more at full power]. ab: loudness with the afterburner instead of the power
 const ENGINES := {
 	twin = {roar = [0.06, 0.58, 2.0, 0.74, 0.42], whine = [0.07, 0.13, 1.0, 0.52, 0.70]},                                                     # 737, E190
@@ -18,6 +18,9 @@ const ENGINES := {
 	concorde = {olympus = [0.12, 0.76, 1.8, 0.62, 0.40], howl = [0.02, 0.10, 1.2, 0.40, 0.42], crackle = ["ab", 0.98, 1.0, 0.74, 0.0], burner = ["ab", 0.55, 1.0, 0.72, 0.0]},   # the loudest of all
 	radial = {prop = [0.16, 0.60, 1.0, 0.50, 0.66], roar = [0.0, 0.05, 1.0, 0.9, 0.0]},                                                      # Beaver: one big engine
 	radials = {prop = [0.17, 0.64, 1.0, 0.36, 0.52], roar = [0.0, 0.08, 1.0, 0.7, 0.0]},                                                     # Mallard: two, lower, out of step with each other
+	rotary = {rotary = [0.12, 0.30, 1.0, 0.70, 0.32], prop = [0.02, 0.08, 1.0, 0.50, 0.50]},                                                 # Fokker Dr.I: always turning fast, one pop after the other
+	merlin = {merlin = [0.09, 0.40, 1.1, 0.36, 0.66], prop = [0.02, 0.10, 1.0, 0.60, 0.60]},                                                 # Spitfire and Mustang: the V12
+	tomcat = {howl = [0.10, 0.36, 1.6, 0.46, 0.50], olympus = [0.05, 0.42, 1.8, 0.62, 0.38], crackle = ["ab", 0.86, 1.0, 0.98, 0.0], burner = ["ab", 0.40, 1.0, 0.92, 0.0]},   # two older, deeper engines
 }
 const AIR := 343.0               # metres sound travels in a second
 static var streams := {}

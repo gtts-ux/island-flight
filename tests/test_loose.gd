@@ -33,7 +33,7 @@ func _plane(id: String):
 	ok(l.is_empty(), "outside: every part is fixed to another%s" % ("" if l.is_empty() else ":\n      " + "\n      ".join(l)))
 	# a leg has to come out of the plane, not start below it
 	var tm := TriangleMesh.new(); tm.create_from_faces(skin); var short := []
-	for q in body.legs:
+	for q in ([] if Specs.ALL[id].has("fixed_gear") else body.legs):          # wheels that never fold stand on struts, which are part of the body
 		var top: Vector3 = body.global_transform.affine_inverse() * q[0].global_position; var h := tm.intersect_ray(top + Vector3.DOWN * 0.8, Vector3.UP); var gap: float = INF if h.is_empty() else h.position.y - top.y
 		if gap > 0.0 and not tm.intersect_segment(top, top + Vector3(-signf(top.x) * 0.2, 0, 0)).is_empty(): gap = 0.0          # the Mallard's are hinged to the side of the hull
 		if gap > 0.0: short.append("%.0f mm at %s" % [gap * 1000.0, top.snapped(Vector3.ONE * 0.01)])

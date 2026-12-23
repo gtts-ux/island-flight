@@ -211,7 +211,7 @@ func _keep_clear(p: Jet, dt: float, pp: Vector3, x: float):
 			if Vector2(d.x, d.z).length() < 1800.0 and absf(d.y) < 190.0: want = -170.0 if d.y > 0.0 and p.pos.y > 700.0 else 170.0
 	p.dodge = move_toward(p.dodge, want, dt * (9.0 if want != 0.0 else 4.0))
 
-static func _rest(p: Jet) -> float: return -Specs.ALL[p.id].wheels[1].y - 0.21
+static func _rest(p: Jet) -> float: return Specs.rest(Specs.ALL[p.id]).origin.y
 func _place(p: Jet, dt: float):
 	var n := p.pts.size(); var i := clampi(int(p.along / p.step), 0, n - 2); var k := clampf(p.along / p.step - i, 0.0, 1.0); var a := p.pts[maxi(i - 1, 0)]; var b := p.pts[i]; var c := p.pts[i + 1]; var d := p.pts[mini(i + 2, n - 1)]
 	var at := b.cubic_interpolate(c, a, d, k); var h0 := (c - a).normalized(); var h1 := (d - b).normalized(); var dir := h0.lerp(h1, k).normalized(); var air: bool = p.phase in ["fly", "patrol"] and at.y > p.s.ground + 1.5

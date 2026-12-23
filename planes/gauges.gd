@@ -77,6 +77,7 @@ func _spec(what: String) -> Dictionary:
 		"flap":
 			var n: int = maxi(s.flaps.size() - 1, 1); return one.call("FLAPS", "", 0.0, float(n), 1.0, func(): return m.f.flap * n, {a0 = -90.0, a1 = 90.0, minor = 1, elec = true})
 		"g": return one.call("G", "", -3.0, 9.0, 3.0, func(): return m.f.nz, {minor = 3})
+		"sweep": return one.call("SWEEP", "DEG", 20.0, 70.0, 10.0, func(): return 20.0 + 46.0 * m.f.swept, {elec = true, minor = 2})
 		"aoa": return one.call("ALPHA", "DEG", -5.0, 25.0, 5.0, func(): return rad_to_deg(m.f.alpha) if m.f.V > 12.0 else 0.0, {})
 		"trim": return one.call("TRIM", "", -1.0, 1.0, 0.5, func(): return m.assist.trim, {a0 = -90.0, a1 = 90.0, fmt = "%+.1f"})
 		"clock":

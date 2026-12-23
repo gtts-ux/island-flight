@@ -30,7 +30,7 @@ func marks(dir: String):
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 2 and hor < 0: hor = i
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 4 and spd < 0: spd = i
 		for i in g.list.size(): var k: int = int(g.uv2[i * 29].y); if k == 1 and hdg < 0: hdg = i
-		ok((said == "") == (id in ["f16", "f18"]), "%s: the tips name a colour only where the marks have one" % Specs.ALL[id].title)
+		ok((said == "") == (id in ["f16", "f18", "f14"]), "%s: the tips name a colour only where the marks have one" % Specs.ALL[id].title)
 		if hor < 0 or spd < 0: continue
 		var h: Vector4 = g.vals[hor]; var s: Vector4 = g.vals[spd]
 		ok(path.size() == 2 and absf(h.z - path[0]) < 0.12 and absf(h.w - path[1]) < 0.12, "  the diamonds on the horizon stand where the landing path is: %.2f %.2f, %s" % [h.z, h.w, path])
@@ -45,7 +45,7 @@ func seat(dir: String, id: String, yaw: float, pitch: float, down := false):
 
 ## Damage seen from the seat: the left wing whole, the left wing broken off, and the tail gone. -- --hurt <dir>
 func hurt(dir: String):
-	var ids := ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]; var sheet := Image.create(1440, 295 * ids.size(), false, Image.FORMAT_RGB8); Settings.d.traffic = false; Settings.d.hints = false
+	var ids := ["f16", "f18", "f14", "p51", "spit", "dr1", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]; var sheet := Image.create(1440, 295 * ids.size(), false, Image.FORMAT_RGB8); Settings.d.traffic = false; Settings.d.hints = false
 	for i in ids.size():
 		await go(ids[i], "Air", "Midday"); main.hud.visible = false; var f = main.f
 		for k in 3:
@@ -96,8 +96,8 @@ func readme(dir: String):
 		(await one.call(q[1], q[2], q[3], q[4], 1344, 840) as Image).save_jpg("%s/%s.jpg" % [dir, q[0]], 0.88)
 	var all := Image.create(1920, 1200, false, Image.FORMAT_RGB8); var ids: Array = Specs.ALL.keys()
 	for i in ids.size():
-		var im: Image = await one.call(ids[i], "Air", "Midday", Vector2(-0.30 if Specs.ALL[ids[i]].pit == "airliner" else 0.0, -0.42), 634, 294); im.convert(Image.FORMAT_RGB8)
-		all.blit_rect(im, Rect2i(0, 0, 634, 294), Vector2i(6 + (i % 3) * 640 - 3, 4 + (i / 3) * 300 - 1))
+		var im: Image = await one.call(ids[i], "Air", "Midday", Vector2(-0.30 if Specs.ALL[ids[i]].pit == "airliner" else 0.0, -0.42), 474, 294); im.convert(Image.FORMAT_RGB8)
+		all.blit_rect(im, Rect2i(0, 0, 474, 294), Vector2i(3 + (i % 4) * 480, 3 + (i / 4) * 300))
 	all.save_jpg(dir + "/cockpits.jpg", 0.88)
 ## Every cockpit all the way round (9 headings x 4 heights) on the runway, one contact sheet per plane, to find holes
 func ring(dir: String, only: String):
@@ -145,6 +145,7 @@ func clicks(only := "", names := ""):          # only: planes with commas, or no
 			else:
 				await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
 			if c.name == "Warning light": main.f.gear_down = main.f.amph; main.f.gear = 1.0 if main.f.amph else 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)
+			if c.name == "Warning light" and main.f.s.has("fixed_gear"): main.f.q = main.f.q * Quaternion(Vector3.BACK, 1.15)          # its wheels are always down: a steep bank instead
 			if c.name == "Fly to the destination": main.ap_mode = "hold"
 			if c.name == "Drag parachute": main.f.vel = main.f.q * Vector3(0, 0, -60)
 			if c.name == "Trim wheel": main.assist.easy = false

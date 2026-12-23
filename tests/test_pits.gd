@@ -91,6 +91,8 @@ func _holes(c: Cockpit, id: String, s: Dictionary):
 				break
 			# looking back over the bow, past the deck behind the seat, you see out of the plane as through a real bubble canopy
 			if not shut and bubble and d.z > 0.0 and (e + d * ((0.34 - e.z) / d.z)).y > -0.17: shut = true
+			# in a plane without a roof you look out over the rim, or up into the sky
+			if not shut and s.has("open_pit"): var q: Vector3 = e + d * ((-0.24 - e.y) / d.y if d.y < 0.0 else 99.0); shut = pow(q.x / 0.29, 2.0) + pow(q.z / 0.37, 2.0) > 1.0
 			if not shut: holes.append([e, d, _leave(e, d, c.get_meta("lo"), c.get_meta("hi"))])
 	var seen := {}
 	for h in holes:

@@ -75,7 +75,7 @@ func by_hand(i: int) -> bool: return ISLANDS[i].get("hand", false)
 ## How much of their usual grip wheels have at a place: 1, or far less on ice.
 func grip(x: float, z: float) -> float: return ISLANDS[ICE].grip if x < -24000.0 and z < 20000.0 else 1.0
 ## Planes that can stop on the short runway of ice, the fighters with their hook in the cable. The test `test_flight -- ice` lands them all there.
-func ice_ok(id: String) -> bool: return id in ["b737", "f16", "f18", "crj100", "e190", "beaver", "mallard"]
+func ice_ok(id: String) -> bool: return id in ["b737", "f16", "f18", "crj100", "e190", "beaver", "mallard", "dr1", "spit", "p51", "f14"]
 ## Where a take-off from the runway starts, on its wheels (up: how high the plane stands), and the heading.
 func start(i: int, up: float) -> Array:
 	return [to_world(i, half(i) - 60.0, 0, up), fposmod(ISLANDS[i].hdg + 180.0, 360.0)] if oneway(i) else [to_world(i, 60.0 - half(i), 0, up), ISLANDS[i].hdg]

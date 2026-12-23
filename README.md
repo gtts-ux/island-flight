@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, towns and a big city in which every building can break, airports where buses, fuel trucks and people are at work, an aircraft carrier, rain and storms, day and night, thirteen missions, and rescue flights to fires and to a president lost at sea.
+A flight simulator for Mac, made with Godot 4.7.2. Sixteen planes, from the Red Baron's triplane and the Spitfire to the Tomcat, Concorde, the A380 and two seaplanes, six islands with airports, one of them all ice, towns and a big city in which every building can break, airports where buses, fuel trucks and people are at work, an aircraft carrier, rain and storms, day and night, thirteen missions, and rescue flights to fires and to a president lost at sea.
 
 ![Flying Concorde](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
@@ -18,11 +18,15 @@ A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Conco
 ![The Concorde cabin, with speed and height over the aisle](docs/concorde_cabin.jpg)
 ![The main menu](docs/menu.jpg)
 ![The 737 cockpit](docs/cockpit.jpg)
-![All twelve cockpits, each laid out like the real one](docs/cockpits.jpg)
+![All sixteen cockpits, each laid out like the real one](docs/cockpits.jpg)
 ![Looking over your shoulder in the Beaver](docs/wing.jpg)
 ![The aircraft carrier](docs/carrier.jpg)
 ![The 747 at Coral Atoll](docs/747.jpg)
 ![The Blackbird](docs/blackbird.jpg)
+![The Red Baron's triplane](docs/triplane.jpg)
+![The Spitfire](docs/spitfire.jpg)
+![The Mustang](docs/mustang.jpg)
+![The Tomcat with its wings folded back](docs/tomcat.jpg)
 ![Walking through the 747](docs/cabin.jpg)
 ![Coming in at night](docs/night.jpg)
 ![Missions](docs/missions.jpg)
@@ -43,13 +47,13 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 | Roll | A / D, or Left / Right | Left stick |
 | Rudder, steer on the ground | Q / E | LB / RB |
 | Throttle up / down | Shift / Ctrl, or = / - | RT / LT |
-| Afterburner (fighter, Blackbird, Concorde) | Tab | Press left stick |
+| Afterburner (jet fighters, Blackbird, Concorde) | Tab | Press left stick |
 | Landing gear | G | X |
 | Flaps down / up | F / V | D-pad down / up |
 | Airbrake | B | B |
 | Wheel brakes (airliners also reverse their engines) | Space | A |
 | Catapult launch, on the ship | Space | A |
-| Carrier hook (fighter), drag parachute (Blackbird) | J | |
+| Carrier hook (jet fighters), drag parachute (Blackbird) | J | |
 | Next destination | N | |
 | Trim (Realistic airliners) | . / , | D-pad left / right |
 | Autopilot on / off | Z | Press right stick |
@@ -158,6 +162,10 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 | Boeing 737 | The easy one to start with |
 | F-16 style fighter | Light and sharp, with a hook for the ship |
 | F/A-18F Super Hornet | Two seats (look over your shoulder), two engines with afterburner, and a hook for the ship |
+| F-14 Tomcat | The big carrier fighter. Its wings fold back by themselves from about Mach 0.5 and come forward again when you slow down. Two seats, two engines with afterburner, a hook |
+| Fokker Dr.I triplane | The Red Baron's plane of 1917. Open cockpit, three wings, wheels that stay down, no flaps. It lifts off at about 40 kt and turns on the spot |
+| Supermarine Spitfire | The British fighter of the Second World War, light and quick, with a V12 you can hear |
+| P-51 Mustang | The American escort fighter: bare metal, a clear bubble over your head, and faster than the Spitfire |
 | Boeing 747 | Four engines, slow and heavy. Start the descent early |
 | Airbus A380 | The biggest: two full decks to walk, 500 tonnes. Turn and descend very early |
 | Bombardier CRJ100 | Small regional jet with its engines on the tail. Light and lively |
@@ -165,6 +173,8 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 | Northrop B-2 Spirit | Black flying wing with no tail and four buried engines. Two crew side by side, no cabin |
 | Blackbird | Passes Mach 3 above 70,000 ft. Turns are very wide, and it lands fast: press J for the parachute |
 | Concorde | Four engines with afterburner. Use them (Tab, or the REHEAT lever) to pass Mach 1, then climb to about 55,000 ft for Mach 2. It has no flaps: it lands at about 170 kt with the nose high, and the nose droops when the gear is down so you can see the runway |
+
+**The three old fighters** stand on a tail wheel, so on the ground the long nose hides the runway: look past its side, or from outside with C. They have no reversers and gentle brakes. Keep them straight with Q and E until the tail comes up.
 
 **Paint.** For the airliners the menu has a Paint row: plain, American, Ryanair, Emirates or LOT. The marks are simple imitations drawn by the game, not the airlines' own artwork, and the lettering uses fonts that come with the Mac.
 
@@ -182,7 +192,7 @@ A glacier in the north-west with one short runway: 1,600 m of bare ice on a shel
 - A mountain stands right behind the far end. You land from the sea and take off towards it; there is no second way in.
 - The approach is steeper than elsewhere, and there is no autoland: at 300 ft the landing is yours.
 - Touch down right behind the red bar, use the reversers (Space), and steer with small movements.
-The 737, the regional jets and the seaplanes can stop there. The fighters lower the hook (J) and catch the cable 570 m from the start. The menu warns you about the planes that would slide off the end.
+The 737, the regional jets, the seaplanes and the three old fighters can stop there. The jet fighters lower the hook (J) and catch the cable 570 m from the start. The menu warns you about the planes that would slide off the end.
 Where it is cold, on Icefang and Frostpeak, rain falls as snow.
 
 ## Aircraft carrier

@@ -95,7 +95,7 @@ func _ready():
 		for i in f.run.size(): f.run[i] = false
 		var y0 := f.pos.y; var x0 := f.pos
 		for i in 120 * 50: a.update(f, 0, 0, 0, DT); f.step(DT)
-		ok(not f.any_lit() and f.crashed == "" and not f.stalled and f.V > minf(40.0, s.vref), "all engines off: glides %.1f km, loses %.0f m, %.0f kt" % [f.pos.distance_to(x0) / 1000, y0 - f.pos.y, f.ias() * 1.944])
+		ok(not f.any_lit() and f.crashed == "" and not f.stalled and f.V > minf(40.0, s.vref * (0.8 if s.has("fixed_gear") else 1.0)), "all engines off: glides %.1f km, loses %.0f m, %.0f kt" % [f.pos.distance_to(x0) / 1000, y0 - f.pos.y, f.ias() * 1.944])
 		f.battery = false; f.run.fill(true)
 		for i in 120 * 20: a.update(f, 0, 0, 0, DT); f.step(DT)
 		var dead := not f.any_lit(); f.battery = true

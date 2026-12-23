@@ -13,7 +13,7 @@ class Wreck:
 	var age := 0.0; var nodes := []; var lit := []; var sinking := []          # [node, seconds afloat, depth still to go]
 	var lots := []; var todo := []          # fallen pieces still to be baked in, one in a frame, and the meshes they go into
 var all: Array[Wreck] = []
-var _mats := {}; var _shader: Shader; var _cache := {}          # mesh -> its arrays, so each is fetched from the graphics card once
+var _mats := {}; var _shaders := {}; var _cache := {}          # mesh -> its arrays, so each is fetched from the graphics card once
 var _plain: ShaderMaterial
 var bake_ms := 0
 
@@ -89,7 +89,8 @@ func _add_piece(l: Dictionary, d: Debris):
 	for c in d.get_children():
 		var m := c as MeshInstance3D
 		if m == null or m.mesh == null: continue
-		if l.mat == null: l.mat = _paint_of(m.material_override)
+		var sm := m.material_override as ShaderMaterial
+		if l.mat == null or sm and sm.shader == PlaneModel.fighter_shader(): l.mat = _paint_of(sm)          # the paint that can do more, when there are both
 		var xf := d.transform * m.transform
 		_add_mesh(l, m, xf, xf, _rules(m.material_override), 0.4)
 ## The torn sheets, settled on the ground if they still fly.
@@ -159,10 +160,10 @@ func _add_mesh(l: Dictionary, m: MeshInstance3D, at: Transform3D, was: Transform
 	var turn := at.basis.inverse().transposed(); var flip := at.basis.determinant() < 0.0; var here := at; here.origin -= l.at
 	for s in m.mesh.get_surface_count():
 		var mat: Material = m.material_override if m.material_override else m.mesh.surface_get_material(s)
-		var mode := 0.0; var gloss := 0.3; var tint := Color.WHITE; var own := true
+		var mode := 0.0; var gloss := 0.3; var tint := Color.WHITE; var own := true; l.off = Vector3.ZERO
 		if mat is ShaderMaterial:
-			if not mat.shader.resource_path.ends_with("plane.gdshader"): continue
-			var x = mat.get_shader_parameter("mode"); mode = 0.0 if x == null else float(x); x = mat.get_shader_parameter("gloss"); gloss = 0.28 if x == null else float(x)
+			if mat.shader != PlaneModel.fighter_shader() and not mat.shader.resource_path.ends_with("plane.gdshader"): continue
+			var x = mat.get_shader_parameter("mode"); mode = 0.0 if x == null else float(x); x = mat.get_shader_parameter("gloss"); gloss = 0.28 if x == null else float(x); x = mat.get_shader_parameter("shift"); if x != null: l.off = x
 		elif mat is StandardMaterial3D:
 			var glass: bool = mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 			if mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or glass and mat.roughness > 0.1: continue          # lamps and the blur of propellers
@@ -186,7 +187,7 @@ func _add_mesh(l: Dictionary, m: MeshInstance3D, at: Transform3D, was: Transform
 		if there.is_empty():          # all of it, as it is
 			l.v.append_array(vv)
 			for i in v.size():
-				var c: Color = col[i] * tint if col.size() else tint; c.a = gloss; l.c.append(c); l.n.append(turn * nn[i]); var q := v[i]; l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
+				var c: Color = col[i] * tint if col.size() else tint; c.a = gloss; l.c.append(c); l.n.append(turn * nn[i]); var q: Vector3 = v[i] + l.off; l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
 		for k in range(0, ix.size() - 2, 3):
 			var i0 := ix[k]; var i1 := ix[k + 1]; var i2 := ix[k + 2]
 			if there.is_empty():
@@ -197,7 +198,7 @@ func _add_mesh(l: Dictionary, m: MeshInstance3D, at: Transform3D, was: Transform
 			for j in ([i0, i2, i1] if flip else [i0, i1, i2]):
 				if map[j] < 0:
 					map[j] = l.v.size(); var c: Color = col[j] * tint if col.size() else tint; c.a = gloss
-					l.v.append(vv[j]); l.n.append(turn * nn[j]); l.c.append(c); var q := v[j]; l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
+					l.v.append(vv[j]); l.n.append(turn * nn[j]); l.c.append(c); var q: Vector3 = v[j] + l.off; l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
 				l.ix.append(map[j])
 ## A triangle the cut runs through: what is left of it, ending where the cut is, with a torn black edge.
 func _clip(l: Dictionary, cut: Dictionary, tri: Array, there: PackedByteArray, v: PackedVector3Array, pp: PackedVector3Array, nn: PackedVector3Array, col: PackedColorArray, tint: Color, deep: int, here: Transform3D, turn: Basis, mode_soot: float, gloss: float):
@@ -215,7 +216,7 @@ func _clip(l: Dictionary, cut: Dictionary, tri: Array, there: PackedByteArray, v
 			_corner(l, here * q, turn * nn[i].lerp(nn[j], t), c * 0.16, q, floorf(mode_soot) + 0.49, gloss); n += 1
 	for k in range(1, n - 1): l.ix.append(first); l.ix.append(first + k); l.ix.append(first + k + 1)
 func _corner(l: Dictionary, at: Vector3, normal: Vector3, c: Color, q: Vector3, mode_soot: float, gloss: float):
-	c.a = gloss; l.v.append(at); l.n.append(normal); l.c.append(c); l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
+	q += l.off; c.a = gloss; l.v.append(at); l.n.append(normal); l.c.append(c); l.p.append(q.x); l.p.append(q.y); l.p.append(q.z); l.p.append(mode_soot)
 
 ## The material of a wreck of this plane in this paint: the colours are copied, so the next flight's livery leaves it alone.
 func _paint_of(src: ShaderMaterial) -> ShaderMaterial:
@@ -229,14 +230,15 @@ func _paint_of(src: ShaderMaterial) -> ShaderMaterial:
 	_mats[key] = m; return m
 ## plane.gdshader for a still wreck: the paint's kind, its gloss and the place in the part come with each corner, the lights are out, and it is sooty.
 func _wreck_shader(src: Shader) -> Shader:
-	if _shader: return _shader
+	if _shaders.has(src): return _shaders[src]
 	var code := src.code
 	for r in [["uniform int mode = 0;", "varying flat int mode; varying float soot;"], ["uniform float gloss = 0.28;", "varying float gloss;"],
+			["void vertex() { p = VERTEX + shift; pn = NORMAL; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }", "void vertex() { p = CUSTOM0.xyz; pn = NORMAL; pp = p; mode = int(CUSTOM0.w); soot = fract(CUSTOM0.w) * 2.0; gloss = COLOR.a; }"],
 			["void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }", "void vertex() { p = CUSTOM0.xyz; pp = p; mode = int(CUSTOM0.w); soot = fract(CUSTOM0.w) * 2.0; gloss = COLOR.a; }"],
 			["if (VERTEX.z > -nearest || p.z < cut) discard;", ""],
 			["ALBEDO = c;", "float patch_ = texture(noise_tex, p.zy * 0.083).r * 0.6 + texture(noise_tex, p.xz * 0.31 + p.y * 0.17).r * 0.4; c = mix(c, vec3(0.018, 0.016, 0.014), clamp(soot * 1.5, 0.0, 0.95) * smoothstep(0.46, 0.62, patch_)); rough = mix(rough, 0.8, soot * 0.5); e = vec3(0.0); ALBEDO = c;"]]:
 		assert(code.contains(r[0]), "plane.gdshader has changed: " + r[0]); code = code.replace(r[0], r[1])
-	_shader = Shader.new(); _shader.code = code; return _shader
+	var done := Shader.new(); done.code = code; _shaders[src] = done; return done
 func _mesh(l: Dictionary) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = l.v; arr[Mesh.ARRAY_NORMAL] = l.n; arr[Mesh.ARRAY_COLOR] = l.c; arr[Mesh.ARRAY_CUSTOM0] = l.p; arr[Mesh.ARRAY_INDEX] = l.ix
@@ -270,6 +272,6 @@ func clear():
 	for w in all.duplicate(): _drop(w)
 ## The wreck's own shader, once, before there is a wreck.
 func warm(w: Warm):
-	var src := ShaderMaterial.new(); src.shader = load("res://planes/plane.gdshader"); src.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
+	var src := ShaderMaterial.new(); src.shader = load("res://planes/plane.gdshader"); var old := ShaderMaterial.new(); old.shader = PlaneModel.fighter_shader(); old.set_shader_parameter("mode", 11); old.set_shader_parameter("noise_tex", load("res://textures/noise.res")); src.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	var l := {v = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]), n = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]), c = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]), p = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), ix = PackedInt32Array([0, 1, 2])}
-	w.add(_paint_of(src), _mesh(l))
+	w.add(_paint_of(src), _mesh(l)); w.add(_paint_of(old), _mesh(l))

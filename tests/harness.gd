@@ -30,6 +30,7 @@ func _ready():
 	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
 	elif a[0] == "--cost": await cost()
 	elif a[0] == "--gui": await gui(a[1])
+	elif a[0] == "--wreckpics": await wreckpics(a[1])
 	elif a[0] == "--shots": await shots(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--prof-pit": var q = load("res://tests/prof_pit.gd").new(); q.main = main; add_child(q); await q.run()
 	elif a[0] == "--prof": var p = load("res://tests/prof.gd").new(); p.main = main; add_child(p); await p.run()
@@ -349,7 +350,7 @@ func sweep(only: String):
 				if f.crashed != "": notes.append("crashed: " + f.crashed)
 				if st == "Runway" and f.pos.distance_to(p0) > 2.0: notes.append("rolls away by itself %.1f m" % f.pos.distance_to(p0))
 				if st == "Runway" and f.contact < 3 and f.cat == 0: notes.append("only %d wheels on the ground" % f.contact)
-				if st == "Runway" and absf(rad_to_deg(f.pitch())) > 3.5: notes.append("sits at %.1f deg" % rad_to_deg(f.pitch()))
+				if st == "Runway" and absf(rad_to_deg(f.pitch() - f.stand())) > 3.5: notes.append("sits at %.1f deg" % rad_to_deg(f.pitch()))
 				if warned.size() and st != "Approach": notes.append("warnings: " + ", ".join(warned.keys()))
 				if st == "Approach" and warned.size(): notes.append("warnings on approach: " + ", ".join(warned.keys()))
 				var where := "%s %s %s" % [id, st, Map.ISLANDS[at].name]
@@ -399,16 +400,32 @@ func shots(dir: String, only: String):
 		main.apply(); main.start(); main.cam_i = c[4]; main._tower(); await wait(c[5]); await snap("%s/s_%s_%s_%s.jpg" % [dir, c[0], c[2], c[3]])
 	if only != "": return
 	main.f._crash("Hit the ground"); await wait(0.5); await snap(dir + "/s_boom.jpg"); await wait(1.8); await snap(dir + "/s_crash.jpg")
+## Wrecks of four planes side by side beside the runway: -- --wreckpics <dir>
+func wreckpics(dir: String):
+	DirAccess.make_dir_recursive_absolute(dir); var d: Dictionary = Settings.d; d.hints = false; d.traffic = false; d.tod = "Midday"; d.weather = "Clear"; d.start = "Runway"; d.airport = 4; d.to = 0
+	for id in ["dr1", "spit", "p51", "f14", "f16"]:
+		d.plane = id; main.apply(); main.start(); main.cam_i = 2; main.set_physics_process(false); main.hud.visible = false; main.wrecks.clear(); await wait(0.4); var f = main.f; var g := FlightModel.new(f.s, Map.height); var at := Map.to_world(4, -900.0, 90.0, 3.0)
+		g.place(at, 60.0, 50.0); g.vel.y = -7.0; g.crashed = "Hit the ground"; g._break_wing(0, 0.5, g.tip_at(0), false); main.model.transform = Transform3D(Basis(g.q), g.pos)
+		main.dmg.crash(g, main.boom, main.fire, main.model, main._piece); main.wrecks.keep(main.model, g, main.dmg, main.debris); main.dmg.reset(); main._clear_debris()
+		while main.wrecks.all.any(func(w): return not w.todo.is_empty()): main.wrecks.update(0.0, main.cam.position)
+		main.fires.clear(); var R: float = f.s.chase; at = main.wrecks.all[0].nodes[0].position + main.wrecks.all[0].nodes[0].mesh.get_aabb().get_center(); main.p0 = at + Vector3(0, 300, 0); main.p1 = main.p0
+		for k in 2: main.spy = [at + [Vector3(R * 0.8, R * 0.4, R * 0.7), Vector3(-R * 0.6, R * 0.9, -R * 0.5)][k] - main.p1, at - main.p1]; await wait(0.8); await snap("%s/%s_%d.jpg" % [dir, id, k])
+	main.spy = []
 ## Fixed viewpoints for checking how things look: [name, plane, from, to, start, time, seconds, camera offset from the plane or world position, target]
 func look(dir: String):
 	var all := [["b747", "b747", 2, 0, "Runway", "Midday", [-60, 14, -70], null], ["b747b", "b747", 2, 0, "Runway", "Morning", [42, 6, 62], null], ["sr71", "sr71", 1, 3, "Runway", "Midday", [-26, 9, -26], null], ["sr71b", "sr71", 1, 3, "Air", "Midday", [22, 10, 34], null],
 		["ship", "f16", 5, 3, "Runway", "Midday", [-150, 60, 190], null], ["shipn", "f16", 5, 3, "Runway", "Night", [-130, 45, 200], null], ["cat", "f16", 5, 3, "Runway", "Morning", [-14, 5, 16], null], ["sstern", "f16", 3, 5, "Landing", "Midday", null, null],
 		["stern", "f16", 5, 3, "Runway", "Midday", [-80, 12, 235], [-35, -8, 180]], ["tower", "f16", 5, 3, "Runway", "Morning", [-60, 22, 20], [25, 8, 30]], ["d747", "b747", 2, 0, "Runway", "Morning", [-46, 9, -62], null], ["dship", "f16", 5, 3, "Runway", "Morning", [-120, 40, 170], [-5, 0, 40]], ["dsr", "sr71", 1, 0, "Air", "Midday", [-17, 5, -24], null], ["coral", "f16", 2, 0, "Runway", "Midday", [-2600, 900, 2800], [0, 0, 0]], ["corallow", "f16", 2, 0, "Runway", "Midday", [420, 30, -900], [0, 5, -2200]], ["frost", "f16", 3, 0, "Runway", "Midday", [-2500, 900, 4200], [0, 300, 0]], ["frostlow", "f16", 3, 0, "Runway", "Morning", [60, 8, 120], [0, 120, -900]], ["hub", "b747", 4, 0, "Runway", "Midday", [-900, 420, 900], [-300, 0, -1400]], ["hublow", "b747", 4, 0, "Runway", "Midday", [60, 12, 60], [-400, 10, -1200]], ["three", "b747", 4, 0, "Runway", "Midday", [380, 140, 620], [380, 0, -200]], ["city", "b747", 4, 0, "Runway", "Midday", [-3200, 700, 1200], [-6800, 60, -1500]], ["citylow", "b747", 4, 0, "Runway", "Morning", [-5900, 160, -700], [-6800, 70, -1500]], ["street", "b747", 4, 0, "Runway", "Midday", [-5400, 14, -2390], [-7000, 24, -2376]], ["cityn", "b747", 4, 0, "Runway", "Night", [-3200, 700, 1200], [-6800, 60, -1500]], ["isle", "b747", 4, 0, "Runway", "Midday", [7000, 6000, 7000], [-5000, 0, -1500]], ["conc", "conc", 4, 0, "Runway", "Midday", [-34, 7, -52], null], ["concb", "conc", 4, 0, "Runway", "Morning", [30, 9, 44], null], ["conct", "conc", 4, 0, "Runway", "Midday", [-2, 70, 30], null], ["conca", "conc", 4, 0, "Air", "Midday", [-38, 12, -50], null], ["concu", "conc", 4, 0, "Air", "Midday", [-30, -22, 20], null], ["stand", "conc", 4, 0, "Runway", "Midday", [-420, 60, -1180], [-620, 5, -1290]], ["dconc", "conc", 4, 0, "Runway", "Midday", [-40, 9, -60], [0, 2, -6]], ["dcity", "conc", 4, 0, "Runway", "Sunset", [-3600, 520, 2400], [-6600, 80, -1300]], ["dhub", "b747", 4, 0, "Runway", "Morning", [-700, 260, 500], [-250, 0, -900]], ["cnose", "conc", 4, 0, "Runway", "Midday", [-5, 2.2, -24], [0, 0, -30]], ["cnose2", "conc", 4, 0, "Runway", "Midday", [4, -0.5, -33], [0, 0, -28]], ["cnoseup", "conc", 4, 0, "Air", "Midday", [-5, 2.2, -24], [0, 0, -30]], ["croot", "conc", 4, 0, "Runway", "Midday", [-9, -3.5, -4], [-3, -1.5, 2]], ["ctail", "conc", 4, 0, "Runway", "Midday", [-8, 3, 30], [0, 2, 18]], ["cpods", "conc", 4, 0, "Runway", "Midday", [-12, -3.6, 24], [-5, -2, 10]], ["landside", "b737", 4, 0, "Runway", "Midday", [-1080, 35, -1180], [-900, 5, -1440]], ["access", "b737", 4, 0, "Runway", "Midday", [-1250, 45, -2200], [-860, 0, -1440]], ["fuel", "b737", 4, 0, "Runway", "Midday", [-700, 30, 220], [-790, 5, 330]], ["edge", "b737", 4, 0, "Runway", "Midday", [-4750, 25, -1440], [-5700, 15, -1300]], ["park", "b737", 4, 0, "Runway", "Morning", [-6100, 90, -1650], [-6400, 10, -2064]], ["ring", "b737", 4, 0, "Runway", "Midday", [-4760, 22, -3420], [-5000, 5, -3640]], ["ringn", "b737", 4, 0, "Runway", "Night", [-4600, 120, -3900], [-6700, 0, -1440]], ["ringd", "b737", 4, 0, "Runway", "Midday", [-4600, 120, -3900], [-6700, 0, -1440]], ["accn", "b737", 4, 0, "Runway", "Night", [-1500, 150, -1000], [-860, 0, -1440]], ["old", "b737", 0, 1, "Runway", "Midday", [-2500, 900, 3200], [0, 0, 0]]]
+	all.append_array([["triplane", "dr1", 1, 0, "Air", "Midday", [-4.5, 1.6, -5.9], null, 330.0, 40.0, -0.35], ["spitfire", "spit", 3, 0, "Air", "Morning", [7.0, 4.2, -9.5], null, 700.0, 110.0, 0.45],          # these four: also height, speed and bank
+		["mustang", "p51", 2, 0, "Air", "Midday", [-8.5, 3.0, -9.0], null, 500.0, 120.0, -0.3], ["tomcat", "f14", 0, 5, "Air", "Sunset", [-13.0, 9.5, -15.0], null, 1500.0, 330.0, 0.35]])
 	var only: String = OS.get_cmdline_user_args()[2] if OS.get_cmdline_user_args().size() > 2 else ""
 	for c in all:
 		if only != "" and not c[0] in only.split(","): continue
 		for k in 5: Settings.d[["plane", "airport", "to", "start", "tod"][k]] = c[k + 1] if c[k + 1] is not String or c[k + 1] != "Landing" else "Approach"
-		main.apply(); main.start(); main.hud.visible = false; main.cam_i = 2; await wait(0.5)
+		main.apply(); main.start(); main.hud.visible = false; main.cam_i = 2
+		if c.size() > 8:
+			var f: FlightModel = main.f; f.q = f.q * Quaternion(Vector3.FORWARD, c[10]); f.pos.y = c[8]; f.vel = f.q * Vector3(0, 0, -c[9]); f.throttle = 0.8; f.swept = 1.0 if c[9] > 300.0 else 0.0; main.p0 = f.pos; main.p1 = f.pos; main.q0 = f.q; main.q1 = f.q
+		await wait(0.5)
 		if c[6] != null:
 			var T := Transform3D(Basis(main.f.q), main.f.pos); var eye := T * Vector3(c[6][0], c[6][1], c[6][2]); var to := main.f.pos as Vector3 if c[7] == null else T * Vector3(c[7][0], c[7][1], c[7][2])
 			main.spy = [eye - main.f.pos, to - _mid()]
@@ -545,7 +562,7 @@ func cabin_holes(only: Array = []):
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 ## Looking back at your own plane
 func back(dir: String, only := ""):
-	for k in ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]:
+	for k in ["f16", "f18", "f14", "p51", "spit", "dr1", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]:
 		if only != "" and k != only: continue
 		Settings.d.plane = k; Settings.d.start = "Air"; Settings.d.tod = "Midday"; main.apply(); main.start(); main.cam_i = 1; main.hud.visible = false; await wait(1.5); var sheet: Image = null; var n := 0; var w := 0; var hh := 0
 		for v in [[0.0, 0.0], [1.5, -0.1], [2.3, 0.0], [2.9, 0.1], [-1.5, -0.1], [-2.3, 0.0], [-2.9, 0.1], [-2.5, 0.6], [1.9, -0.6]]:
@@ -764,7 +781,7 @@ func keys(dir: String):
 		key("pitch_up", true); t = 0.0
 		while f.agl < 40 and t < 20 and f.crashed == "": await wait(0.1); t += 0.1
 		key("pitch_up", false); say(f.crashed == "" and f.agl >= 40, "takes off by keyboard " + f.crashed)
-		await tap("gear"); await wait(Specs.ALL[id].gear_time + 2.0); say(f.gear < 0.01, "gear key raises gear")
+		await tap("gear"); await wait(Specs.ALL[id].gear_time + 2.0); say(f.gear < 0.01 or f.s.has("fixed_gear") and f.gear > 0.99, "gear key raises gear, or says that it is fixed")
 		if f.s.flaps.size() > 1:
 			for k in f.s.flaps.size(): await tap("flaps_up")
 			say(f.flap_i == 0, "flaps key")

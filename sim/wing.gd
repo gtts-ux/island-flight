@@ -5,7 +5,7 @@ extends RefCounted
 # and it gives way before it comes near any other plane, above all the player's.
 const VMIN := 60.0           # m/s: nobody hangs still in the air
 const SPARE := 14.0          # metres left between two wing tips at the very least
-const FIGHTERS := ["f18", "f16", "sr71"]
+const FIGHTERS := ["f18", "f16", "sr71", "f14"]
 
 var p: Traffic.Jet
 var pos := Vector3.ZERO; var vel := Vector3.ZERO; var acc := Vector3.ZERO

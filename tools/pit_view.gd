@@ -8,6 +8,8 @@ extends Node3D
 class Hud:
 	var dest := 1; var muted := ""
 	func warning() -> String: return ""
+	func _target() -> Vector3: return Vector3(0, 0, -9000)
+	func guide() -> Array: return []
 	func say(_a, _b := 0.0): pass
 class Snd:
 	func one(_a, _b := 0.0, _c := 1.0): pass

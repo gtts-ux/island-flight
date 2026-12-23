@@ -81,7 +81,8 @@ func any_lit() -> bool:
 
 func place(p: Vector3, hdg_deg: float, speed := 0.0):
 	pos = p; q = Quaternion(Vector3.UP, -deg_to_rad(hdg_deg)); w = Vector3.ZERO
-	vel = q * Vector3(0, 0, -speed); V = speed; crashed = ""; flaps_broken = false; gear_broken = false
+	vel = q * Vector3(0, 0, -speed); if speed == 0.0: q = q * Quaternion(Vector3.RIGHT, stand())
+	V = speed; crashed = ""; flaps_broken = false; gear_broken = false
 	flap_i = 0; gear_down = true; gear = 1.0; airbrake = false; spoil = 0.0; reverse = 0.0; burner = false; ab = 0.0
 	de = 0.0; da = 0.0; dr = 0.0; brake = 0.0; steer = 0.0; touched = false; air_time = 0.0; scraping = 0.0; contact = 0
 	throttle = 0.0; n1 = 0.0; flap = 0.0; run.fill(true); spin.fill(1.0); battery = true; on_fire = -1; weak = false; parking = false; rev_lever = false; cn_asym = 0.0
@@ -89,8 +90,10 @@ func place(p: Vector3, hdg_deg: float, speed := 0.0):
 	cut = [1.0, 1.0]; tail_ok = 1.0; fin_ok = 1.0; lost.fill(false); wreck = ""; wreck_sea = false; wreck_t = 0.0; slide = 0.0; wet = [0.0, 0.0]; events.clear(); _cd = [0.0, 0.0]
 
 func rest_height() -> float:      # CG height with the wheels settled
-	var main: float = s.mass * G * 0.46 / s.k[1]
-	return -s.wheels[1].y - main
+	var main: float = s.mass * G * 0.46 / s.k[1]; var tilt := stand()
+	return -(s.wheels[1].y + main) * cos(tilt) + s.wheels[1].z * sin(tilt)
+## A plane with its third wheel at the tail stands with its nose up: by this angle. With a nose wheel it stands level.
+func stand() -> float: return Specs.stand(s)
 
 func heading() -> float:
 	var f := q * Vector3.FORWARD
@@ -138,9 +141,10 @@ func step(dt: float):
 	var hb := maxf(agl + 1.0, 0.5) * 16.0 / float(s.b)
 	var ge := hb * hb / (1.0 + hb * hb)
 	var CD: float = s.CD0 + s.K * ge * cl_lin * cl_lin * (1.0 - sg) + sg * 2.0 * sa * sa + s.gear_CD * gear + s.flap_CD * flap + s.brake_CD * spoil + 0.35 * beta * beta
+	if s.has("sweep"): CD += swept * (0.25 * s.K * cl_lin * cl_lin * (1.0 - sg) - 0.16 * s.CD0)          # wings folded back: less drag when fast, more in a turn
 	CD += s.CD0 * (0.8 * (2.0 - cut[0] - cut[1]) + 0.6 * (1.0 - tk) + 0.3 * (1.0 - fk))
 	var dm := maxf(mach - s.mcrit, 0.0)
-	CD += minf(s.wave * dm * dm, s.wcap) / (1.0 + s.get("wfall", 0.0) * maxf(mach - 1.2, 0.0))
+	CD += minf(s.wave * dm * dm, s.wcap) * (1.0 - 0.35 * swept) / (1.0 + s.get("wfall", 0.0) * maxf(mach - 1.2, 0.0))
 	var F := Vector3.ZERO
 	if V > 0.5:
 		var vh := vb / V
@@ -174,6 +178,8 @@ func step(dt: float):
 		if amph: _floats(B)
 		for i in 3: _wheel(i, B, dt, T, func(f: Vector3, at: Vector3):
 			_acc_f += f; _acc_m += at.cross(f))
+		if s.wheels[0].z > 0.0 and contact > 0 and vel.length() > 1.0:          # main wheels ahead of the middle want to swap ends with the tail: the pilot's feet keep it straight
+			var v := q.inverse() * vel; _acc_m -= B * Vector3(0, s.I.y * (2.4 * atan2(v.x, maxf(-v.z, 0.5)) + 1.1 * w.y) * clampf(vel.length() / 10.0, 0.0, 1.0), 0)
 		Fw += _acc_f; M += q.inverse() * _acc_m
 		_acc_f = Vector3.ZERO; _acc_m = Vector3.ZERO
 	if contact > 0:
@@ -234,7 +240,10 @@ func thrust_of(i: int) -> float:
 	if s.has("prop"): t *= s.prop / (s.prop + V)
 	return t + s.ab * ab / thr.size() * pow(rho / 1.225, 0.6) * (1.0 + 0.25 * minf(mach, 1.4)) * ram
 
+var swept := 0.0                # how far the wings are folded back: 0 wide open, 1 all the way (only planes with `sweep`)
 func _systems(dt: float):
+	if s.has("fixed_gear"): gear_down = true; gear = 1.0
+	if s.has("sweep"): swept = move_toward(swept, smoothstep(s.sweep[0], s.sweep[1], mach) if flap < 0.05 and contact == 0 else 0.0, dt * 0.22)
 	for i in thr.size():
 		if lost[i]: run[i] = false; thr[i] = 0.0
 		var go: bool = run[i] and (spin[i] > 0.97 or battery)        # a stopped engine needs the battery to start
@@ -273,12 +282,12 @@ func _wheel(i: int, B: Basis, _dt: float, _T: float, add: Callable):
 	n = minf(n, s.mass * G * 5.0)
 	var fwd := -B.z; fwd.y = 0.0; fwd = fwd.normalized()
 	if i == 0:          # the nose wheel turns less the faster we roll: never more than a quarter g sideways, less for a tall plane on floats, or narrow planes tip over
-		var cap := atan(s.get("corner", 0.25) * G * (s.wheels[1].z - s.wheels[0].z) / maxf(V * V, 0.01)); fwd = fwd.rotated(Vector3.UP, clampf(-steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012), -cap, cap))
+		var arm: float = s.wheels[1].z - s.wheels[0].z; var cap := atan(s.get("corner", 0.25) * G * absf(arm) / maxf(V * V, 0.01)); fwd = fwd.rotated(Vector3.UP, signf(arm) * clampf(-steer * s.steer / (1.0 + V * 0.085 + V * V * 0.0012), -cap, cap))
 	var side := Vector3(-fwd.z, 0, fwd.x)
 	var pav: bool = not paved.is_valid() or paved.call(p.x, p.z)
 	var mu_r := 0.014 if pav else 0.06
 	var grip: float = ship.grip(p.x, p.z) if ship else 1.0          # ice holds a wheel much less, along it and across
-	if i > 0: mu_r += maxf(brake, 1.0 if parking else 0.0) * (0.42 if pav else 0.30) * grip
+	if i > 0: mu_r += maxf(brake * s.get("brakes", 1.0), 1.0 if parking else 0.0) * (0.42 if pav else 0.30) * grip          # brakes: weaker on a tail wheel plane, or it stands on its nose
 	var vl := vp.dot(fwd); var vs := vp.dot(side)
 	var f := Vector3.UP * n
 	f -= fwd * (mu_r * n * clampf(vl / 0.4, -1, 1))
@@ -299,7 +308,7 @@ func _classify():
 		var v: Vector3 = s.body[i]; var d := {p = v, kind = "belly", side = 0, eng = -1, mid = false}
 		var e := _engine_near(v.x)
 		if i == nose: d.kind = "nose"
-		elif v.y > maxf(2.0, top * 0.4) and v.z > 0.0: d.kind = "fin"
+		elif v.y > maxf(minf(2.0, s.b * 0.13), top * 0.4) and v.z > 0.25 * zmax and absf(v.x) < 0.65 * half: d.kind = "fin"
 		elif e >= 0: d.kind = "engine"; d.eng = e
 		elif absf(v.x) > 0.7 * half:
 			d.kind = "wing"; d.side = 0 if v.x < 0.0 else 1; tips[d.side] = v

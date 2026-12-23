@@ -11,6 +11,9 @@ var hook: Node3D; var chute: Node3D
 var flame_mat: ShaderMaterial
 var landing: SpotLight3D
 var blink := 0.0
+var swing := []                   # wings that fold back: [node at the pivot, side]
+const SWING := deg_to_rad(46.0)
+var into: Node3D = null           # while a wing that swings is put together, its hinges and lamps go in here
 var lights := {nav = true, strobe = true, beacon = true, landing = true}; var powered := true
 var body_mat: ShaderMaterial
 var paint: ShaderMaterial
@@ -29,7 +32,8 @@ func layer(n: GeometryInstance3D) -> int:
 	if s.pit == "fighter": return 1
 	return 2 if n.material_override == body_mat or titles.has(n) else 1 if s.has("see") else 4
 ## The pilot looks out (or no longer): the skin ahead of the eye is left out, and wings, struts and engines are drawn right up to the window.
-func look_out(on: bool): body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on else -1e9); keep_off(0.45 if on else 1.45)
+## In the old fighters the pilot looks out along the nose from behind it, so there nothing is left out.
+func look_out(on: bool): body_mat.set_shader_parameter("cut", Specs.ALL[id].eye.z if on and not Specs.ALL[id].has("long_nose") else -1e9); keep_off(0.45 if on else 1.45)
 ## The paint stops a little further out than the camera's own limit. Right at that limit it would show as thin lines over the cockpit.
 var kept := 0.0
 func keep_off(near: float):
@@ -42,10 +46,16 @@ var eng_bits := []                # engines as the paint sees them: where each o
 const CFG := {
 	b737 = {w = [17.15, 2.1, -8.0, 9.0], t = [10.0, 2.4, 7.0]}, f16 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b747 = {w = [32.2, 3.4, -14.0, 19.0], t = [20.0, 4.0, 14.0]}, a380 = {w = [39.9, 3.7, -12.5, 23.5], t = [24.0, 6.0, 15.0]}, crj100 = {w = [10.6, 1.5, -3.0, 5.0], t = [8.4, 1.9, 4.6]}, e190 = {w = [14.35, 1.6, -4.2, 5.2], t = [12.5, 1.9, 9.0]},
 	sr71 = {w = [8.45, 1.95, -8.0, 12.0], t = [11.0, 1.6, 5.5]}, f18 = {w = [4.57, 1.1, -6.0, 3.2], t = [3.3, 1.15, 0.6]}, b2 = {w = [26.2, 2.6, -10.5, 8.6], t = [30.0, 30.0, 30.0]}, conc = {w = [12.8, 1.7, -20.0, 17.0], t = [21.0, 2.3, 4.0]},
+	dr1 = {w = [3.6, 0.55, -0.9, 0.95], t = [2.8, 0.50, 3.4]}, spit = {w = [5.62, 0.60, -1.2, 1.7], t = [4.2, 0.62, 4.1]}, p51 = {w = [5.64, 0.62, -1.5, 1.8], t = [4.2, 0.68, 4.2]}, f14 = {w = [9.78, 2.2, -1.5, 5.6], t = [5.55, 0.75, 3.4]},
 	beaver = {w = [7.3, 0.75, -0.8, 1.6], t = [3.6, 0.75, 3.2]}, mallard = {w = [10.15, 1.1, -1.2, 2.6], t = [5.6, 1.35, 4.6]},
 }
+## plane.gdshader with the paint of the old fighters and the Tomcat in it.
+static var _fighter: Shader = null
+static func fighter_shader() -> Shader:
+	if _fighter == null: _fighter = Shader.new(); _fighter.code = (load("res://planes/plane.gdshader") as Shader).code.replace("render_mode diffuse", "#define FIGHTERS\nrender_mode diffuse")
+	return _fighter
 func _mat(mode: int, gloss := 0.28) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://planes/plane.gdshader")
+	var m := ShaderMaterial.new(); m.shader = fighter_shader() if mode == 11 else load("res://planes/plane.gdshader")
 	m.set_shader_parameter("mode", mode); m.set_shader_parameter("gloss", gloss); m.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	mats.append(m); return m
 
@@ -56,10 +66,12 @@ func _bit(cx: float, cy: float, z0: float, z1: float, rx: float, ry: float, ymax
 func build(which: String) -> PlaneModel:
 	id = which
 	paint = _mat(0, 0.3); tail_mat = _mat(6, 0.3)
-	call("_" + id)
+	if has_method("_" + id): call("_" + id)
+	else: (load("res://planes/fighters.gd") as Script).call(id, self)
 	if Specs.ALL[id].get("liv", false): set_livery("plain")
 	if id == "f16": _vapour(-1.6, 3.4, 0.9, 4.6)
 	elif id == "f18": _vapour(-1.9, 4.1, 1.1, 5.5)
+	elif id == "f14": _vapour(-2.4, 6.4, 1.4, 7.0)
 	elif id == "sr71": _vapour(-1.0, 7.5, 1.6, 8.2)
 	elif id == "conc": _vapour(-3.0, 13.0, 2.2, 12.0)
 	return self
@@ -136,7 +148,7 @@ func _hinge(st: Array, s0: float, s1: float, c0: float, mir: float, col: Color, 
 	var a := Shape.pt(Shape.at(st, s0), c0, 0, mir, vert); var b := Shape.pt(Shape.at(st, s1), c0, 0, mir, vert)
 	var sh := Shape.new(); sh.off = a
 	sh.wing(st, s0 + 0.02, s1 - 0.02, c0 + 0.005, c1, mir, col, vert, col2)
-	var nd := sh.node(mat); nd.position = a; add_child(nd)
+	var nd := sh.node(mat); nd.position = a; (into if into else self).add_child(nd)
 	var ax := (b - a).normalized()
 	if not vert and ax.x < 0.0: ax = -ax
 	hinges.append([nd, ax, nd.transform, tag, mir])
@@ -178,7 +190,7 @@ func _lamp(p: Vector3, col: Color, size: float, kind: String):
 	g.gradient = Gradient.new(); g.gradient.offsets = PackedFloat32Array([0, 0.2, 1]); g.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
 	m.albedo_texture = g
 	var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m; mi.position = p; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); lamps.append([mi, kind])
+	(into if into else self).add_child(mi); lamps.append([mi, kind])
 
 ## Nacelle, hot end and a fan that turns. k: size, 1 is the 737's. kind: "flat" the 737's intake, flattened underneath;
 ## "short" a big engine whose cowl ends early, with the hot core showing; "slim" the narrow ones at a tail.
@@ -570,15 +582,15 @@ static func prop_disc(R: float) -> MeshInstance3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.11, 0.16); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
 ## A propeller at `o` turning round z, with its blades, spinner and the blur they make.
-func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
-	var h := Node3D.new(); h.position = o; var s := Shape.new(); var K := Color(0.03, 0.032, 0.036)
+func _prop(o: Vector3, R: float, blades: int, spin_col: Color, K := Color(0.03, 0.032, 0.036), tips := Color(0.75, 0.50, 0.03), cone := [[0.0, -0.32], [0.09, -0.24], [0.14, -0.10], [0.15, 0.08]]):
+	var h := Node3D.new(); h.position = o; var s := Shape.new()
 	for j in blades:
 		var a := TAU * j / blades; var u := Vector3(cos(a), sin(a), 0); var v := Vector3(-sin(a), cos(a), 0)
 		var at := [[0.08, 0.045, 0.060], [0.20, 0.070, 0.058], [0.35, 0.095, 0.048], [0.55, 0.100, 0.037], [0.75, 0.090, 0.028], [0.88, 0.078, 0.022], [0.965, 0.060, 0.017], [1.0, 0.026, 0.012]]          # how far out, half the width, half the depth: less and less twisted
 		for i in at.size() - 1:
 			var c: Vector3 = v * at[i][1] + Vector3(0, 0, at[i][2]); var d: Vector3 = v * at[i + 1][1] + Vector3(0, 0, at[i + 1][2])
-			for out in [-1.0, 1.0]: s.quad([u * R * at[i][0] - c, u * R * at[i + 1][0] - d, u * R * at[i + 1][0] + d, u * R * at[i][0] + c], K if i < 5 else Color(0.75, 0.50, 0.03), Vector3(0, 0, out))
-	s.lathe(Vector3.ZERO, [[0.0, -0.32], [0.09, -0.24], [0.14, -0.10], [0.15, 0.08]], 16, spin_col); h.add_child(s.node(paint))
+			for out in [-1.0, 1.0]: s.quad([u * R * at[i][0] - c, u * R * at[i + 1][0] - d, u * R * at[i + 1][0] + d, u * R * at[i][0] + c], K if i < 5 else tips, Vector3(0, 0, out))
+	s.lathe(Vector3.ZERO, cone, 16 if cone[-1][0] < 0.2 else 28, spin_col); h.add_child(s.node(paint))
 	var dn := prop_disc(R); h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
 
 ## A nine-cylinder engine behind an open cowling, seen from the front.
@@ -908,6 +920,9 @@ func pose(f: FlightModel, dt: float, night: bool):
 			"elevator": a = -f.de * 0.42
 			"rudder": a = f.dr * 0.42
 			"flap": a = f.flap * 0.66; slide = Vector3(0, -0.10, 0.42) * f.flap * (2.0 if id in ["b747", "a380"] else 1.0)
+			"split": a = f.flap * 1.25          # a flap that only folds down
+			"plain": a = f.flap * 0.82
+			"slot": a = f.flap * 0.60; slide = Vector3(0, -0.04, 0.16) * f.flap
 			"flaperon": a = f.flap * 0.35 - f.da * h[4] * 0.36
 			"stab": a = -f.de * 0.40 - f.da * h[4] * 0.10
 			"elevon": a = -f.de * 0.38 - f.da * h[4] * 0.25
@@ -915,6 +930,7 @@ func pose(f: FlightModel, dt: float, night: bool):
 			"nose": a = -deg_to_rad(f.s.droop) * smoothstep(0.1, 1.0, f.gear); slide = NOSE - Basis(h[1], a) * NOSE
 			"abrake": a = f.spoil * h[4] * 0.95
 		h[0].transform = Transform3D(Basis(h[1], a), tr.origin + slide)
+	for w in swing: w[0].rotation.y = -w[1] * f.swept * SWING
 	for k in legs.size():
 		var g = legs[k]; var i: int = g[6] if g.size() > 6 else k if k < 3 else k - 2       # the 747's extra body wheels follow the wing wheels
 		g[0].visible = f.gear > 0.03

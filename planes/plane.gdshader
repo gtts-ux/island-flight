@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing, 10 seaplanes
+uniform int mode = 0; // 0 plain, 1 airliner fuselage, 2 fighter skin, 3 jumbo fuselage, 4 black skin, 5 Concorde, 6 fin and winglets in the livery colour, 7 double-deck jumbo, 8 regional jets, 9 flying wing, 10 seaplanes, 11 the old fighters and the Tomcat
 uniform vec3 top_col = vec3(0.58); uniform vec3 belly_col = vec3(0.34, 0.35, 0.36); uniform vec3 tail_col = vec3(0.44, 0.45, 0.46); uniform vec3 stripe_col = vec3(0.30, 0.31, 0.33);   // the livery
 uniform vec4 rg = vec4(0.0); uniform vec4 rg2 = vec4(0.0); uniform vec2 rgd = vec2(0.05, 0.85);   // regional jets: where the windows, doors and tail paint go
 uniform float gloss = 0.28; uniform float cut = -1e9;       // from inside, the nose ahead of the pilot is left out
@@ -20,9 +20,30 @@ uniform vec4 eng_a[4];                                       // centre x, centre
 uniform vec4 eng_b[4];                                       // to z, top y, torn off, half height. Above the top only what is marked as engine goes (COLOR.a 0.5), not the wing
 varying vec3 p;
 varying vec3 pp;
+#ifdef FIGHTERS
+// Only the old fighters and the Tomcat wear this paint. It is a program of its own (PlaneModel.fighter_shader), or every other plane would be slower for it.
+varying vec3 pn;                                             // which way the skin faces, in the part's own frame: a wing's two sides wear different paint
+uniform vec3 shift = vec3(0.0);                              // a hinged part: where its hinge is, so that a pattern runs on across the gap
+void vertex() { p = VERTEX + shift; pn = NORMAL; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
+#else
 void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
+#endif
 float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
+#ifdef FIGHTERS
+// Marks of the air forces: distances to their edges, below zero inside.
+float star5(vec2 q, float r) { float k = 1.2566371; float a = abs(mod(atan(q.x, q.y) + k * 0.5, k) - k * 0.5); vec2 w = length(q) * vec2(sin(a), cos(a)) - vec2(0.0, r); vec2 e = 0.382 * r * vec2(sin(k * 0.5), cos(k * 0.5)) - vec2(0.0, r); return (w.y * e.x - w.x * e.y) / length(e); }
+float iron(vec2 q, float r) { q = abs(q); if (q.x < q.y) q = q.yx; return max(q.x - r, q.y - r * (0.09 + 0.36 * pow(q.x / r, 1.7))); }
+vec3 star_bar(vec3 c, vec2 q, float r) {
+	vec3 blue = vec3(0.012, 0.022, 0.085); vec3 white = vec3(0.56); float bar = rbox(q, vec2(2.0 * r, 0.25 * r), 0.0); float d = length(q);
+	c = mix(c, blue, fillm(min(d - r, bar) - 0.11 * r)); c = mix(c, white, fillm(max(bar, r - d))); return mix(c, white, fillm(star5(q, r)));
+}
+vec3 roundel(vec3 c, float d, float r, float kind) {          // kind 0: blue and red; 1: with white; 2: with white and a thin yellow edge
+	vec3 blue = vec3(0.010, 0.022, 0.090); vec3 red = vec3(0.26, 0.018, 0.012); vec3 white = vec3(0.54);
+	if (kind > 1.5) { c = mix(c, vec3(0.62, 0.36, 0.015), fillm(d - r)); r *= 0.90; }
+	c = mix(c, blue, fillm(d - r)); if (kind > 0.5) c = mix(c, white, fillm(d - r * 0.50)); return mix(c, red, fillm(d - r * (kind > 0.5 ? 0.38 : 0.40)));
+}
+#endif
 void fragment() {
 	if (VERTEX.z > -nearest || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
 	float torn = 0.0;
@@ -243,7 +264,61 @@ void fragment() {
 			float seam = abs(fract(p.z / 2.2) - 0.5) * 2.2; c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.010 + fz, seam)) * (1.0 - far);
 			c *= mix(0.94, 1.03, g);
 		} else c *= mix(0.92, 1.04, g);
-	} else if (mode == 6) c = tail_col * mix(0.92, 1.04, g);
+	}
+#ifdef FIGHTERS
+	else if (mode == 11) {     // rg.x: 0 the red triplane, 1 Spitfire, 2 Mustang, 3 Tomcat
+		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y)); float w = max(fz, 0.006); float far = smoothstep(0.03, 0.14, fz); float ax = abs(p.x); bool up = pn.y > 0.0; bool flank = abs(pn.x) > 0.55 && ax < 1.2;
+		vec3 dirt = vec3(mix(0.86, 1.10, g));
+		if (COLOR.r < 0.9) c *= mix(0.90, 1.06, g);
+		else if (rg.x < 0.5) {
+			c = vec3(0.41, 0.014, 0.010); rough = 0.60; bool cloth = p.z > -0.95;
+			float rib = abs(fract(p.x / 0.30) - 0.5) * 0.30; if (cloth && ax > 0.55) c *= 1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.014 + fz, rib)) * (1.0 - far);          // the ribs under the cloth
+			if (p.z > 3.55 && ax < 0.03) { c = vec3(0.56); vec2 q = vec2(p.z - 4.02, p.y - 0.64); c = mix(c, vec3(0.012), fillm(iron(q, 0.27))); }          // the white rudder
+			else {
+				vec2 q = vec2(9.0); float r = 0.40;
+				if (ax > 1.6 && p.y > 0.9 && up) q = vec2(ax - 2.75, p.z + 0.25); else if (ax > 1.2 && p.y < 0.0 && !up) q = vec2(ax - 2.05, p.z - 0.20); else if (flank && p.z > 1.0) { q = vec2(p.z - 2.18, p.y - 0.10); r = 0.215; }
+				float d = iron(q, r); c = mix(c, vec3(0.56), fillm(d - r * 0.12)); c = mix(c, vec3(0.012), fillm(d));
+			}
+		} else if (rg.x < 1.5) {
+			float cam = texture(noise_tex, p.zx * vec2(0.085, 0.095) + vec2(0.13, 0.41)).r; bool wing = ax > 0.62 || p.z > 4.35 && ax > 0.16 && p.y < 0.55;
+			float top = wing ? (up ? 1.0 : 0.0) : smoothstep(-0.02, 0.02 + w, p.y - 0.02 + 0.05 * sin(p.z * 1.7));
+			c = mix(vec3(0.205, 0.220, 0.232), mix(vec3(0.115, 0.135, 0.150), vec3(0.046, 0.062, 0.030), smoothstep(0.485, 0.50 + w * 0.3, cam)), top); rough = 0.52;
+			vec3 sky = vec3(0.40, 0.47, 0.32); if (!wing) c = mix(c, sky, fillm(abs(p.z - 4.02) - 0.23) * step(ax, 0.4) * step(p.y, 0.74));
+			float ch = 2.55 * sqrt(max(1.0 - p.x * p.x / 31.53, 0.004)); float le = -1.0 + (2.55 - ch) * 0.34;
+			if (wing && p.z < 2.0) {
+				c = mix(c, vec3(0.60, 0.34, 0.012), fillm(max(p.z - le - 0.065, 3.05 - ax)));          // yellow leading edge
+				vec2 q = vec2(ax - 3.80, p.z - le - ch * 0.42); if (up) c = roundel(c, length(q), 0.66, 0.0); else c = roundel(c, length(q - vec2(0.45, 0.0)), 0.42, 1.0);
+			} else if (flank && p.z > 2.0 && p.z < 3.7) c = roundel(c, length(vec2(p.z - 3.02, p.y - 0.13)), 0.40, 2.0);
+			if (ax < 0.12 && p.y > 0.92 && p.y < 1.36 && p.z > 4.6 && p.z < 5.44) { float t = (p.z - 5.18) / 0.26; c = mix(c, t < -0.33 ? vec3(0.26, 0.018, 0.012) : t < 0.33 ? vec3(0.54) : vec3(0.010, 0.022, 0.090), step(abs(t), 1.0)); }          // the flash on the fin
+			vec2 pl = abs(fract(vec2(p.z / 0.72, (p.x + p.y * 0.7) / 0.62)) - 0.5) * vec2(0.72, 0.62); c *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.004 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - far); c *= dirt;
+			if (!wing && p.z > -2.2 && p.z < 1.0) c *= 1.0 - 0.45 * smoothstep(0.12, 0.0, abs(p.y - 0.19 + (p.z + 1.0) * 0.02) - 0.03) * smoothstep(-2.2, -0.9, p.z) * smoothstep(1.0, -0.4, p.z);          // soot behind the pipes
+		} else if (rg.x < 2.5) {
+			vec2 cell = vec2(p.z / 0.78, (p.x + p.y * 0.8) / 0.66); float tone = fract(sin(dot(floor(cell), vec2(12.9, 78.2))) * 437.5);
+			c = vec3(0.47, 0.48, 0.495) * mix(0.86, 1.10, tone); rough = mix(0.24, 0.38, tone); met = 0.62; bool wing = ax > 0.62 || p.z > 4.5 && ax > 0.2 && p.y < 0.6;
+			float olive = 0.0; if (!wing) olive = fillm(max(ax - 0.27, max(p.z - 0.1, 0.40 - p.y))) * step(-2.45, p.z);
+			c = mix(c, vec3(0.044, 0.048, 0.022), olive); met *= 1.0 - olive; rough = mix(rough, 0.75, olive);          // dull green in front of the pilot, against glare
+			if (!wing && p.z < -2.42) { float t = atan(p.x, p.y - 0.05) / 6.2831853 * 14.0; c = mod(floor((p.z + 3.10) / 0.225) + floor(t), 2.0) < 0.5 ? vec3(0.42, 0.018, 0.012) : vec3(0.66, 0.40, 0.014); met = 0.0; rough = 0.32; }          // red and yellow squares round the nose
+			if (wing && !up && p.z < 2.4) { float t = (ax - 2.05) / 0.36; if (t > 0.0 && t < 5.0) { c = mod(floor(t), 2.0) < 0.5 ? vec3(0.54) : vec3(0.016); met = 0.0; rough = 0.6; } }          // the stripes of 1944
+			if (!wing && p.z > 3.02 && p.z < 4.52 && p.y < 0.24) { c = mod(floor((p.z - 3.02) / 0.30), 2.0) < 0.5 ? vec3(0.54) : vec3(0.016); met = 0.0; rough = 0.6; }
+			vec2 q = vec2(9.0); float r = 0.50; if (wing && up && p.x < -2.0 && p.z < 2.4) q = vec2(p.x + 3.85, -(p.z - 0.42)); else if (wing && !up && p.x > 3.9 && p.z < 2.4) { q = vec2(p.x - 4.66, p.z - 0.36); r = 0.36; } else if (flank && p.z > 1.8 && p.z < 3.0) { q = vec2((p.z - 2.42) * -sign(p.x), p.y - 0.17); r = 0.255; }
+			vec3 was = c; c = star_bar(c, q, r); if (c != was) { met *= 0.2; rough = mix(rough, 0.45, 0.8); }
+			if (ax < 0.12 && p.z > 5.60 && p.y > 0.5) { c = vec3(0.42, 0.018, 0.012); met = 0.0; rough = 0.35; }          // red rudder
+			vec2 pl = abs(fract(cell) - 0.5) * vec2(0.78, 0.66); c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.004 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - far); c *= mix(0.93, 1.05, g);
+		} else {
+			bool wing = ax > 1.0 && abs(pn.y) > 0.7; float top = wing ? (up ? 1.0 : 0.0) : smoothstep(-0.32, -0.28 + w, p.y);
+			c = mix(vec3(0.46, 0.47, 0.47), vec3(0.270, 0.285, 0.295), top); rough = 0.44;
+			if (p.z < -4.0 && ax < 0.8) { c = mix(c, vec3(0.030, 0.031, 0.033), fillm(p.z + 9.05)); c = mix(c, vec3(0.022), fillm(max(ax - 0.30 - 0.10 * (p.z + 9.0), max(p.z + 7.2, 0.18 - p.y)))); }          // the radar nose and the black in front of the windscreen
+			if (p.y > 0.42 && p.z > 3.2 && ax > 1.3 && !wing) {          // dark blue fins with a gold flash and a star
+				float s = p.z - p.y * 0.90; c = vec3(0.010, 0.020, 0.075); float zig = s - 4.42 + 0.14 * (abs(fract(p.y * 1.25) - 0.5) * 4.0 - 1.0); c = mix(c, vec3(0.62, 0.38, 0.02), fillm(abs(zig) - 0.085)); c = mix(c, vec3(0.56), fillm(star5(vec2(p.z - 5.62, p.y - 1.55), 0.34)));
+			}
+			vec2 q = vec2(9.0); float r = 0.58; if (wing && up && p.x < -3.8 && p.z < 4.6) q = vec2(p.x + 6.0, -(p.z - 2.02)); else if (wing && !up && p.x > 3.8 && p.z < 4.6) q = vec2(p.x - 6.0, p.z - 2.10); else if (flank && p.z < -4.0) { q = vec2((p.z + 5.55) * -sign(p.x), p.y + 0.12); r = 0.27; }
+			c = star_bar(c, q, r);
+			vec2 pl = abs(fract(vec2(p.z / 1.05, (p.x + p.y * 0.6) / 0.88)) - 0.5) * vec2(1.05, 0.88); c *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.006 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - far); c *= mix(0.84, 1.10, g);
+			c *= 1.0 - 0.35 * smoothstep(4.6, 6.0, p.z) * step(p.y, 0.4) * step(ax, 2.1);
+		}
+	}
+#endif
+	else if (mode == 6) c = tail_col * mix(0.92, 1.04, g);
 	else c *= mix(0.92, 1.04, g);
 	c = mix(c, vec3(0.025, 0.022, 0.02), torn * 0.92); rough = mix(rough, 0.95, torn);
 	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, met, SPECULAR);

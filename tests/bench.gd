@@ -28,6 +28,11 @@ const SCENES := {
 	village = ["beaver", 1, 0, "Air", "Midday", 0, "Clear", "Clear", [Vector3(9900, 95, 1700), 125.0, 45.0]],
 	fire = ["mallard", 1, 0, "Air", "Midday", 0, "Clear", "Clear", null],
 	president = ["mallard", 0, 4, "Air", "Midday", 0, "Clear", "Clear", null],
+	# new in 1.17.1
+	triplane = ["dr1", 4, 0, "Air", "Midday", 1, "Clear", "Clear", [Vector3(-4500, 300, 27500), 35.0, 42.0]],
+	spitfire = ["spit", 4, 1, "Runway", "Morning", 1, "Clear", "Storm", null],
+	mustang = ["p51", 4, 0, "Air", "Midday", 0, "Clear", "Clear", [Vector3(-4500, 500, 27500), 35.0, 120.0]],
+	tomcat = ["f14", 4, 1, "Runway", "Morning", 0, "Clear", "Storm", null],
 }
 const NEW := ["ruins", "wrecks", "gate", "village", "fire", "president"]
 ## What a new scene needs besides a flight.
