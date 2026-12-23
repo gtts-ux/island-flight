@@ -194,6 +194,17 @@ func _body(dt: float):
 			var at: Array = _b[mini(i * 7, _b.size() - 1)]; p.position = at[0] + Vector3(0, 0.3, 0); here = Map.height(at[0].x, at[0].z) >= 0.0
 		elif i == 0: p.position = pos + Vector3(0, _low * 0.7, 0); p.rotation.y = b.get_euler().y
 		p.visible = true; if p.emitting != here: p.emitting = here
+## Where the tumbling body will lie, for a player who does not wait for it: [transform, in the sea].
+func resting() -> Array:
+	var p := pos; var v := _v; var b := Basis(q); var sp := _spin; var wet := _sea
+	for i in 900:
+		v.y -= 9.8 * 0.1; p += v * 0.1; var g := Map.height(p.x, p.z)
+		if g < 0.0 and p.y < _low * 0.3: wet = true; p.y = _low * 0.3; v = Vector3(v.x, 0.0, v.z) * 0.8; sp *= 0.7; b = settle(b, Map.height, p, 0.05)
+		elif g >= 0.0 and p.y < g + _low * 0.8:
+			p.y = g + _low * 0.8; v.y = -v.y * 0.2 if v.y < -4.0 else 0.0; v.x *= 0.89; v.z *= 0.89; sp *= 0.84; b = settle(b, Map.height, p, 0.06)
+		if v.length() < 0.5 and (wet or p.y < g + _low * 0.8 + 0.1): break
+		if sp.length() > 0.005: b = Basis(sp.normalized(), sp.length() * 0.1) * b
+	return [Transform3D(b.orthonormalized(), p), wet]
 ## Broken up in the air: a second shower of bits where the body comes down.
 func _throw_again():
 	for i in _b.size(): if i % 2 == 0: _b[i][0] = pos + Vector3(0, 1, 0); _b[i][1] = _v * rng.randf_range(0.2, 1.2) + Vector3(rng.randf_range(-16, 16), rng.randf_range(4, 20), rng.randf_range(-16, 16)); _b[i][5] = false

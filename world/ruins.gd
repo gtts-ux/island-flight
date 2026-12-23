@@ -64,7 +64,7 @@ func hit(id: int, at: Vector3, v: Vector3, mass: float):
 		"tent": cut = 0.3
 		"mast": cut = clampf(y - 1.0, 0.8, maxf(h * 0.3, 0.8))
 		"tank": if E > 5e7: cut = h * 0.62
-		"tower": if E > 1.2e8 and mass >= 25000.0 and h > 24.0: cut = clampf(y - 3.0, h * 0.15, h - maxf(h * 0.12, 8.0))
+		"tower": if E > 1.2e8 and mass >= 25000.0 and speed > 65.0 and h > 24.0: cut = clampf(y - 3.0, h * 0.15, h - maxf(h * 0.12, 8.0))
 		_:          # flats, offices, halls: what stands above the hit goes, more of it the harder the hit
 			if E > 1.5e6 and long < GIANT:
 				var k := clampf(log(E / 1.5e6) / log(200.0), 0.0, 1.0)
