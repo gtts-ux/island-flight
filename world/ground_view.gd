@@ -13,7 +13,7 @@ func setup(g_: Ground):
 	g = g_
 	var mat := ShaderMaterial.new(); mat.shader = load("res://world/ground.gdshader")
 	for k in ROOM:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _shape(k); mm.instance_count = ROOM[k]; mm.visible_instance_count = 0
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _shape(k); mm.instance_count = ROOM[k]; mm.visible_instance_count = 0
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false
 		n.custom_aabb = AABB(Vector3(-1300, -90, -2700), Vector3(2600, 200, 5400)); add_child(n); swarms[k] = n
 	siren = AudioStreamPlayer3D.new(); siren.stream = Sound.stream("beep"); siren.unit_size = 30.0; siren.max_distance = 1500.0; siren.volume_db = -8.0; add_child(siren)
@@ -34,11 +34,11 @@ func _wheels(x: float, zs: Array, r: float, w := 0.35):
 func _lamps(x: float, y: float, front: float, back: float):
 	for s in [-1.0, 1.0]: _box(Vector3(s * x, y, front - 0.03), Vector3(0.28, 0.18, 0.08), PALE, 1); _box(Vector3(s * x, y, back + 0.03), Vector3(0.28, 0.16, 0.08), RED, 2)
 ## A driver's cab: painted, with windows all round.
-func _cab(z: float, w: float, y: float, long: float, high: float, col: Color):
-	_box(Vector3(0, y + high * 0.2, z), Vector3(w, high * 0.4, long), col)
+func _cab(z: float, w: float, y: float, long: float, high: float, col: Color, part := 0):
+	_box(Vector3(0, y + high * 0.2, z), Vector3(w, high * 0.4, long), col, part)
 	_box(Vector3(0, y + high * 0.62, z), Vector3(w - 0.08, high * 0.44, long - 0.08), GLASS)
 	for s in [-1.0, 1.0]: for e in [-1.0, 1.0]: _box(Vector3(s * (w * 0.5 - 0.07), y + high * 0.62, z + e * (long * 0.5 - 0.07)), Vector3(0.12, high * 0.44, 0.12), col)
-	_box(Vector3(0, y + high * 0.91, z), Vector3(w, high * 0.18, long), col)
+	_box(Vector3(0, y + high * 0.91, z), Vector3(w, high * 0.18, long), col, part)
 func _shape(k: String) -> ArrayMesh:
 	_st = SurfaceTool.new(); _st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match k:
@@ -87,13 +87,13 @@ func _shape(k: String) -> ArrayMesh:
 				for n in 4: _box(Vector3(s, 1.55 + n * 0.65, 2.3 - n * 1.3), Vector3(0.06, 1.0, 0.06), PALE)
 				_box(Vector3(s, 3.45, -2.9), Vector3(0.06, 1.0, 0.06), PALE); _box(Vector3(s * 0.8, 1.7, -1.9), Vector3(0.18, 2.5, 0.18), DARK)
 		"fire":
-			_box(Vector3(0, 0.95, 0), Vector3(2.7, 0.5, 9.3), DARK); _cab(-3.4, 2.9, 1.1, 2.6, 2.3, RED); _box(Vector3(0, 2.15, 1.25), Vector3(2.9, 2.0, 6.5), RED)
+			_box(Vector3(0, 0.95, 0), Vector3(2.7, 0.5, 9.3), DARK); _cab(-3.4, 2.9, 1.1, 2.6, 2.3, RED, 7); _box(Vector3(0, 2.15, 1.25), Vector3(2.9, 2.0, 6.5), RED, 7)
 			_box(Vector3(0, 1.75, 1.25), Vector3(2.93, 0.22, 6.52), PALE)
-			for z in [-0.9, 1.25, 3.4]: _box(Vector3(0, 2.45, z), Vector3(2.93, 0.9, 1.7), GREY)
+			for z in [-1.0, 0.15, 1.3, 2.45, 3.6]: _box(Vector3(0, 2.45, z), Vector3(2.93, 0.95, 0.98), Color(0.30, 0.31, 0.33, 0.0)); _box(Vector3(0, 2.05, z), Vector3(2.96, 0.1, 0.6), PALE)          # roller shutters and their handles
 			for s in [-0.45, 0.45]: _box(Vector3(s, 3.35, 1.0), Vector3(0.09, 0.09, 6.4), PALE)
 			for n in 10: _box(Vector3(0, 3.35, -2.0 + n * 0.66), Vector3(0.9, 0.06, 0.06), PALE)
 			_box(Vector3(0, 3.6, -3.1), Vector3(0.45, 0.35, 1.5), GREY)          # the water cannon
-			for s in [-0.95, 0.95]: _box(Vector3(s, 3.53, -3.9), Vector3(0.55, 0.26, 0.5), Color(0.02, 0.08, 0.5, 0.0), 4); _box(Vector3(s, 3.28, 4.3), Vector3(0.4, 0.24, 0.3), Color(0.02, 0.08, 0.5, 0.0), 4)
+			for s in [-0.95, 0.95]: _box(Vector3(s, 3.53, -3.9), Vector3(0.75, 0.34, 0.7), Color(0.02, 0.08, 0.5, 0.0), 4); _box(Vector3(s, 3.28, 4.3), Vector3(0.6, 0.34, 0.4), Color(0.02, 0.08, 0.5, 0.0), 4)
 			_wheels(1.3, [-3.3, 1.6, 3.3], 0.65, 0.55); _lamps(1.0, 1.35, -4.72, 4.7)
 		"person":
 			for s in [-1.0, 1.0]:
@@ -108,7 +108,7 @@ func _shape(k: String) -> ArrayMesh:
 func _put(k: String, t: Transform3D, tint: Color, doing := 0.0):
 	var n: int = used[k]
 	if n >= ROOM[k]: return
-	var mm: MultiMesh = swarms[k].multimesh; mm.set_instance_transform(n, t); mm.set_instance_custom_data(n, Color(tint.r, tint.g, tint.b, doing)); used[k] = n + 1
+	var mm: MultiMesh = swarms[k].multimesh; mm.set_instance_transform(n, t); mm.set_instance_color(n, Color.WHITE); mm.set_instance_custom_data(n, Color(tint.r, tint.g, tint.b, doing)); used[k] = n + 1          # without instance colours this renderer draws the vertex colours black
 ## A place of the airport frame, in this node: u along the runway, y up, v to its right.
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.y, y, -p.x)
 static func facing(d: Vector2) -> Basis: return Basis(Vector3.UP, atan2(-d.y, d.x))
@@ -167,12 +167,12 @@ func _water():
 		if u.duty != "spray" or u.t < 1.0: continue
 		var from := at(u.pos + u.dir * 3.9, u.y + 3.7); var w := g.local(g.wreck); var to := at(w, g.wreck.y - Map.ISLANDS[g.i].elev - 0.5)
 		var far := from.distance_to(to)
-		for k in 30:
-			var s := fposmod(g.clock * 1.15 + k / 30.0 + u.pos.x * 0.13, 1.0)
+		for k in 46:
+			var s := fposmod(g.clock * 1.15 + k / 46.0 + u.pos.x * 0.13, 1.0)
 			if s > (u.t - 1.0) * 1.2 or s > (30.0 - u.t) * 1.2: continue
 			var p := from.lerp(to, s) + Vector3.UP * far * 0.42 * s * (1.0 - s) + Vector3(sin(k * 12.9), sin(k * 4.7), sin(k * 7.3)) * s * 1.3
 			var tail := from.lerp(to, maxf(s - 0.045, 0.0)) + Vector3.UP * far * 0.42 * maxf(s - 0.045, 0.0) * (1.0 - s + 0.045)
-			_beam(tail.lerp(p, 0.2), p + (p - tail).normalized() * 0.01, 0.12 + 0.55 * s, 0.10 + 0.4 * s, Color(0.75, 0.82, 0.9), 2.0)
+			_beam(tail, p, 0.07 + 0.22 * s * (1.0 + sin(k * 3.1)), 0.06 + 0.2 * s, Color(0.72, 0.8, 0.9), 2.0)
 ## The trucks on their way can be heard: two tones, over and over.
 func _siren(dt: float):
 	if g.duty != "out" or g.alarm > 45.0: return

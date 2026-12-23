@@ -128,7 +128,7 @@ func idle(dt: float):
 func _advance(dt: float):
 	clock += dt; _slow -= dt
 	if _slow <= 0.0: _slow = 0.5; _watch()
-	if state != "": _gate_step(dt)
+	if state != "" and since == 0.0: _gate_step(dt)          # only while the flight runs: in the menu the plane stays at its gate
 	_acc += dt
 	if _acc < 1.0 / 60.0 - 0.0001: return
 	_lv += _acc; _lp += _acc; _acc = 0.0; _turns = (_turns + 1) % 4          # vehicles 30 times a second, people 15, never both at once
@@ -184,8 +184,8 @@ func _drive(u: Unit, dt: float):
 	var r := u.half()
 	if _zone and not (u.crew and state != ""):
 		var d := near(u.pos)
-		if u.gone: u.gone = d < 30.0 + r; return
-		if d < 3.0 + r * 0.5: u.gone = true; return
+		if u.gone: u.gone = d < 16.0 + r; return
+		if d < 8.0 + r * 0.6: u.gone = true; return          # too close: simply not there any more
 		if _moving and u.aside == Vector2.INF and near(u.pos, 6.0) < 12.0 + r: _step_aside(u)
 	else: u.gone = false
 	if u.aside != Vector2.INF:          # out of the way until it has gone
@@ -265,7 +265,7 @@ func _clear(a: Vector2, b: Vector2, land := false) -> bool:
 ## A wagon goes where its tractor has been, lag metres behind.
 func _haul(u: Unit):
 	var t := u.train
-	u.gone = t.gone or _zone and near(u.pos) < 4.0
+	u.gone = t.gone or _zone and near(u.pos) < 9.0 and not (u.crew and state != "")
 	var rest := u.lag; var from := t.pos
 	for k in range(t.trail.size() - 1, -1, -1):
 		var d := from.distance_to(t.trail[k])
@@ -286,7 +286,7 @@ func _walk(m: Man, dt: float):
 		return
 	if _zone and not (m.crew and state != ""):
 		var p := m.pos; var d := near(p, 4.0 if _moving else 0.0)
-		if near(p) < 3.0: m.gone = true
+		if near(p) < 7.0: m.gone = true
 		if d < 12.0:          # they run aside
 			var from: Vector2 = _segs[0][0]; var away := (p - from).normalized()
 			if _moving: var w := _way.normalized(); away = Vector2(-w.y, w.x) * (1.0 if Vector2(-w.y, w.x).dot(p - from) >= 0.0 else -1.0)
@@ -539,6 +539,8 @@ func _leave():
 	say("Ground crew: doors closed, clear for pushback", 4.0); sound("clunk", -6.0, 1.2)
 func _gate_step(dt: float):
 	gt += dt
+	if state != "push" and Vector2(f.pos.x - world(spot).x, f.pos.z - world(spot).z).length() > 15.0:          # a mode put the plane somewhere else
+		state = ""; tunnel = 0.0; return
 	if state == "board" and gt > 15.0: _leave()
 	if state == "leave":
 		tunnel = maxf(1.0 - gt / 3.0, 0.0)

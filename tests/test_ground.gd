@@ -103,7 +103,7 @@ func _life(places: Array):
 		if i == Map.ICE: u = -760.0; line = 0.0
 		put(f, i, Vector2(u, line), Vector2(way, 0), 8.0); g.reset(f, "b737", false)
 		ok(g.i == i and g.units.size() > 0, "%s: %d vehicles, %d people" % [Map.ISLANDS[i].name, g.units.size(), g.people.size()])
-		var moved := {}; var was := {}; var inside := {}; var runway := 0; var nearest := 1e9; var sea := 0; var over := 0; var samples := 0
+		var lane := 0.0; var road := 1.0; var flipped := 420.0; var moved := {}; var was := {}; var inside := {}; var runway := 0; var nearest := 1e9; var sea := 0; var over := 0; var samples := 0
 		var pairs := {}; var view := GroundView.new(); view.setup(g); add_child(view); var tris := 0; var calls := 0
 		var dt := 1.0 / 60.0
 		for step in 36000:
@@ -112,7 +112,12 @@ func _life(places: Array):
 				u += way * 8.0 * dt
 				if absf(u) > 800.0: way = -way
 				put(f, i, Vector2(u, line), Vector2(way, 0), 8.0)
+			elif t < 510.0 and i != Map.ICE:          # then right down the vehicles' own road
+				lane += road * 6.0 * dt
+				if absf(lane) > 300.0: road = -road; flipped = t
+				put(f, i, Vector2(lane, -350.0 if i != Map.BIG else -397.0), Vector2(road, 0), 6.0)
 			else:          # then standing in the middle of everything
+				flipped = t if t < 510.1 else flipped
 				var at := Vector2(60, -349) if i != Map.BIG else Vector2(20, -398)
 				if i == Map.ICE: at = Vector2(-380, -150)
 				put(f, i, at, Vector2(1, 0), 0.0)
@@ -128,7 +133,7 @@ func _life(places: Array):
 					if in_building(w) or in_parked(i, w, 0.3): inside["%s at %s" % [q.kind, p.round()]] = true
 					if absf(p.y - Map.lane(i, p.y)) < 30.0 and absf(p.x) < Map.half(i): runway += 1
 					if Map.height(w.x, w.z) < 0.3: sea += 1
-				if t < 420.0 and g._zone: nearest = minf(nearest, g.near(q.pos) - q.wide() * 0.5)
+				if (t < 420.0 or t < 510.0 and t - flipped > 4.0) and g._zone: nearest = minf(nearest, g.near(q.pos) - q.wide() * 0.5)
 				for j in range(k + 1, g.units.size()):
 					var o: Ground.Unit = g.units[j]
 					if o.gone or o.train or q.train or o.pos.distance_squared_to(q.pos) > 60.0: continue
