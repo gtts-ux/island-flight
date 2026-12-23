@@ -4,9 +4,10 @@ var bad := 0; const DT := 1.0 / 20.0
 func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
-	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "places", "air", "island", "towns", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
-		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
+	var a := OS.get_cmdline_user_args(); var ran := 0
+	for t in ["clock", "places", "air", "island", "routes", "towns", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
+		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): ran += 1; print(t.capitalize()); await call("_" + t)
+	ok(ran > 0, "there is a part of that name")
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
 ## A flight that starts in the air has free sky ahead, on every route.
@@ -191,13 +192,18 @@ func _island():
 	var low := 1e9
 	for x in range(400, 12000, 50): for v in [-200.0, 0.0, 200.0]: var p := Map.to_world(Map.SHIP, -x, v); low = minf(low, Map.ISLANDS[Map.SHIP].elev + x * tan(Map.glide(Map.SHIP)) - maxf(Map.height(p.x, p.z), 0.0))
 	ok(low > 20.0 and Map.on_deck(Map.ISLANDS[Map.SHIP].center.x, Map.ISLANDS[Map.SHIP].center.y), "the way to the ship is clear, at least %.0f m" % low)
-	# flying out of or into the big airport, nobody may skim the towers
+## Flying out of or into the big airport, nobody may skim the towers. A long one: "-- routes part=1/4" flies every fourth of them.
+func _routes():
+	var B := Map.BIG; var k := 0; var of := 1; var n := 0
+	for x in OS.get_cmdline_user_args(): if x.begins_with("part="): k = int(x.substr(5).get_slice("/", 0)) - 1; of = int(x.get_slice("/", 1))
+	if City.tops.is_empty(): var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader"); City.new().setup(load("res://tests/stub.gd").new(), B, paint)
 	var over := func(p: Vector3) -> float:
 		var m := 1e9
 		for t in City.tops: if Vector2(p.x - t[0].x, p.z - t[0].z).length() < 140.0: m = minf(m, p.y - t[0].y)
 		return m
 	for id in ["b737", "b747", "a380", "crj100", "e190", "conc", "f16", "f18", "b2", "beaver", "mallard"]:
 		for pr in [[B, 0], [B, 1], [0, B], [B, 3], [3, B]]:
+			n += 1; if n % of != k: continue
 			var s: Dictionary = Specs.ALL[id]; var f := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var a := Assist.new(); f.place(Map.to_world(pr[0], -1450, 0, f.rest_height()), Map.ISLANDS[pr[0]].hdg)
 			var p := Autopilot.new(f, a, Map, pr[1]); var t := 0.0; var close := 1e9
 			while t < 900.0 and f.crashed == "" and p.phase != "done": p.update(1.0 / 60.0); f.step(1.0 / 60.0); t += 1.0 / 60.0; close = minf(close, over.call(f.pos))

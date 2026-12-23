@@ -145,8 +145,9 @@ static func _wall_point(o: Buildings.One, at: Vector3) -> Vector3:
 ## The colour of most of its walls, and whether they are mostly glass.
 static func _face(o: Buildings.One) -> Array:
 	var col := Color(0.5, 0.48, 0.45); var most := 0.0; var style := 0
+	var q := o.q
 	for i in o.qc.size():
-		var u := o.q[i * 4 + 1] - o.q[i * 4]; var w := o.q[i * 4 + 3] - o.q[i * 4]; var a := u.cross(w)
+		var u := q[i * 4 + 1] - q[i * 4]; var w := q[i * 4 + 3] - q[i * 4]; var a := u.cross(w)
 		if a.length() > most and absf(a.normalized().y) < 0.6: most = a.length(); col = o.qc[i]; style = o.qs[i]
 	return [col, style]
 ## Colour as the building shader shows it.
