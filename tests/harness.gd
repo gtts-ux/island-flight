@@ -65,6 +65,7 @@ func _ready():
 	elif a[0] == "--race": await race(a[1], int(a[2]), int(a[3]))
 	elif a[0] == "--bench": await bench(float(a[1]), a[2] if a.size() > 2 else "")
 	elif a[0] == "--steps": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.steps(a[1])
+	elif a[0] == "--kinds": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.kinds()
 	elif a[0] == "--pauses": var t = load("res://tests/pauses.gd").new(); t.main = main; add_child(t); await t.run()
 	elif a[0] in ["--fps", "--parts", "--views", "--levels", "--edges", "--parked"]:
 		var t = load("res://tests/bench.gd").new(); t.main = main; add_child(t)
@@ -680,6 +681,7 @@ func carrier(dir: String):
 	await wait(4.0); say(f.crashed == "" and f.wire_no > 0 and f.V < 1, "lands on the ship from there: wire %d %s" % [f.wire_no, f.crashed]); await snap(dir + "/k_wire.jpg")
 	print("  said: ", main.snd.voice.heard.map(func(e): return e[0]))
 func bench(mins: float, only: String):
+	if OS.has_environment("WARM"): while not main.warm.ready_(): await get_tree().process_frame          # a player who stays in the menu for a moment: it prepares the graphics meanwhile
 	for p in (Settings.PRESETS.keys() if only == "" else [only]):
 		Settings.put("preset", p); Settings.d.fps = int(OS.get_cmdline_user_args()[3]) if OS.get_cmdline_user_args().size() > 3 else 60; Settings.d.tod = "Morning"; Settings.d.start = "Runway"; Settings.d.weather = "Storm" if OS.has_environment("STORM") else "Clear"; Settings.d.auto_res = false; main.apply()
 		var t := 0.0; var fr := []; var dest := 1; var k := 0; var odd := 1 if "far2" in OS.get_cmdline_user_args() else 0; var sc := 0.0; var per := 0.0; var pn := 0; var slow := 0

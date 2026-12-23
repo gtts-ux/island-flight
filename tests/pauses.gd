@@ -38,3 +38,20 @@ func run():
 	main.cam_i = 0; await ms.call("outside"); main.set_process(false); L.visible = true; await ms.call("landing light on"); L.visible = false; main.set_process(true)
 	main.world.set_time(Day.START.Night); await ms.call("night"); main.cam_i = 1; await ms.call("night, inside"); main.cam_i = 0; await ms.call("night, outside")
 	B.setup("Ultra", "storm"); await ms.call("storm scene"); B.setup("Ultra", "hills"); await ms.call("hills scene"); B.setup("Ultra", "city"); await ms.call("city scene")
+
+## Is everything a flight can show prepared in the menu? Flies, crashes, lets lightning strike, stands up in a cabin, and names what world/warm.gd has never seen: -- --kinds
+func kinds():
+	var W: Warm = main.warm; var bad := 0
+	while not W.ready_(): await get_tree().process_frame
+	for q in [["b737", "Clear", "Midday"], ["f16", "Storm", "Night"], ["sr71", "Clear", "Midday"], ["mallard", "Storm", "Midday"]]:
+		Settings.d.merge({start = "Air", plane = q[0], weather = q[1], tod = q[2], cockpit = true, damage = 3}, true); main.apply(); main.start(); await get_tree().create_timer(1.5).timeout
+		bad += _missing(W, q[0] + " in the air")
+		if q[0] == "b737": main.stand(); await get_tree().create_timer(3.0).timeout; bad += _missing(W, q[0] + " in the cabin"); main.stand(); await get_tree().create_timer(0.6).timeout; if main.cabin: main._sit()
+		main.f._crash("Hit the ground"); await get_tree().create_timer(1.0).timeout; bad += _missing(W, q[0] + " after a crash"); main.go_menu()
+	print("  PASS " if bad == 0 else "  FAIL ", "everything a flight shows is prepared in the menu (%d not)" % bad)
+func _missing(W: Warm, when: String) -> int:
+	var n := 0
+	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var before := W.known.size(); W.gather(g)
+		if W.known.size() > before: n += 1; var p = g.get_parent(); var m = g.material_override; print("      not prepared, %s: %s of %s, %s" % [when, g.get_class(), p.get_script().resource_path if p.get_script() else p.get_class(), m.shader.resource_path if m is ShaderMaterial else m])
+	W.queue.clear(); W.lamps.clear(); return n

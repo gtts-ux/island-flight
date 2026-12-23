@@ -448,7 +448,7 @@ func _f16():
 	var tub := ck.node(paint); add_child(tub); near_eye.append(tub)
 	var cn := Shape.new()
 	cn.loft([[-5.95, 0.38, 0.0, 0.0, 2.0], [-5.5, 0.46, 0.27, 0.22, 2.0], [-4.8, 0.55, 0.41, 0.46, 2.0], [-3.9, 0.60, 0.45, 0.60, 2.0], [-2.9, 0.58, 0.40, 0.46, 2.0], [-1.6, 0.52, 0.16, 0.16, 2.0], [-1.1, 0.5, 0.0, 0.0, 2.0]], 22, Color.WHITE, 4)
-	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.13, 0.07, 0.55); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.04; gm.metallic_specular = 0.9
+	var gm := canopy_mat()
 	var glass_ := cn.node(gm); add_child(glass_); near_eye.append(glass_)
 	_leg(Vector3(0, -0.95, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(1.2 * m, -0.55, 0.62), -1.70, 0.32, 0.22, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.6 * m, 0.0, 0))
@@ -504,7 +504,7 @@ func _f18():
 	var tub := ck.node(paint); add_child(tub); near_eye.append(tub)
 	var cn := Shape.new()
 	cn.loft([[-5.95, 0.38, 0.0, 0.0, 2.0], [-5.5, 0.46, 0.27, 0.22, 2.0], [-4.8, 0.55, 0.41, 0.46, 2.0], [-3.9, 0.60, 0.45, 0.60, 2.0], [-2.0, 0.62, 0.43, 0.56, 2.0], [-0.2, 0.58, 0.37, 0.42, 2.0], [1.0, 0.50, 0.22, 0.22, 2.0], [1.6, 0.45, 0.0, 0.0, 2.0]], 26, Color.WHITE, 4)
-	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.13, 0.07, 0.55); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.04; gm.metallic_specular = 0.9
+	var gm := canopy_mat()
 	var glass_ := cn.node(gm); add_child(glass_); near_eye.append(glass_)
 	_leg(Vector3(0, -0.42, -3.3), -1.79, 0.23, 0.15, 0.0, Vector3.RIGHT, -1.6, Vector3(0, -0.05, 0.5))
 	for m in [-1.0, 1.0]: _leg(Vector3(1.2 * m, -0.55, 0.62), -1.70, 0.32, 0.22, 0.0, Vector3.RIGHT, 1.6, Vector3(-0.6 * m, 0.0, 0))
@@ -550,6 +550,10 @@ func _hump_glass(): pass
 
 # ---- the seaplanes
 var discs := []                      # the blur of each turning propeller
+## The layer of what makes its own light, the cockpit: the landing light passes it over, or the driver would need a second program for it.
+const OWN_LIGHT := 8
+static func canopy_mat() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.13, 0.07, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.04; m.metallic_specular = 0.9; return m
+static func chute_mat() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; return m
 ## The two kinds of blur, a jet engine's and a propeller's. They can be made without a plane: the menu prepares both for the graphics driver, whatever plane is chosen.
 static func fan_disc(k: float, tip: float) -> MeshInstance3D:
 	var g := Shape.new(); var rings := []
@@ -734,7 +738,7 @@ func _sr71():
 		var a := j / 7.0 * 1.35; var row := []
 		for k in 20: var q := TAU * k / 20; var rr := sin(a) * 5.2 * (1.0 + 0.05 * cos(q * 10.0)); row.append(Vector3(cos(q) * rr, sin(q) * rr, 42.0 + cos(a) * 3.6))
 		rows.append(row)
-	pc.grid(rows, true, Color(0.62, 0.60, 0.54)); var pm := StandardMaterial3D.new(); pm.vertex_color_use_as_albedo = true; pm.cull_mode = BaseMaterial3D.CULL_DISABLED; pm.roughness = 1.0
+	pc.grid(rows, true, Color(0.62, 0.60, 0.54)); var pm := chute_mat()
 	for k in 10: var q := TAU * k / 10; pc.rod(Vector3(0, 0, 20), Vector3(cos(q) * 5.0, sin(q) * 5.0, 42.8), 0.02, 4, Color(0.4, 0.4, 0.4))
 	pc.rod(Vector3.ZERO, Vector3(0, 0, 20), 0.035, 5, Color(0.4, 0.4, 0.4))
 	chute = Node3D.new(); chute.position = Vector3(0, 0.5, 10.5); chute.add_child(pc.node(pm)); chute.visible = false; add_child(chute)
@@ -809,7 +813,7 @@ func _flame(at: Vector3, k: float):
 func _beam(p: Vector3):
 	landing = SpotLight3D.new(); landing.position = p + Vector3(0, 3.5, 0); landing.rotation.x = -0.07       # a little high, or a flat runway would hardly catch it
 	landing.spot_range = 1500; landing.spot_angle = 24; landing.light_energy = 380; landing.spot_attenuation = 0.7
-	landing.light_color = Color(1, 0.95, 0.85); landing.visible = false; add_child(landing)
+	landing.light_color = Color(1, 0.95, 0.85); landing.visible = false; landing.light_cull_mask = 0xFFFFF & ~OWN_LIGHT; add_child(landing)
 
 func _process(dt: float):
 	blink += dt

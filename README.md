@@ -214,6 +214,7 @@ godot --headless --path . res://tests/test_pits.tscn -- b737      # cockpits: ev
 godot --headless --path . res://tests/test_glass.tscn      # rain never runs up a window
 godot --headless --path . res://tests/test_faces.tscn      # no engine looks hollow from any side
 godot --headless --path . res://tests/test_loose.tscn      # no part of a plane or a cockpit hangs in the air
+godot --headless --path . res://tests/test_flicker.tscn    # no two surfaces lie in the same place
 godot --path . -- --replay /tmp
 godot --path . -- --jobs /tmp      # a mission from start to end
 godot --path . -- --keys /tmp

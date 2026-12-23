@@ -12,14 +12,24 @@ func gather(root: Node, lamp := true):
 	for n in [root] + root.find_children("*", "GeometryInstance3D", true, false):
 		if not n is GeometryInstance3D or n is Label3D: continue
 		var mm: MultiMesh = n.multimesh if n is MultiMeshInstance3D else null; var mesh: Mesh = mm.mesh if mm else n.mesh if "mesh" in n else null
-		if mesh: add(n.material_override if n.material_override else mesh.surface_get_material(0), mesh, [mm.use_colors, mm.use_custom_data] if mm else [], lamp)
-## swarm: empty for a single thing, or whether each of the swarm has a colour and a number of its own.
-func add(m: Material, mesh: Mesh, swarm := [], lamp := true):
+		if mesh and mesh.get_surface_count(): add(n.material_override if n.material_override else mesh.surface_get_material(0), mesh, [mm.use_colors, mm.use_custom_data] if mm else [true, true] if n is CPUParticles3D else [], lamp and n.layers != PlaneModel.OWN_LIGHT, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)          # the engine draws smoke as a swarm
+## What the engine tells materials of its own kind apart by: every switch and whether there is a picture, but no colour or number.
+var _kinds := {}
+func kind_of(m: Material):
+	if m is ShaderMaterial: return m.shader
+	if not _kinds.has(m):
+		var k := []
+		for q in m.get_property_list():
+			if q.usage & PROPERTY_USAGE_STORAGE and q.name != "render_priority" and q.type in [TYPE_BOOL, TYPE_INT, TYPE_OBJECT] and q.name != "script": var x = m.get(q.name); k.append(x != null if q.type == TYPE_OBJECT else x)
+		_kinds[m] = k
+	return _kinds[m]
+## swarm: empty for a single thing, or whether each of the swarm has a colour and a number of its own. casts: it throws a shadow, and that is one more program.
+func add(m: Material, mesh: Mesh, swarm := [], lamp := true, casts := false):
 	if m == null or mesh == null: return
-	var kind = m.shader if m is ShaderMaterial else m
+	var kind = kind_of(m)
 	for lit in ([false, true] if lamp else [false]):
-		var k := [kind, mesh.surface_get_format(0) if mesh is ArrayMesh else 0, swarm, lit]
-		if not known.has(k): known[k] = true; (lamps if lit else queue).append([m, mesh, swarm, lit])          # the lamp ones after all the others: they are for dusk, night and storms
+		var k := [kind, mesh.surface_get_format(0) if mesh is ArrayMesh else 0, swarm, lit]; var dark := casts
+		if not known.has(k) or dark and not known[k]: known[k] = dark; (lamps if lit else queue).append([m, mesh, swarm, lit, dark])          # the lamp ones after all the others: they are for dusk, night and storms
 ## One more, at most, with a short rest after each so the menu can be used. Called every frame while the menu is up.
 var rest := 0.0
 func step(dt: float):
@@ -36,6 +46,7 @@ func step(dt: float):
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = q[2][0]; mm.use_custom_data = q[2][1]; mm.mesh = q[1]; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY)
 		g = MultiMeshInstance3D.new(); g.multimesh = mm
 	else: g = MeshInstance3D.new(); g.mesh = q[1]
-	g.material_override = q[0]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0); g.scale = Vector3.ONE * 0.0001; now.add_child(g)
-	if q[3]: var l := SpotLight3D.new(); l.spot_range = 1500.0; l.spot_angle = 24.0; l.light_energy = 0.001; now.add_child(l); l.position = Vector3(0, 0, 0.4)          # a small lamp would not count
+	g.material_override = q[0]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[4] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var far := 1e7 if q[4] else 5000.0; g.custom_aabb = AABB(Vector3.ONE * -far, Vector3.ONE * far * 2.0);          # shadows reach 160 m, and the copy stands 400 m away: so it says that it is a kilometre wide
+	g.scale = Vector3.ONE * 0.0001; now.add_child(g)
+	if q[3]: var l := SpotLight3D.new(); l.spot_range = 1500.0; l.spot_angle = 24.0; l.light_energy = 0.001; g.layers = 16; l.light_cull_mask = 16; now.add_child(l); l.position = Vector3(0, 0, 0.4)          # a small lamp would not count. It shines on the copy alone: with all the rest of the menu's picture in reach the first one took 3 seconds
 func ready_() -> bool: return queue.is_empty() and lamps.is_empty() and now == null

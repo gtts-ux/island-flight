@@ -14,6 +14,7 @@ func setup(w):
 	for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	drops.multimesh = mm; drops.material_override = mat; drops.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; drops.visible = false; add_child(drops)
 	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_fog = true; bm.albedo_color = Color(0.85, 0.9, 1.0); bolt.material_override = bm; bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bolt.visible = false; add_child(bolt)
+	_draw_bolt(Vector3(0, 0, -4000), Vector3.FORWARD)          # so the menu can prepare it (see Warm); without a shape the first strike stopped the picture for a second
 
 func choose(k: String, now := false):
 	kind = k

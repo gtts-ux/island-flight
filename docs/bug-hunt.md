@@ -251,6 +251,8 @@ How: both seaplanes photographed up close from ten sides at the nose, engine, fl
 | 48 | Flying level at a mountain gave no PULL UP, and close to the slope even FLAPS ARE NOT DOWN: the warning only looked at how fast you sink, not at the ground coming up in front | It looks along the way the plane is going, with the turn or climb it is in, and calls PULL UP about 5 seconds before. `test_flight.tscn -- voice` flies three planes into a mountain; `test_autopilot` checks that it stays quiet on every normal route |
 | 49 | The mouse test said the pointer is missing on the crash page: it looked after 2 seconds, but the page comes after 5, when the wreck has been shown (a test bug, not a game bug) | It waits for the page |
 
+Checked and fine: both seaplanes from ten sides; all cockpits at night; standing up and walking through every cabin; the mouse, every key, a whole trip; the autopilot on six planes.
+
 ## Round 21
 
 How: all twelve cockpits at the widest view the settings allow, on Low graphics, at sunset and in a storm at night; replays, missions and the way out of every crash; and, because single parts kept turning up that hung in the air, a new check that takes every cockpit and every plane apart and names each piece that touches nothing (`test_loose`). It found 141.
@@ -264,3 +266,15 @@ How: all twelve cockpits at the widest view the settings allow, on Low graphics,
 | 54 | The mission test said a crash does not fail the mission: like the mouse test it looked too early (a test bug, not a game bug) | It waits for the page |
 
 Checked and fine: nothing shows past the edges of any cockpit at the widest view; rain, screens and lamps on Low graphics; replays from the ground, the pause menu and after a crash; missions from start to result.
+
+## Round 22
+
+How: a second new check, which looks for two surfaces in exactly the same place, inside and outside all twelve planes (`test_flicker`); then the frame rate on one route, 1.15.0 against this version, and every single stop of the picture on it, taken apart until the cause was known.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 55 | Small patches that flicker as you move your head, in seven cockpits: the ceiling panels of the B-2 and the CRJ100, the lamp strips in the A380, the levers of Concorde and the 737, the side of the CRJ100's pedestal, the Blackbird's gear lever | One of the two is a hair in front of the other now, and `test_flicker` checks every plane |
+| 56 | The picture stopped for about a second at certain moments of a first flight: when a building first threw a shadow near you, at the first flash of lightning, at the first smoke or wreckage, on flying past the carrier, and on standing up. The graphics driver prepares each kind of thing when it is first drawn; the menu does this ahead of time, but its list was written by hand and these were not on it | The menu now goes through everything there is by itself, with shadows and lamps. Two minutes in a storm: no stop over 0.1 seconds, before that two of more than a second. `--kinds` names anything that is missing |
+| 57 | The menu itself stood still for 3 seconds about 20 seconds after the start | The lamp used for preparing reached everything around it at once. It now shines on its own sample only; the longest stop is 1.2 seconds |
+
+Checked and fine: the frame rate is the same as in 1.15.0 (40 fps between two runs of 42 and 38; 45 in a storm once everything is prepared); every start from every place (222), every control in every cockpit (349), damage, taxiing, races, the carrier and the whole world test.

@@ -78,6 +78,7 @@ func _cockpit(id: String) -> Cockpit:
 			if old == "": break
 			pits[old].queue_free(); pits.erase(old)
 		pits[id] = Cockpit.make(self, id); pits[id].visible = false; add_child(pits[id])
+		for n in pits[id].find_children("*", "GeometryInstance3D", true, false): n.layers = PlaneModel.OWN_LIGHT
 	else: var c: Cockpit = pits[id]; pits.erase(id); pits[id] = c          # most recently used goes last
 	return pits[id]
 func _cockpits():
@@ -97,6 +98,13 @@ func _prepare():
 	for t in world.forests: for m in [t.mat, t.mat_off]: warm.add(m, t.meshes[0][1], [true, false])
 	warm.gather(world.airports[0]); warm.add(world.sea_mat, world.ocean.mesh); warm.gather(sky.drops); warm.gather(world.deck, false); warm.gather(isles.over[0].sheet, false); warm.gather(isles.over[0].shaft, false); warm.gather(isles.funnel, false)
 	for n in world.get_children(): if n is GeometryInstance3D: warm.gather(n)          # the city, its lamps and cars
+	var s := Shape.new(); s.box(Transform3D(), Vector3.ONE, Color.WHITE)
+	for m in [PlaneModel.canopy_mat(), PlaneModel.chute_mat()]: var n := s.node(m); warm.gather(n); n.free()          # the fighters' canopies and the Blackbird's parachute
+	Shape.detail = true; s = Shape.new(); s.box(Transform3D(), Vector3.ONE, Color.WHITE); Shape.detail = false; var wall := ShaderMaterial.new(); wall.shader = load("res://planes/cabin.gdshader")
+	var room := s.node(wall); for many in [[], [false, false]]: warm.add(wall, room.mesh, many, false)          # the cabin behind the cockpit: walls, and rows of seats
+	room.free()
+	for t in world.terrains: for m in t.paints(): warm.add(m, t.mesh)
+	warm.gather(self)          # and whatever is left: the carrier, smoke, sparks, wreckage
 var stock := {}                  # for each kind of parked plane its meshes, one per material: [mesh, material]
 func _park(id: String, t: Transform3D):
 	if not stock.has(id): stock[id] = _merged(id)
@@ -406,7 +414,8 @@ func stand():
 	for job in c.steps:
 		job.call(); await get_tree().process_frame
 		if state != FLY or not rising: c.free(); return
-	c.steps.clear(); cabin = c; add_child(c); cabin.start(); rising = false; walked = true; cam_i = 1; look = Vector2.ZERO; again = 0.0; cz = 1.0; _pointer()
+	c.steps.clear(); cabin = c; add_child(c); for n in c.find_children("*", "GeometryInstance3D", true, false): n.layers = PlaneModel.OWN_LIGHT
+	cabin.start(); rising = false; walked = true; cam_i = 1; look = Vector2.ZERO; again = 0.0; cz = 1.0; _pointer()
 	hud.say("Walk with %s %s %s %s. Press %s in the cockpit to sit down" % ["pitch_down", "roll_left", "pitch_up", "roll_right", "stand"].map(func(a): return Settings.key_name(a)), 6); _fade(0.0)
 var fader: Tween; var walked := false
 func _fade(to: float):
