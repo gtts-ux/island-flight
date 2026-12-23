@@ -509,10 +509,9 @@ func _hub():
 	round_trip(add("bus", Vector2.ZERO, Vector2(1, 0), Color(0.2, 0.4, 0.55)), near_way, 55.0)
 	var t2 := add("tractor", Vector2.ZERO, Vector2(1, 0), YELLOW); round_trip(t2, near_way, 130.0); train(t2, 3)
 	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), BLUE, 2), near_way, 185.0)
-	# standing about beside the hall
+	# people beside the hall
 	for k in 2:
 		var u: float = [-205.0, -55.0][k]
-		add(["tug", "stairs"][k], Vector2(u, T), Vector2(0, 1), [YELLOW, WHITE][k], 1); add("cart", Vector2(u + 6.0, T), Vector2(0, 1), WHITE, 1)
 		walker(Vector2(u - 30.0, -727.0), Vector2(u + 30.0, -727.0), k % 2 == 0, k)
 	for k in 4: walker(Vector2(-440.0 + 125.0 * k, -431.0), Vector2(-420.0 + 125.0 * k, -427.0), true, 0 if k < 2 else 2)
 	_station([-652.0, -640.0, -628.0], -743.0)
