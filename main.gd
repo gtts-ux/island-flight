@@ -40,9 +40,9 @@ func _ready():
 	isles = IslandSky.new(); add_child(isles); isles.setup(world)
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
-	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
-	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 64; atc_btn.offset_right = -24; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
-	act_btn = Kit.button("", _special, true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(30, 64)
+	atc_btn = Word.new("", _ask_atc, 20, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
+	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 150; atc_btn.offset_right = -77; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
+	act_btn = Word.new("", _special, 20, true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(77, 150)
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = Sound.new(); add_child(snd)
 	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
@@ -152,12 +152,13 @@ var eased := 0                   # 0, 1 or 2: trees and ground detail drawn less
 ## The world is drawn into a picture of its own, as large as the speed allows, and one step puts it on the screen, smooths the edges and enlarges it.
 ## The engine's own way (scaling_3d_scale) copies depth and colour once more for that, 4 to 6 ms a frame on a small graphics chip, and the graphics
 ## driver prepares all its programs again when the size first drops below the window's: two seconds of standstill.
-var view := SubViewport.new(); var pic := TextureRect.new()
+var view := SubViewport.new(); var pic := TextureRect.new(); var blur: Blur
 func _view():
 	view.world_3d = get_world_3d(); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS; view.gui_disable_input = true; view.size = Vector2i(64, 40); add_child(view)
 	RenderingServer.viewport_attach_camera(view.get_viewport_rid(), cam.get_camera_rid()); get_viewport().disable_3d = true
 	var l := CanvasLayer.new(); l.layer = -5; add_child(l); pic.texture = view.get_texture(); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_SCALE; pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pic.material = ShaderMaterial.new(); pic.material.shader = load("res://ui/smooth.gdshader"); l.add_child(pic)
+	blur = Blur.new(); l.add_child(blur); blur.setup(view, pic)          # takes it out of focus behind the menus
 func _smoothing():
 	var m: int = Settings.d.msaa
 	if m > 1 and weak == 1 and Settings.d.auto_res: m = 1
@@ -313,7 +314,7 @@ func start():
 	elif inside() and Settings.d.hints: hud.say("Click the switches and levers. Hold right mouse or %s to look around" % Settings.key_name("look"), 8)
 func pause(on: bool):
 	get_tree().paused = on; menu.show_page("pause" if on else ""); held = null; rmb = false; _pointer()
-	if on: snd.quiet(); others.quiet()
+	if on: snd.quiet(); others.quiet(); act_btn.visible = false; atc_btn.visible = false
 func _notification(w):
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == FLY and is_inside_tree() and not get_tree().paused and OS.get_cmdline_user_args().is_empty(): pause(true)
 
@@ -521,7 +522,7 @@ func _ap_events():
 	match ev:
 		"ahead": hud.say("At 300 ft the autopilot gives the landing to you. " + ("Get ready to fly it onto the deck" if Map.is_ship(pilot.to) else "Short and icy: touch down early, brake gently" if Map.by_hand(pilot.to) else "Press %s to let it land, or get ready to fly" % Settings.key_name("autoland")), 8); snd.one("beep", -8)
 		"soon": hud.say("YOUR LANDING: get ready to take over" + ("" if Map.by_hand(pilot.to) else ", or press %s for autoland" % Settings.key_name("autoland")), 6); snd.voice.say("your_landing", 1)
-		"yours": _ap_off("yours"); _back(""); hud.say("You have control: keep the %sdiamonds centred, cut the throttle over the runway" % hue("pink"), 7)
+		"yours": _ap_off("yours"); _back(""); hud.say("You have control: %s, cut the throttle over the runway" % keep_on().to_lower(), 7)
 		"landed": pilot.off(); pilot = null; f.brake = 0.0; f.throttle = 0.0; hud.say("Autoland complete", 5)
 
 func _unhandled_input(e: InputEvent):
@@ -837,7 +838,7 @@ func _fx(dt: float):
 	if state == CRASHED and f.wreck != "": pass
 func _process(dt: float):
 	_pointer()
-	hud.modulate.a = 0.0 if menu.page != "" else 1.0          # pause and result pages stand where the flight display is
+	hud.modulate.a = move_toward(hud.modulate.a, 0.0 if menu.page != "" else 1.0, minf(dt / maxf(Engine.time_scale, 0.01), 0.05) / Look.T)          # pause and result pages stand where the flight display is
 	if get_tree().paused: return
 	if state == REPLAY: _show(dt)
 	var a := Engine.get_physics_interpolation_fraction() if state == FLY else 1.0
@@ -863,10 +864,10 @@ func _process(dt: float):
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	if act and state == FLY: act.picture(dt, cam.position)
 	if is_instance_valid(act_view): act_view.visible = state == FLY          # neither in a replay nor after a crash
-	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = "%s  (%s)" % [ask, Settings.key_name("special")]
+	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = ("%s   %s" % [ask, Settings.key_name("special")]).to_upper()
 	var lasts := dt if state != MENU else 0.0; ruins.update(lasts, cam.position); wrecks.update(lasts, cam.position); crew_view.update(dt, cam.position, world.look.night > 0.5); fires.update(dt, cam.position, regions.wind_at(cam.position) if regions else same_wind)
-	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and (act == null or act.usual_help()) and menu.page == ""
-	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
+	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and crew.state == "" and (act == null or act.usual_help()) and menu.page == ""
+	if atc_btn.visible: atc_btn.text = ("%s   %s" % [atc.prompt, Settings.key_name("atc")]).to_upper()
 	var c := inside(); pit.visible = c
 	if c != was_in: was_in = c; model.look_out(c)
 	if c:
@@ -932,7 +933,16 @@ func _camera(dt: float, pos: Vector3, q: Quaternion):
 	cam.near = near; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 6.0)) if c != "tower" else fov
 
 ## The colour of a mark, for a tip: left out in the fighters' cockpits, where every screen is green.
+## With the plain numbers there are no scales: the tips name the speed itself, and the dot in the cross.
+func plain() -> bool: return not inside() and not Settings.d.screens
+func keep_on() -> String: return "Keep the dot in the middle of the cross" if plain() else "Keep the %sdiamonds centred" % hue("pink")
+func wait_for() -> String: return "Wait for " + hud.speed(f.s.vr) if plain() else "Wait for the %sspeed mark" % hue("cyan")
 func hue(c: String) -> String: return "" if inside() and pit and pit.screen_look in ["viper", "hornet"] else c + " "
+## On the ground at an airport, but not on a runway.
+func _off_runway() -> bool:
+	var i := Map.place_at(f.pos.x, f.pos.z)
+	if i < 0 or Map.is_ship(i) or not Map.on_pavement(f.pos.x, f.pos.z): return false
+	var p := Map.to_local(i, f.pos.x, f.pos.z); return absf(p.y - Map.lane(i, p.y)) > 32.0
 func _hints():
 	if act and not act.usual_help(): hud.hint = ""; return
 	var K := func(a): return Settings.key_name(a)
@@ -942,11 +952,14 @@ func _hints():
 	elif f.on_water and not was_air:
 		if f.gear_down: h = "Press %s to raise the wheels" % K.call("gear")
 		elif f.throttle < 0.6 and f.V < 15: h = "Hold %s for full throttle. Steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")]
-		elif f.V < s.vr * 0.97: h = "Keep it straight. Wait for the %sspeed mark" % hue("cyan")
+		elif f.V < s.vr * 0.97: h = "Keep it straight. " + wait_for()
 		else: h = "Hold %s to lift off the water" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
+	elif crew.state != "": h = "Press %s when you are ready to go. A tug pushes you back" % K.call("special") if crew.state == "board" else ""
+	elif f.contact > 0 and not was_air and _off_runway():
+		h = "Release the parking brake" if f.parking else "Taxi to the runway: hold %s for a moment, steer with %s and %s" % [K.call("throttle_up"), K.call("yaw_left"), K.call("yaw_right")] if f.V < 14.0 else "Not so fast: hold %s, brake with %s" % [K.call("throttle_down"), K.call("brake")]
 	elif f.contact > 0 and not was_air:
 		if f.throttle < 0.6 and f.V < 30: h = "Release the parking brake" if f.parking else "Hold %s for full throttle" % K.call("throttle_up")
-		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. Wait for the %sspeed mark" % [K.call("yaw_left"), K.call("yaw_right"), hue("cyan")]
+		elif f.V < s.vr * 0.97: h = "Steer with %s and %s. %s" % [K.call("yaw_left"), K.call("yaw_right"), wait_for()]
 		else: h = "Hold %s to lift off" % K.call("pitch_up" if not Settings.d.invert else "pitch_down")
 	elif f.contact == 0 and pilot == null:
 		var d := Vector2(Map.to_world(hud.dest, 0, 0).x - f.pos.x, Map.to_world(hud.dest, 0, 0).z - f.pos.z).length()
@@ -955,10 +968,10 @@ func _hints():
 		elif d > 9000 and not f.gear_down and f.flap_i == 0 and f.agl > 60 and f.V > s.vr * 1.1 and not helped: h = "Press %s and the autopilot flies you to %s" % [K.call("autopilot"), Map.ISLANDS[hud.dest].name]
 		elif sea and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook" % K.call("hook")
 		elif hud.dest == Map.ICE and s.has("hook") and d < 9000 and not f.hook and f.pos.y < 900: h = "Press %s to lower the hook: a cable crosses the ice 570 m from the start" % K.call("hook")
-		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = "Keep the %sdiamonds centred and fly it onto the deck. Missed the wires? Full throttle" % hue("pink")
+		elif sea and d < 2500 and f.gear_down and f.agl > 0: h = keep_on() + " and fly it onto the deck. Missed the wires? Full throttle"
 		elif d < 9000 and not f.gear_down and f.pos.y < 900: h = "To land: slow down, then %s for gear" % K.call("gear") + (" (wheels stay up on water)" if f.amph else "") + (" and %s for flaps" % K.call("flaps_down") if s.flaps.size() > 1 else "")
-		elif d < 5000 and Map.by_hand(hud.dest) and not sea and f.gear_down and f.agl > 0: h = "Short runway of ice. Touch down right behind the start, no higher and no faster than the diamonds and %s" % hud.speed(s.vref)
-		elif d < 9000 and f.gear_down and f.agl > 60: h = "Keep the %sdiamonds centred. Aim for %s" % [hue("pink"), hud.speed(s.vref)]
+		elif d < 5000 and Map.by_hand(hud.dest) and not sea and f.gear_down and f.agl > 0: h = "Short runway of ice. Touch down right behind the start, no higher than the %s and no faster than %s" % ["dot" if plain() else "diamonds", hud.speed(s.vref)]
+		elif d < 9000 and f.gear_down and f.agl > 60: h = "%s. Aim for %s" % [keep_on(), hud.speed(s.vref)]
 		elif d < 9000 and f.gear_down and f.agl > 0: h = "Cut the throttle with %s and raise the nose gently" % K.call("throttle_down")
 	elif f.contact > 0 and f.V > 45.0 and s.has("chute") and not f.chute: h = "Press %s for the drag parachute" % K.call("hook")
 	elif f.on_water and f.V > 8.0: h = "Cut the throttle: the water slows you down. Lower the wheels only to drive up a beach"

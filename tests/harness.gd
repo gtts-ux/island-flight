@@ -25,6 +25,7 @@ func _ready():
 	elif a[0] == "--menupics": await menupics(a[1])
 	elif a[0] == "--mapclick": await mapclick()
 	elif a[0] == "--focus": await focus()
+	elif a[0] == "--blur": await blurring(a[1])
 	elif a[0] == "--soak": await soak(float(a[1]))
 	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
 	elif a[0] == "--cost": await cost()
@@ -134,7 +135,7 @@ func spray(dir: String, id: String):
 ## A seaplane in the real game: menu, start on the water near every island, take-off with the keys, and back down on the water
 func water(dir: String, id: String):
 	Settings.d.hints = true; Settings.d.traffic = false; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"; Settings.d.start = "Water"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.plane = id; Settings.d.easy = true
-	main.menu.show_page("main"); await wait(1.2); await snap("%s/w_%s_menu.jpg" % [dir, id])
+	main.menu.came = "Plane"; main.menu.show_page("plan"); await wait(1.2); await snap("%s/w_%s_menu.jpg" % [dir, id])
 	for i in Map.LAND:
 		Settings.d.airport = i; Settings.d.to = (i + 1) % Map.LAND; var t0 := Time.get_ticks_msec(); main.apply(); main.start(); var took := Time.get_ticks_msec() - t0; await wait(2.0); var g = main.f; var sp := Map.water_spot(i)
 		ok(sp.size() == 2 and g.on_water and g.crashed == "" and g.wreck == "" and g.pos.y < 4.0, "starts afloat at %s, %.1f km from the runway, heading %03d (started in %d ms) %s%s" % [Map.ISLANDS[i].name, Vector2(g.pos.x - Map.to_world(i, 0, 0).x, g.pos.z - Map.to_world(i, 0, 0).z).length() / 1000.0, roundi(g.heading()), took, g.crashed, g.wreck])
@@ -234,7 +235,7 @@ func modes(dir: String, only: String):
 ## The main menu with the ice island as the goal, for a plane that can stop there and one that cannot, and the modes
 func icemenu(dir: String):
 	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.airport = 0; Settings.d.to = Map.ICE
-	for id in ["f18", "b747"]: Settings.d.plane = id; main.apply(); main.go_menu(); await wait(1.5); await snap("%s/ice_%s.jpg" % [dir, id])
+	for id in ["f18", "b747"]: Settings.d.plane = id; main.apply(); main.go_menu(); main.menu.show_page("plan"); await wait(1.5); await snap("%s/ice_%s.jpg" % [dir, id])
 	for k in Modes.all().size(): main.menu.mode_tab = k; main.menu.show_page("modes"); await wait(0.6); await snap("%s/modes_%d.jpg" % [dir, k])
 
 ## Clicking places on the route map in the main menu
@@ -242,29 +243,63 @@ func mapclick():
 	for plane in ["b737", "f16"]:
 		Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; main.go_menu(); await wait(0.5)
 		for i in Map.ISLANDS.size():
-			var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
+			main.menu.show_page("route"); await wait(0.1); var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
 			var w := Map.to_world(i, 0, 0); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = main.menu._on_map(mp, Vector2(w.x, w.z)); var before: Array = [Settings.d.airport, Settings.d.to]
 			mp.gui_input.emit(e); await wait(0.2)
 			var want: Array = [before[0], Map.BIG] if Map.is_ship(i) and plane != "f16" else ([before[1], before[0]] if i == before[0] else [before[0], i])
 			say([Settings.d.airport, Settings.d.to] == want, "%s: clicked %s, from %s to %s" % [plane, Map.ISLANDS[i].name, Map.ISLANDS[Settings.d.airport].name, Map.ISLANDS[Settings.d.to].name])
 
-## The menu with the keyboard only: where focus goes with up, down, left and right from the Fly button
+## The menus with the keyboard only: every line of every page is reached, every value goes there and back, Enter opens and Esc goes back.
 func focus():
-	main.go_menu(); await wait(0.6); var vp := get_viewport(); var seen := {}
-	var name_of := func(c): return "none" if c == null else (c.text if c is Button and c.text != "" else c.get_class() + ":" + str(c.get_child(0).get_child(0).text if c.get_child_count() and c.get_child(0).get_child_count() else ""))
-	for dir in ["ui_up", "ui_down"]:
-		vp.gui_get_focus_owner(); main.menu.show_page("main"); await wait(0.3); var path := []
-		for i in 14:
-			var e := InputEventAction.new(); e.action = dir; e.pressed = true; Input.parse_input_event(e); await get_tree().process_frame; e = InputEventAction.new(); e.action = dir; e.pressed = false; Input.parse_input_event(e); await get_tree().process_frame
-			var c = vp.gui_get_focus_owner(); path.append(name_of.call(c)); seen[name_of.call(c)] = true
-		print("  %s: %s" % [dir, " > ".join(path)])
-	for from_ in ["In the air", "Night", "Storm", "Realistic", "Quit"]:
-		main.menu.show_page("main"); await wait(0.2); var b = main.menu.find_children("*", "Button", true, false).filter(func(x): return x.text == from_); b[0].grab_focus(); await get_tree().process_frame; var path := []
-		for i in 3:
-			var e := InputEventAction.new(); e.action = "ui_right"; e.pressed = true; Input.parse_input_event(e); await get_tree().process_frame; e = InputEventAction.new(); e.action = "ui_right"; e.pressed = false; Input.parse_input_event(e); await get_tree().process_frame
-			path.append(name_of.call(vp.gui_get_focus_owner()))
-		print("  right from %s: %s" % [from_, " > ".join(path)])
-	main.menu.show_page("main"); await wait(0.3); var o = main.menu.find_children("*", "OptionButton", true, false); print("  route lists can take focus: ", o.all(func(x): return x.focus_mode != Control.FOCUS_NONE), "  plane rows reached: ", ["737", "Fighter", "747", "Blackbird", "Concorde"].filter(func(n): return seen.keys().any(func(k): return n in k)))
+	Settings.d.plane = "b737"; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.start = "Runway"; Settings.d.hints = false; main.go_menu(); await wait(0.6); var vp := get_viewport(); var m = main.menu
+	var press := func(what: String):
+		for on in [true, false]: var e := InputEventAction.new(); e.action = what; e.pressed = on; Input.parse_input_event(e); Input.flush_buffered_events()
+	main.warm.queue.clear(); main.blur.set_process(false); main.view.render_target_update_mode = SubViewport.UPDATE_DISABLED          # the lists only: the world is not drawn meanwhile, that makes this four times faster
+	for q in [["main", ""], ["plan", ""], ["planes", ""], ["route", ""], ["missions", ""], ["modes", ""], ["settings", "Graphics"], ["settings", "Game"], ["settings", "Systems"], ["settings", "Controls"]]:
+		if q[1] != "": m.tab = q[1]
+		m.show_page(q[0]); await wait(0.1); var seen := {}; var on = vp.gui_get_focus_owner(); ok(on is Row, "%s %s begins on a line: %s" % [q[0], q[1], on.word if on is Row else str(on)])
+		for i in m.rows.size() * 3:
+			await press.call("ui_down"); on = vp.gui_get_focus_owner()
+			if on is Row: seen[on.word] = true
+		var lost: Array = m.rows.filter(func(r): return not r.disabled and not seen.has(r.word)).map(func(r): return r.word); ok(lost.is_empty(), "%s %s: down reaches all %d lines %s" % [q[0], q[1], m.rows.size(), lost])
+	for q in [["plan", ""], ["settings", "Game"]]:
+		if q[1] != "": m.tab = q[1]
+		m.show_page(q[0]); await wait(0.1); var names: Array = m.rows.filter(func(r): return r.turn.is_valid() or r.slide).map(func(r): return r.word); var stuck := []
+		for n in names:
+			var r: Row = m._row(n); if r == null: stuck.append(n + " is gone"); continue
+			r.grab_focus(); await get_tree().process_frame; var was: String = r.value; await press.call("ui_right"); await get_tree().process_frame; await get_tree().process_frame; r = m._row(n)
+			if r == null or r.value == was: stuck.append(n); continue
+			if vp.gui_get_focus_owner() != r: stuck.append(n + " lost the arrow")
+			await press.call("ui_left"); await get_tree().process_frame; await get_tree().process_frame; r = m._row(n)
+			if r == null or r.value != was: stuck.append("%s does not go back to %s but to %s" % [n, was, r.value if r else "nothing"])
+		ok(stuck.is_empty(), "%s: %d values change and change back %s" % [q[0], names.size(), stuck])
+	var esc := func(): for on in [true, false]: var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.physical_keycode = KEY_ESCAPE; e.pressed = on; Input.parse_input_event(e); await get_tree().process_frame
+	main.blur.set_process(true)
+	m.show_page("main"); await wait(0.3); await press.call("ui_accept"); await wait(0.3); ok(m.page == "plan", "Enter on Fly: " + m.page)
+	m._row("Plane").grab_focus(); await press.call("ui_accept"); await wait(0.3); ok(m.page == "planes", "Enter on Plane: " + m.page); await press.call("ui_down"); var want: String = vp.gui_get_focus_owner().get_meta("id"); await press.call("ui_accept"); await wait(0.5); ok(m.page == "plan" and Settings.d.plane == want and main.model.id == want, "Enter takes it: " + want)
+	m._row("To").grab_focus(); await press.call("ui_accept"); await wait(0.3); ok(m.page == "route", "Enter on To: " + m.page); await esc.call(); await wait(0.3); ok(m.page == "plan", "Esc: " + m.page); await esc.call(); await wait(0.3); ok(m.page == "main", "Esc again: " + m.page); await esc.call(); await wait(0.3); ok(m.page == "settings", "Esc on the main menu: " + m.page); await esc.call(); await wait(0.3); ok(m.page == "main", "and back: " + m.page)
+	m.show_page("plan"); await wait(0.3); m._row("Take off").grab_focus(); await press.call("ui_accept"); await wait(0.5); ok(main.state == main.FLY and m.page == "", "Take off starts the flight"); await esc.call(); await wait(0.4); ok(m.page == "pause" and get_tree().paused, "Esc pauses")
+	for i in 5: await esc.call(); await wait(0.05)
+	await wait(0.4); ok(not get_tree().paused and m.page == "" and main.blur.soft == 0.0 and main.pic.visible, "Esc five times quickly: flying again, sharp"); print("FAILED %d" % bad if bad else "ALL PASSED")
+## Esc in flight: how long the blur takes there and back, the longest picture, and whether the world stops being drawn: -- --blur <dir>
+func blurring(dir: String):
+	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.hints = false; Settings.d.fps = 0; Settings.d.plane = "b737"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.start = "Air"; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"
+	while main.warm.queue.size() > 0 and Time.get_ticks_msec() < 90000: await wait(0.5)          # the menu prepares the graphics first
+	main.apply(); main.start(); main.cam_i = 0; await wait(3.0); var fly := await _pace(1.0); var there := []; var back := []; var long := 0.0; var each := []
+	for k in 4:
+		var t := Time.get_ticks_usec(); main.pause(true); var last := t
+		while main.blur.soft < 1.0: await get_tree().process_frame; var n := Time.get_ticks_usec(); long = maxf(long, (n - last) / 1000.0); last = n
+		there.append((last - t) / 1000.0)
+		if k == 0: await wait(0.4); ok(main.view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the world is not drawn while the game is paused"); print("  paused: %.0f fps, flying %.0f fps" % [await _pace(1.0), fly]); await snap(dir + "/b_full.jpg")
+		each.append(roundi(long)); long = 0.0; await wait(0.2); t = Time.get_ticks_usec(); last = t; main.pause(false)
+		while main.blur.soft > 0.0: await get_tree().process_frame; var n := Time.get_ticks_usec(); long = maxf(long, (n - last) / 1000.0); last = n
+		back.append((last - t) / 1000.0); each.append(roundi(long)); long = 0.0; await wait(0.3)
+	ok(there.min() > 150.0 and there.max() < 290.0 and back.min() > 150.0 and back.max() < 290.0, "blurs in %s ms, clears in %s ms" % [there.map(func(x): return roundi(x)), back.map(func(x): return roundi(x))]); ok(each.max() < 80, "longest picture meanwhile, there and back: %s ms" % [each])
+	print("FAILED %d" % bad if bad else "ALL PASSED")
+func _pace(secs: float) -> float:
+	var t := Time.get_ticks_usec(); var n := 0
+	while Time.get_ticks_usec() - t < secs * 1e6: await get_tree().process_frame; n += 1
+	return n * 1e6 / (Time.get_ticks_usec() - t)
 
 ## Plays by itself for a while: random plane, random route, the autopilot flies and lands, then the next. Watches for leaks and trouble.
 func soak(mins: float):
@@ -341,12 +376,18 @@ func cost():
 func gui(dir: String):
 	Settings.d.fullscreen = false; Settings.d.plane = "conc"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.tod = "Midday"; main.apply(); main.spawn()
 	for w in [["n", 1280, 800], ["w", 1720, 720], ["s", 960, 640]]:
+		if OS.has_environment("SHAPE") and OS.get_environment("SHAPE") != w[0]: continue
 		get_window().size = Vector2i(w[1], w[2]); main.go_menu(); await wait(0.8); await snap("%s/g_%s_menu.jpg" % [dir, w[0]])
-		for p in (["missions", "settings"] if w[0] == "n" else ["missions"]): main.menu.tab = "Game"; main.menu.show_page(p); await wait(0.4); await snap("%s/g_%s_%s.jpg" % [dir, w[0], p])
+		for p in (["plan", "planes", "route", "missions", "modes", "settings"] if w[0] == "n" else ["plan", "missions"]): main.menu.tab = "Game"; main.menu.came = "Paint" if p == "plan" and w[0] == "n" else ""; main.menu.show_page(p); await wait(0.6); await snap("%s/g_%s_%s.jpg" % [dir, w[0], p])
 		Settings.d.start = "Approach"; Settings.d.metric = w[0] == "w"; main.start(); main.cam_i = 0; await wait(2.5); main.toggle_ap(); main.hud.msg_t = 0.0; await wait(1.5); await snap("%s/g_%s_fly.jpg" % [dir, w[0]])
 		if w[0] != "n": continue
-		main.pause(true); await wait(0.3); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
-		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(2.6); await snap(dir + "/g_crash.jpg")
+		main.pause(true); await wait(0.5); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
+		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(6.0); await snap(dir + "/g_crash.jpg")
+		for t in ["Graphics", "Systems", "Controls"]: main.go_menu(); main.menu.tab = t; main.menu.show_page("settings"); await wait(0.6); await snap("%s/g_settings_%s.jpg" % [dir, t])
+		main.menu.mode_tab = 1; main.menu.show_page("modes"); await wait(0.6); await snap(dir + "/g_rescue.jpg")
+		main.mission(0); await wait(1.0); main.job.won = true; main.job.count = 2; main.job.over = true; main.job.notes = [["Landed in one piece", true], ["Softer than 300 ft/min", true], ["In less than 5:00", false]]; main.pause(true); main.menu.show_page("mission"); await wait(0.8); await snap(dir + "/g_result.jpg"); main.pause(false); main.job = null
+		Settings.d.start = "Approach"; Settings.d.cockpit = true; main.start(); await wait(3.0); await snap(dir + "/g_cockpit.jpg"); main.cam_i = 0; Settings.d.screens = true; main.apply(); await wait(1.5); await snap(dir + "/g_instruments.jpg"); Settings.d.screens = false; Settings.d.cockpit = false
+		Settings.d.start = "Gate"; Settings.d.plane = "b747"; main.start(); main.cam_i = 0; await wait(2.5); await snap(dir + "/g_gate.jpg"); Settings.d.plane = "conc"
 func shots(dir: String, only: String):
 	await wait(1.0); await snap(dir + "/s_menu.jpg")
 	main.menu.show_page("settings"); await wait(0.3); await snap(dir + "/s_settings.jpg")
@@ -782,11 +823,9 @@ func pit_pics(dir: String, plane: String):
 	for v in [["fwd", Vector2(0, 0)], ["back", Vector2(2.7, -0.1)], ["left", Vector2(1.2, 0.0)], ["down", Vector2(0, -0.8)]]:
 		main.look = v[1]; await wait(0.6); await snap("%s/k_%s_%s.jpg" % [dir, plane, v[0]])
 
-## The main menu with one plane chosen, and how tall its left column is: -- --menu1 <dir> <plane>
+## The flight page with one plane chosen, sharp: -- --menu1 <dir> <plane>
 func menu1(dir: String, plane: String):
-	Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); await wait(1.5)
-	var vp := get_viewport().get_visible_rect().size
-	for p in main.menu.find_children("*", "PanelContainer", true, false): if p.is_visible_in_tree(): print("panel %s at %s, screen %s" % [p.size, p.global_position, vp])
+	Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; Settings.d.tod = "Midday"; main.go_menu(); main.menu.came = "Plane"; main.menu.show_page("plan"); await wait(1.5)
 	await snap("%s/m_%s.jpg" % [dir, plane])
 
 ## One plane from one airport to another, take-off to stop, for a video: -- --race <plane> <from> <to>
