@@ -17,7 +17,14 @@ const FOOT := 128.0; const WORDS := ["No", "One", "Two", "Three", "Four", "Five"
 
 func _ready():
 	theme = Look.theme(); set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; _letters()
+## Paints every letter once, out of sight, while the main menu shows: the first Esc of a flight must not wait for that.
+func _letters():
+	var c := Control.new(); c.modulate.a = 0.0; c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c); var todo := [[72, 200], [46, 200], [32, 300], [32, 400], [28, 300], [28, 400], [26, 300], [25, 400], [20, 300], [20, 400], [19, 400], [19, 500], [17, 400], [15, 400]]
+	c.draw.connect(func(): if todo: var k: Array = todo.pop_front(); Look.write(c, Vector2(0, 90), "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if k[0] == 72 else "0123456789,.:°%-" + ("" if k[1] == 200 else "ABCDEFGHIJKLMNOPQRSTUVWXYZ()/'") + ("abcdefghijklmnopqrstuvwxyz" if k[1] == 400 and k[0] in [19, 25] else ""), k[0], Look.INK, 0, k[1]))
+	await get_tree().create_timer(0.6).timeout
+	for i in 60: if todo and is_instance_valid(c): c.queue_redraw(); await get_tree().process_frame; await get_tree().process_frame
+	if is_instance_valid(c): c.queue_free()
 
 ## p: the page. quiet: the same page again after a change, without its entrance.
 func show_page(p: String, info := "", quiet := false):
@@ -43,7 +50,7 @@ func show_page(p: String, info := "", quiet := false):
 		"activity": _activity()
 	if same: return
 	var h := holder; h.modulate.a = 0.0; var t := h.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.tween_property(h, "modulate:a", 1.0, Look.T)
-	t.tween_method(func(x: float): if is_instance_valid(h): h.offset_left = x; h.offset_right = x, -22.0, 0.0, Look.T)
+	t.tween_method(func(x: float): if is_instance_valid(h): h.position.x = x, -22.0, 0.0, Look.T)          # as one piece: its size stays, so nothing in it is laid out again
 func _leave(h: Control, at_once: bool):
 	if at_once or not is_inside_tree() or h.modulate.a < 0.05: h.queue_free(); remove_child(h); return
 	if ghosts == null: ghosts = Control.new(); ghosts.theme = theme; ghosts.process_mode = PROCESS_MODE_ALWAYS; ghosts.mouse_filter = MOUSE_FILTER_IGNORE; ghosts.set_anchors_preset(PRESET_FULL_RECT); get_parent().add_child(ghosts); get_parent().move_child(ghosts, get_index())

@@ -285,16 +285,16 @@ func focus():
 func blurring(dir: String):
 	Settings.d.preset = "High"; Settings.d.merge(Settings.PRESETS.High, true); Settings.d.hints = false; Settings.d.fps = 0; Settings.d.plane = "b737"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.start = "Air"; Settings.d.tod = "Midday"; Settings.d.weather = "Clear"
 	while main.warm.queue.size() > 0 and Time.get_ticks_msec() < 90000: await wait(0.5)          # the menu prepares the graphics first
-	main.apply(); main.start(); main.cam_i = 0; await wait(3.0); var fly := await _pace(1.0); var there := []; var back := []; var long := 0.0
+	main.apply(); main.start(); main.cam_i = 0; await wait(3.0); var fly := await _pace(1.0); var there := []; var back := []; var long := 0.0; var each := []
 	for k in 4:
 		var t := Time.get_ticks_usec(); main.pause(true); var last := t
 		while main.blur.soft < 1.0: await get_tree().process_frame; var n := Time.get_ticks_usec(); long = maxf(long, (n - last) / 1000.0); last = n
 		there.append((last - t) / 1000.0)
 		if k == 0: await wait(0.4); ok(main.view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the world is not drawn while the game is paused"); print("  paused: %.0f fps, flying %.0f fps" % [await _pace(1.0), fly]); await snap(dir + "/b_full.jpg")
-		await wait(0.2); t = Time.get_ticks_usec(); last = t; main.pause(false)
+		each.append(roundi(long)); long = 0.0; await wait(0.2); t = Time.get_ticks_usec(); last = t; main.pause(false)
 		while main.blur.soft > 0.0: await get_tree().process_frame; var n := Time.get_ticks_usec(); long = maxf(long, (n - last) / 1000.0); last = n
-		back.append((last - t) / 1000.0); await wait(0.3)
-	ok(there.min() > 150.0 and there.max() < 290.0 and back.min() > 150.0 and back.max() < 290.0, "blurs in %s ms, clears in %s ms" % [there.map(func(x): return roundi(x)), back.map(func(x): return roundi(x))]); ok(long < 80.0, "longest picture meanwhile %.0f ms" % long)
+		back.append((last - t) / 1000.0); each.append(roundi(long)); long = 0.0; await wait(0.3)
+	ok(there.min() > 150.0 and there.max() < 290.0 and back.min() > 150.0 and back.max() < 290.0, "blurs in %s ms, clears in %s ms" % [there.map(func(x): return roundi(x)), back.map(func(x): return roundi(x))]); ok(each.max() < 80, "longest picture meanwhile, there and back: %s ms" % [each])
 	print("FAILED %d" % bad if bad else "ALL PASSED")
 func _pace(secs: float) -> float:
 	var t := Time.get_ticks_usec(); var n := 0

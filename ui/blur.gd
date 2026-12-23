@@ -15,14 +15,15 @@ func setup(v: SubViewport, p: TextureRect):
 	Settings.changed.connect(wake); get_tree().root.size_changed.connect(wake)
 ## where: how far out of focus, how much mist, how much shade on the left; each from 0 to 1. at_once: without the animation.
 func to(where: Vector3, at_once := false):
-	goal = where; wake()
+	goal = where
+	if not get_tree().paused: wake()          # paused, the last picture stays as it is: the animation has the graphics chip to itself
 	if at_once: soft = goal.x; mist = goal.y; side = goal.z
 ## The picture of the world has to be drawn again for a few frames: something in it changed.
 func wake(): awake = 4
 func _process(_dt: float):
 	var dt := minf(get_process_delta_time() / maxf(Engine.time_scale, 0.01), 0.05); var k := dt / Look.T          # the same 0.2 seconds in slow motion and in a slow frame
 	soft = move_toward(soft, goal.x, k); mist = move_toward(mist, goal.y, k); side = move_toward(side, goal.z, k)
-	visible = soft + mist + side > 0.001; var still := soft >= 1.0 and get_tree().paused
+	visible = soft + mist + side > 0.001; var still := goal.x > 0.0 and get_tree().paused
 	if still: awake = maxi(awake - 1, 0)
 	var on := SubViewport.UPDATE_ALWAYS if not still or awake > 0 else SubViewport.UPDATE_DISABLED
 	if view.render_target_update_mode != on: view.render_target_update_mode = on
