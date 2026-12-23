@@ -5,8 +5,8 @@ extends RefCounted
 # ground stop it. step() looks at a few cells at a time, each burning one about once a second.
 const CELL := 24.0; const N := 64                                  # the grid is 1.5 km wide, round where the fire starts
 const FRESH := 0; const BURNING := 1; const WET := 2; const BURNT := 3; const NEVER := 4
-const RATE := 0.0105             # how often a second a full grown cell of thick forest sets a neighbour alight, without wind
-const NEED := 82.0               # litres that put out a cell that burns at full strength
+const RATE := 0.0061             # how often a second a full grown cell of thick forest sets a neighbour alight, without wind
+const NEED := 30.0               # litres that put out a cell that burns at full strength
 const AROUND := [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
 
 var state := PackedByteArray(); var fuel := PackedFloat32Array(); var born := PackedFloat32Array(); var water := PackedFloat32Array(); var last := PackedFloat32Array()
@@ -40,7 +40,7 @@ func setup(middle: Vector3, island: int, wind_: Vector3, seed_: int, pace_ := 1.
 		for dj in range(-r, r + 1):
 			for di in range(-r, r + 1):
 				var k := (sj + dj) * N + si + di
-				if live.size() < 10 and state[k] == FRESH: _light(k); born[k] = -20.0
+				if live.size() < 13 and state[k] == FRESH: _light(k); born[k] = -20.0
 
 func index(x: float, z: float) -> int:
 	var i := floori((x - org.x) / CELL); var j := floori((z - org.y) / CELL)
