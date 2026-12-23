@@ -124,6 +124,10 @@ func _pfd():
 	txt(Vector2(6, 334), "M %.2f" % f.mach, 20, Kit.GREEN if f.mach >= 1.0 else Kit.INK, 0, true); txt(Vector2(6, 354), "km/h" if met else "kt", 16, Kit.DIM)
 	txt(Vector2(394, 334), "%+.1f" % f.vel.y if met else "%+d" % (roundi(f.vel.y * 196.85 / 50) * 50), 19, Kit.INK, 2, true); txt(Vector2(394, 354), "m/s" if met else "ft/min", 16, Kit.DIM, 2)
 	if m.warn_on(): draw_rect(Rect2(86, 40, 214, 30), Color(0.66, 0.06, 0.03)); txt(Vector2(c.x, 61), warning_short(), 18, Color.WHITE, 1, true)
+## The last line of the engine screen.
+func state_text() -> String:
+	if not f.any_lit() or not f.battery: return "NO ENGINE POWER"
+	return "DAMAGED" if f.is_broken() or f.gear_broken else "ENGINE OFF" if f.run.has(false) else "ALL NORMAL"
 func warning_short() -> String: return m.warning().get_slice(":", 0)
 static func _round(v: float) -> int: return roundi(v) if v < 50.0 else roundi(v / 5.0) * 5 if v < 200.0 else roundi(v / 10.0) * 10
 func _diamond(p: Vector2, r := 8.0): shape([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], Kit.PINK)
@@ -296,7 +300,7 @@ func _eng():
 	if not f.s.fbw: rows.append(["TRIM", "%+d" % roundi(m.assist.trim * 100), Kit.INK])
 	for r in rows: txt(Vector2(12, y), r[0], 18, Kit.DIM); txt(Vector2(size.x - 12, y), r[1], 20, r[2], 2, true); y += 27
 	if m.warn_on(): draw_rect(Rect2(0, size.y - 36, size.x, 36), Color(0.66, 0.06, 0.03)); txt(Vector2(size.x * 0.5, size.y - 11), warning_short(), 19, Color.WHITE, 1, true)
-	else: txt(Vector2(size.x * 0.5, size.y - 12), "ALL NORMAL" if f.any_lit() and f.battery else "NO ENGINE POWER", 17, Color(G, 0.8) if f.any_lit() and f.battery else Kit.AMBER, 1)
+	else: txt(Vector2(size.x * 0.5, size.y - 12), state_text(), 17, Color(G, 0.8) if state_text() == "ALL NORMAL" else Kit.AMBER, 1)
 func _ap():
 	var met: bool = Settings.d.metric; var w := 170.0; var hold: bool = m.ap_mode == "hold"; var C := Color(1, 0.75, 0.35) if hold else Color(0.55, 0.45, 0.35)
 	for i in 3: txt(Vector2(w * (i + 0.5), 48), [str(roundi(m.sel_s * (3.6 if met else 1.9438))), "%03d" % (roundi(m.sel_h) % 360), str(roundi(m.sel_a * (1.0 if met else 3.2808) / 10.0) * 10)][i], 46, C, 1, true)

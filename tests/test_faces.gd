@@ -20,8 +20,24 @@ func ok(c: bool, s: String):
 func _ready():
 	var a := Array(OS.get_cmdline_user_args()); list = "list" in a
 	var ids := a.filter(func(x): return Specs.ALL.has(x)); if ids.is_empty(): ids = Specs.ALL.keys()
-	for id in ids: _one(id)
+	for id in ids: _one(id); _torn(id)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
+
+## An engine that is torn off has to go as a whole: everything marked as engine (colour alpha 0.5) lies where the paint cuts it away.
+func _torn(id: String):
+	var model := PlaneModel.new().build(id); add_child(model); var marked := 0; var left := 0
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if not mi.mesh is ArrayMesh or mi.mesh.get_surface_count() == 0: continue
+		var a: Array = mi.mesh.surface_get_arrays(0); var xf := Transform3D(); var up: Node = mi
+		if a[Mesh.ARRAY_COLOR] == null: continue
+		while up != model: xf = up.transform * xf; up = up.get_parent()
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			if a[Mesh.ARRAY_COLOR][i].a > 0.75 or a[Mesh.ARRAY_COLOR][i].a < 0.25: continue
+			var p: Vector3 = xf * a[Mesh.ARRAY_VERTEX][i]; marked += 1
+			if not model.eng_bits.any(func(b): return Vector2((p.x - b.cx) / b.rx, (p.y - b.cy) / b.ry).length_squared() < 1.08 and p.z > b.z0 and p.z < b.z1): left += 1
+	var round_: bool = id in ["b737", "b747", "a380", "crj100", "e190"]
+	if round_ or marked > 0: ok(left == 0 and marked > 500, "%s: a torn off engine goes with its whole cover (%d of %d points stay)" % [Specs.ALL[id].title, left, marked])
+	model.free()
 
 ## All solid triangles of the model in its own space: [TriangleMesh, corners, drawn from both sides per face, the mesh each face is from].
 func _solid(model: PlaneModel, pilot: bool) -> Array:

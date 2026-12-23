@@ -17,7 +17,7 @@ uniform vec4 tail_cfg = vec4(100.0, 100.0, 100.0, 0.0);      // tail from z, fin
 uniform vec2 gone = vec2(0.0, 0.0);                          // tail broken, fin broken
 uniform float piece = 0.0;                                   // 0: the plane; +-1: only the wing that fell off; 2: only the tail or fin; 3: only an engine
 uniform vec4 eng_a[4];                                       // centre x, centre y, from z, half width
-uniform vec4 eng_b[4];                                       // to z, top y, torn off, half height
+uniform vec4 eng_b[4];                                       // to z, top y, torn off, half height. Above the top only what is marked as engine goes (COLOR.a 0.5), not the wing
 varying vec3 p;
 varying vec3 pp;
 void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
@@ -37,7 +37,7 @@ void fragment() {
 		bool en = false; float ed = 9.0;
 		for (int i = 0; i < 4; i++) {
 			vec2 r = (pp.xy - eng_a[i].xy) / vec2(eng_a[i].w, eng_b[i].w);
-			if (eng_b[i].z > 0.5 && dot(r, r) < 1.08 && pp.z > eng_a[i].z && pp.z < eng_b[i].x && pp.y < eng_b[i].y) { en = true; ed = 0.0; }
+			if (eng_b[i].z > 0.5 && dot(r, r) < 1.08 && pp.z > eng_a[i].z && pp.z < eng_b[i].x && (pp.y < eng_b[i].y || COLOR.a < 0.75)) { en = true; ed = 0.0; }
 		}
 		if (piece == 0.0) { if (past || tl || fn || en) discard; if (wz && side < 0.999) torn = 1.0 - smoothstep(0.04, 0.22 - n * 0.2, -dw); if (gone.x > 0.5) torn = max(torn, 1.0 - smoothstep(0.04, 0.2, tail_cfg.x - pp.z)); }
 		else if (piece == 3.0) { if (!en) discard; }

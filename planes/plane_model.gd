@@ -185,7 +185,7 @@ func _lamp(p: Vector3, col: Color, size: float, kind: String):
 ## Every profile is walked so that the side you can see faces out (Shape.turned), and every mouth ends in a wall.
 func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
 	var w := 0.92 if kind == "slim" else 1.0; var fl := 0.12 if kind == "flat" else 0.0; var dz := -0.9 if kind == "short" else 0.0          # dz: how much sooner the cowl ends
-	var L := func(p: Array, seg: int, col: Color): st.turned(o, p.map(func(e): return [e[0] * k * w, e[1] * k, e[2] if e.size() > 2 else 0.0]), seg, col)
+	var L := func(p: Array, seg: int, col: Color): st.turned(o, p.map(func(e): return [e[0] * k * w, e[1] * k, e[2] if e.size() > 2 else 0.0]), seg, Color(col, 0.5))          # the 0.5 marks what goes when the engine is torn off
 	var lip := Color(0.72, 0.73, 0.75); var dark := Color(0.05, 0.05, 0.055); var hot := Color(0.24, 0.21, 0.18)
 	L.call([[0.80, -0.75], [0.80, -1.3, fl * 0.55], [0.84, -1.75, fl]], 32, Color(0.22, 0.23, 0.25))          # the duct, seen from inside
 	L.call([[0.84, -1.75, fl], [0.86, -1.9, fl], [0.92, -1.99, fl], [0.99, -2.0, fl], [1.05, -1.93, fl]], 32, lip)
@@ -223,7 +223,7 @@ func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
 		nose.quad(p, Color(0.75, 0.75, 0.73), out); nose.quad(p, Color(0.75, 0.75, 0.73), -out)
 	hub.add_child(nose.node(paint))
 	var dn := fan_disc(k, tip); dn.set_meta("blades", bn); hub.add_child(dn); discs.append(dn)          # at speed the blades blur into a disc
-	_bit(o.x, o.y, o.z - 2.0 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
+	_bit(o.x, o.y, o.z - 2.1 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
 
 ## An air intake: lip, dark duct and the wall at its end. c: middle of the mouth, z of it in c.z; half: of the outline the lip meets; deep: of the duct.
 func _intake(f: Shape, c: Vector3, half: Vector2, sq: float, deep: float, col: Color, seg := 28):

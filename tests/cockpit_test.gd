@@ -36,6 +36,24 @@ func marks(dir: String):
 		if hdg >= 0: var t: Vector3 = main.hud._target(); var b := atan2(t.x - f.pos.x, f.pos.z - t.z); ok(absf(angle_difference(g.vals[hdg].x + g.vals[hdg].y, b)) < 0.05, "  the pink mark on the compass points to %s" % Map.ISLANDS[main.hud.dest].name)
 		main.look = Vector2(0.0, -0.45); await wait(0.1); main.look = Vector2(0.0, -0.45); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/marks_%s.jpg" % [dir, id], 0.9)
 
+## One view from the seat: -- --seat <dir> <plane> <yaw> <pitch> [wheels down 1]
+func seat(dir: String, id: String, yaw: float, pitch: float, down := false):
+	await go(id, "Air", "Midday"); main.hud.visible = false; Settings.d.hints = false; main.f.gear_down = down; main.f.gear = float(down); main.look = Vector2(yaw, pitch); await wait(0.8); main.look = Vector2(yaw, pitch); main.look_idle = 0.0; await wait(0.1); await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/seat_%s_%s_%s%s.jpg" % [dir, id, yaw, pitch, "_down" if down else ""], 0.9)
+
+## Damage seen from the seat: the left wing whole, the left wing broken off, and the tail gone. -- --hurt <dir>
+func hurt(dir: String):
+	var ids := ["f16", "f18", "sr71", "beaver", "mallard", "b737", "e190", "crj100", "b2"]; var sheet := Image.create(1440, 295 * ids.size(), false, Image.FORMAT_RGB8); Settings.d.traffic = false; Settings.d.hints = false
+	for i in ids.size():
+		await go(ids[i], "Air", "Midday"); main.hud.visible = false; var f = main.f
+		for k in 3:
+			if k == 1: f._break_wing(0, 0.45, f.tip_at(0), false); f._cd = [0.0, 0.0]; main._hurt(); await wait(0.6)
+			if k == 2: f.tail_ok = false; f.fin_ok = false; main._hurt()
+			var at := Vector2(1.75 if k < 2 else 2.95, -0.05); main.look = at; main.set_physics_process(k == 0); await wait(0.6); main.look = at; main.look_idle = 0.0; await wait(0.1); await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image(); im.resize(480, 295); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 0, 480, 295), Vector2i(480 * k, 295 * i))
+		main.set_physics_process(true)
+	sheet.save_jpg(dir + "/hurt.jpg", 0.9); print("  rows: ", ", ".join(ids))
+
 ## Which way the drops on the glass really move, measured in the picture: two shots a moment apart, and the shift that lays one over the other. -- --rain [plane,plane]
 func rain(only := ""):
 	Settings.d.hints = false; Settings.d.traffic = false; Settings.d.msaa = 0

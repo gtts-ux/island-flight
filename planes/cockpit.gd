@@ -105,8 +105,13 @@ func _print_words():
 	c.draw.connect(func():
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
 		for i in items: c.draw_string(fo, i[1] * 2.0, i[0], 0, -1, 52, i[2]))
-	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
-	var im := v.get_texture().get_image(); im.generate_mipmaps(); lmat.set_shader_parameter("tex", ImageTexture.create_from_image(im)); v.queue_free()
+	page = v; page_wait = 2; RenderingServer.frame_post_draw.connect(_printed)          # not await: Godot crashes when it closes while one still waits
+var page: SubViewport; var page_wait := 0
+func _printed():
+	page_wait -= 1
+	if page_wait > 0: return
+	RenderingServer.frame_post_draw.disconnect(_printed)
+	var im := page.get_texture().get_image(); im.generate_mipmaps(); lmat.set_shader_parameter("tex", ImageTexture.create_from_image(im)); page.queue_free()
 
 # ---- use
 ## Control under a ray given in the cockpit's own space.
