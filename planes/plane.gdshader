@@ -20,11 +20,17 @@ uniform vec4 eng_a[4];                                       // centre x, centre
 uniform vec4 eng_b[4];                                       // to z, top y, torn off, half height. Above the top only what is marked as engine goes (COLOR.a 0.5), not the wing
 varying vec3 p;
 varying vec3 pp;
+#ifdef FIGHTERS
+// Only the old fighters and the Tomcat wear this paint. It is a program of its own (PlaneModel.fighter_shader), or every other plane would be slower for it.
 varying vec3 pn;                                             // which way the skin faces, in the part's own frame: a wing's two sides wear different paint
 uniform vec3 shift = vec3(0.0);                              // a hinged part: where its hinge is, so that a pattern runs on across the gap
 void vertex() { p = VERTEX + shift; pn = NORMAL; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
+#else
+void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }
+#endif
 float rbox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float fillm(float d) { float w = max(fwidth(d), 0.002); return 1.0 - smoothstep(-w, w, d); }
+#ifdef FIGHTERS
 // Marks of the air forces: distances to their edges, below zero inside.
 float star5(vec2 q, float r) { float k = 1.2566371; float a = abs(mod(atan(q.x, q.y) + k * 0.5, k) - k * 0.5); vec2 w = length(q) * vec2(sin(a), cos(a)) - vec2(0.0, r); vec2 e = 0.382 * r * vec2(sin(k * 0.5), cos(k * 0.5)) - vec2(0.0, r); return (w.y * e.x - w.x * e.y) / length(e); }
 float iron(vec2 q, float r) { q = abs(q); if (q.x < q.y) q = q.yx; return max(q.x - r, q.y - r * (0.09 + 0.36 * pow(q.x / r, 1.7))); }
@@ -37,6 +43,7 @@ vec3 roundel(vec3 c, float d, float r, float kind) {          // kind 0: blue an
 	if (kind > 1.5) { c = mix(c, vec3(0.62, 0.36, 0.015), fillm(d - r)); r *= 0.90; }
 	c = mix(c, blue, fillm(d - r)); if (kind > 0.5) c = mix(c, white, fillm(d - r * 0.50)); return mix(c, red, fillm(d - r * (kind > 0.5 ? 0.38 : 0.40)));
 }
+#endif
 void fragment() {
 	if (VERTEX.z > -nearest || p.z < cut) discard;          // the part you sit in is drawn by the cockpit
 	float torn = 0.0;
@@ -257,7 +264,9 @@ void fragment() {
 			float seam = abs(fract(p.z / 2.2) - 0.5) * 2.2; c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.010 + fz, seam)) * (1.0 - far);
 			c *= mix(0.94, 1.03, g);
 		} else c *= mix(0.92, 1.04, g);
-	} else if (mode == 11) {     // rg.x: 0 the red triplane, 1 Spitfire, 2 Mustang, 3 Tomcat
+	}
+#ifdef FIGHTERS
+	else if (mode == 11) {     // rg.x: 0 the red triplane, 1 Spitfire, 2 Mustang, 3 Tomcat
 		float fz = max(fwidth(p.z), fwidth(p.x) + fwidth(p.y)); float w = max(fz, 0.006); float far = smoothstep(0.03, 0.14, fz); float ax = abs(p.x); bool up = pn.y > 0.0; bool flank = abs(pn.x) > 0.55 && ax < 1.2;
 		vec3 dirt = vec3(mix(0.86, 1.10, g));
 		if (COLOR.r < 0.9) c *= mix(0.90, 1.06, g);
@@ -307,7 +316,9 @@ void fragment() {
 			vec2 pl = abs(fract(vec2(p.z / 1.05, (p.x + p.y * 0.6) / 0.88)) - 0.5) * vec2(1.05, 0.88); c *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.006 + fz * 0.7, min(pl.x, pl.y))) * (1.0 - far); c *= mix(0.84, 1.10, g);
 			c *= 1.0 - 0.35 * smoothstep(4.6, 6.0, p.z) * step(p.y, 0.4) * step(ax, 2.1);
 		}
-	} else if (mode == 6) c = tail_col * mix(0.92, 1.04, g);
+	}
+#endif
+	else if (mode == 6) c = tail_col * mix(0.92, 1.04, g);
 	else c *= mix(0.92, 1.04, g);
 	c = mix(c, vec3(0.025, 0.022, 0.02), torn * 0.92); rough = mix(rough, 0.95, torn);
 	ALBEDO = c; ROUGHNESS = rough; METALLIC = met; SPECULAR = mode == 4 && COLOR.r > 0.9 && rough > 0.3 ? 0.14 : 0.5; EMISSION = e + sky_shine(NORMAL, VIEW, INV_VIEW_MATRIX, c, rough, met, SPECULAR);

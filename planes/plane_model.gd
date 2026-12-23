@@ -49,8 +49,13 @@ const CFG := {
 	dr1 = {w = [3.6, 0.55, -0.9, 0.95], t = [2.8, 0.50, 3.4]}, spit = {w = [5.62, 0.60, -1.2, 1.7], t = [4.2, 0.62, 4.1]}, p51 = {w = [5.64, 0.62, -1.5, 1.8], t = [4.2, 0.68, 4.2]}, f14 = {w = [9.78, 2.2, -1.5, 5.6], t = [5.55, 0.75, 3.4]},
 	beaver = {w = [7.3, 0.75, -0.8, 1.6], t = [3.6, 0.75, 3.2]}, mallard = {w = [10.15, 1.1, -1.2, 2.6], t = [5.6, 1.35, 4.6]},
 }
+## plane.gdshader with the paint of the old fighters and the Tomcat in it.
+static var _fighter: Shader = null
+static func fighter_shader() -> Shader:
+	if _fighter == null: _fighter = Shader.new(); _fighter.code = (load("res://planes/plane.gdshader") as Shader).code.replace("render_mode diffuse", "#define FIGHTERS\nrender_mode diffuse")
+	return _fighter
 func _mat(mode: int, gloss := 0.28) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://planes/plane.gdshader")
+	var m := ShaderMaterial.new(); m.shader = fighter_shader() if mode == 11 else load("res://planes/plane.gdshader")
 	m.set_shader_parameter("mode", mode); m.set_shader_parameter("gloss", gloss); m.set_shader_parameter("noise_tex", load("res://textures/noise.res"))
 	mats.append(m); return m
 

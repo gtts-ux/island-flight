@@ -30,6 +30,7 @@ func _ready():
 	elif a[0] == "--sweep": await sweep(a[2] if a.size() > 2 else "")
 	elif a[0] == "--cost": await cost()
 	elif a[0] == "--gui": await gui(a[1])
+	elif a[0] == "--wreckpics": await wreckpics(a[1])
 	elif a[0] == "--shots": await shots(a[1], a[2] if a.size() > 2 else "")
 	elif a[0] == "--prof-pit": var q = load("res://tests/prof_pit.gd").new(); q.main = main; add_child(q); await q.run()
 	elif a[0] == "--prof": var p = load("res://tests/prof.gd").new(); p.main = main; add_child(p); await p.run()
@@ -399,6 +400,17 @@ func shots(dir: String, only: String):
 		main.apply(); main.start(); main.cam_i = c[4]; main._tower(); await wait(c[5]); await snap("%s/s_%s_%s_%s.jpg" % [dir, c[0], c[2], c[3]])
 	if only != "": return
 	main.f._crash("Hit the ground"); await wait(0.5); await snap(dir + "/s_boom.jpg"); await wait(1.8); await snap(dir + "/s_crash.jpg")
+## Wrecks of four planes side by side beside the runway: -- --wreckpics <dir>
+func wreckpics(dir: String):
+	DirAccess.make_dir_recursive_absolute(dir); var d: Dictionary = Settings.d; d.hints = false; d.traffic = false; d.tod = "Midday"; d.weather = "Clear"; d.start = "Runway"; d.airport = 4; d.to = 0
+	for id in ["dr1", "spit", "p51", "f14", "f16"]:
+		d.plane = id; main.apply(); main.start(); main.cam_i = 2; main.set_physics_process(false); main.hud.visible = false; main.wrecks.clear(); await wait(0.4); var f = main.f; var g := FlightModel.new(f.s, Map.height); var at := Map.to_world(4, -900.0, 90.0, 3.0)
+		g.place(at, 60.0, 50.0); g.vel.y = -7.0; g.crashed = "Hit the ground"; g._break_wing(0, 0.5, g.tip_at(0), false); main.model.transform = Transform3D(Basis(g.q), g.pos)
+		main.dmg.crash(g, main.boom, main.fire, main.model, main._piece); main.wrecks.keep(main.model, g, main.dmg, main.debris); main.dmg.reset(); main._clear_debris()
+		while main.wrecks.all.any(func(w): return not w.todo.is_empty()): main.wrecks.update(0.0, main.cam.position)
+		main.fires.clear(); var R: float = f.s.chase; at = main.wrecks.all[0].nodes[0].position + main.wrecks.all[0].nodes[0].mesh.get_aabb().get_center(); main.p0 = at + Vector3(0, 300, 0); main.p1 = main.p0
+		for k in 2: main.spy = [at + [Vector3(R * 0.8, R * 0.4, R * 0.7), Vector3(-R * 0.6, R * 0.9, -R * 0.5)][k] - main.p1, at - main.p1]; await wait(0.8); await snap("%s/%s_%d.jpg" % [dir, id, k])
+	main.spy = []
 ## Fixed viewpoints for checking how things look: [name, plane, from, to, start, time, seconds, camera offset from the plane or world position, target]
 func look(dir: String):
 	var all := [["b747", "b747", 2, 0, "Runway", "Midday", [-60, 14, -70], null], ["b747b", "b747", 2, 0, "Runway", "Morning", [42, 6, 62], null], ["sr71", "sr71", 1, 3, "Runway", "Midday", [-26, 9, -26], null], ["sr71b", "sr71", 1, 3, "Air", "Midday", [22, 10, 34], null],
