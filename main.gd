@@ -90,6 +90,7 @@ var warm: Warm
 ## What a flight needs, the most likely first. See Warm.
 func _prepare():
 	warm.gather(pit); warm.gather(model)
+	for n in [PlaneModel.fan_disc(1.0, 0.75), PlaneModel.prop_disc(1.5)]: warm.gather(n); n.free()          # other planes have engines too
 	for i in [Settings.d.airport, Map.BIG]:
 		var t = world.terrains[mini(i, Map.LAND - 1)]; for m in [t.plain_off, t.plain, t.mat, t.mat_off]: warm.add(m, t.mesh)
 		warm.add(t.bare, t.mesh, [], false)

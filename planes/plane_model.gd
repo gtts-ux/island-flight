@@ -222,14 +222,7 @@ func _turbofan(st: Shape, o: Vector3, k: float, W: Color, kind := ""):
 		var out: Vector3 = p[0] + p[2]; out.z = -0.1 * k
 		nose.quad(p, Color(0.75, 0.75, 0.73), out); nose.quad(p, Color(0.75, 0.75, 0.73), -out)
 	hub.add_child(nose.node(paint))
-	# at speed the blades blur into a disc
-	var g := Shape.new(); var rings := []
-	for q in [[0.19, 0.55], [0.40, 0.78], [0.55, 0.62], [tip, 0.70]]:
-		var row := []; for j in 32: row.append(Vector3(cos(TAU * j / 32), sin(TAU * j / 32), 0) * q[0] * k + Vector3(0, 0, -0.05 * k))
-		rings.append(row)
-	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(0.17, 0.18, 0.20, [0.80, 0.55, 0.70][i]), Vector3.FORWARD)
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.5
-	var dn := g.node(m); dn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dn.visible = false; dn.set_meta("blades", bn); hub.add_child(dn); discs.append(dn)
+	var dn := fan_disc(k, tip); dn.set_meta("blades", bn); hub.add_child(dn); discs.append(dn)          # at speed the blades blur into a disc
 	_bit(o.x, o.y, o.z - 2.0 * k, o.z + 3.5 * k, 1.18 * k, 1.18 * k, o.y + 0.5 * k)
 
 ## An air intake: lip, dark duct and the wall at its end. c: middle of the mouth, z of it in c.z; half: of the outline the lip meets; deep: of the duct.
@@ -557,6 +550,21 @@ func _hump_glass(): pass
 
 # ---- the seaplanes
 var discs := []                      # the blur of each turning propeller
+## The two kinds of blur, a jet engine's and a propeller's. They can be made without a plane: the menu prepares both for the graphics driver, whatever plane is chosen.
+static func fan_disc(k: float, tip: float) -> MeshInstance3D:
+	var g := Shape.new(); var rings := []
+	for q in [[0.19, 0.55], [0.40, 0.78], [0.55, 0.62], [tip, 0.70]]:
+		var row := []; for j in 32: row.append(Vector3(cos(TAU * j / 32), sin(TAU * j / 32), 0) * q[0] * k + Vector3(0, 0, -0.05 * k))
+		rings.append(row)
+	for i in 3: g.grid([rings[i], rings[i + 1]], true, Color(0.17, 0.18, 0.20, [0.80, 0.55, 0.70][i]), Vector3.FORWARD)
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.5
+	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
+static func prop_disc(R: float) -> MeshInstance3D:
+	var g := Shape.new(); var rim := []; var hub := []
+	for j in 40: var d := Vector3(cos(TAU * j / 40), sin(TAU * j / 40), 0) * R; rim.append(d); hub.append(d * 0.12)
+	g.grid([hub, rim], true, Color.WHITE)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.11, 0.16); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var n := g.node(m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
 ## A propeller at `o` turning round z, with its blades, spinner and the blur they make.
 func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 	var h := Node3D.new(); h.position = o; var s := Shape.new(); var K := Color(0.03, 0.032, 0.036)
@@ -566,11 +574,7 @@ func _prop(o: Vector3, R: float, blades: int, spin_col: Color):
 			var c: Vector3 = v * q[2] + Vector3(0, 0, 0.05); var d: Vector3 = v * q[3] + Vector3(0, 0, 0.025)
 			for out in [-1.0, 1.0]: s.quad([u * R * q[0] - c, u * R * q[1] - d, u * R * q[1] + d, u * R * q[0] + c], q[4], Vector3(0, 0, out))
 	s.lathe(Vector3.ZERO, [[0.0, -0.32], [0.09, -0.24], [0.14, -0.10], [0.15, 0.08]], 16, spin_col); h.add_child(s.node(paint))
-	var g := Shape.new(); var n := 40; var rim := []; var hub := []
-	for j in n: rim.append(Vector3(cos(TAU * j / n), sin(TAU * j / n), 0) * R); hub.append(Vector3(cos(TAU * j / n), sin(TAU * j / n), 0) * R * 0.12)
-	g.grid([hub, rim], true, Color.WHITE)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.11, 0.16); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var dn := g.node(m); dn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dn.visible = false; h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
+	var dn := prop_disc(R); h.add_child(dn); discs.append(dn); add_child(h); fans.append(h)
 
 ## A nine-cylinder engine behind an open cowling, seen from the front.
 func _radial(st: Shape, o: Vector3, R: float, len: float, col: Color):
