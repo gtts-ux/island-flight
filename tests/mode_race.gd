@@ -12,20 +12,9 @@ func run(t):
 	_misses(); _fast(); _ghost(); _rivals(); _again()
 	Map.grid.clear()
 
-## The buildings of Meridian, built by the same code as in the game (City.setup without the drawing), so the boxes are the real ones.
+## The buildings of Meridian, built by the same code as in the game (City.raise), so the boxes are the real ones.
 func _city():
-	var c = City.new(); var m: Dictionary = Map.ISLANDS[Map.BIG]; c.rng.seed = 2027; c.o = m.center + m.town; City.tops = []
-	var nx := int(m.town_half.x / City.BX); var nz := int(m.town_half.y / City.BZ)
-	for gx in range(-nx, nx):
-		for gz in range(-nz, nz):
-			var p := Vector2((gx + 0.5) * City.BX, (gz + 0.5) * City.BZ)
-			if gx >= 4 and gx < 8 and gz >= 3 and gz < 9: continue
-			if pow(p.x / 1768.0, 2) + pow(p.y / 1452.0, 2) > 1.05 + 0.22 * sin(gx * 1.9 + gz * 0.7): continue
-			c.b = c.parts.get_or_add(Vector2i(floori(p.x / City.CHUNK), floori(p.y / City.CHUNK)), MeshBuilder.new())
-			var d: float = p.length() * c.rng.randf_range(0.88, 1.12)
-			if d < 520.0: c._centre(p, d)
-			elif d < 1050.0: c._offices(p, d)
-			else: c._homes(p, d)
+	City.new().raise(Map.BIG)
 	t_.ok(City.tops.size() > 30, "the city's towers are there for the check (%d tall ones)" % City.tops.size())
 ## The two boxes of the carrier's island, as world/carrier.gd adds them.
 func _carrier():

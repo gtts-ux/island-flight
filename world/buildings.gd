@@ -9,10 +9,21 @@ class One:
 	var node: MeshInstance3D                                            # the mesh it is a part of, many buildings share one
 	var boxes := []                                                     # its hit boxes, the same arrays that lie in Map.grid: [inverse transform, half size, id]
 	var full := []                                                      # the boxes as they were when it was whole
-	# its shape as made (MeshBuilder), for what breaks off it: four corners, a colour and a style for each face
-	var q := PackedVector3Array(); var qc := PackedColorArray(); var qs := PackedByteArray()
+	# its shape as made (MeshBuilder), for what breaks off it: four corners, a colour and a style for each face. Cut out of the shared mesh when first asked for:
+	# there are thousands of buildings and few ever break
+	var shape: Corners; var from := 0; var to := 0; var _got := false
+	var q := PackedVector3Array(): get = _q
+	var qc := PackedColorArray(); var qs := PackedByteArray()
+	func _q() -> PackedVector3Array:
+		if not _got and shape and shape.v.size() >= to:
+			_got = true; q = shape.v.slice(from, to)
+			for i in range(from, to, 4): qc.append(shape.c[i]); qs.append(int(shape.uv2[i].x + 0.5) & 7)
+		return q
 	func top() -> float: return xf.origin.y + size.y
 	func middle() -> Vector3: return xf.origin + Vector3(0, size.y * 0.5, 0)
+## The corners of a mesh with many buildings in it.
+class Corners:
+	var v: PackedVector3Array; var c: PackedColorArray; var uv2: PackedVector2Array
 static var all: Array[One] = [null]
 static var last := 0                 # the number of the building Map.hits_building found last
 
