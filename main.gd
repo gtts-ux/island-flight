@@ -853,6 +853,7 @@ func _process(dt: float):
 	if beam.visible: world.sea_mat.set_shader_parameter("beam_at", beam.global_position); world.sea_mat.set_shader_parameter("beam_dir", -beam.global_basis.z); world.sea_mat.set_shader_parameter("beam_cos", Vector2(cos(deg_to_rad(beam.spot_angle)), cos(deg_to_rad(beam.spot_angle * 0.6))))
 	if state == FLY and Settings.d.time_moves: world.time = fposmod(world.time + dt, Day.FULL)
 	if state == MENU: warm.step(dt)
+	if warm.day_done or state != MENU: for t in world.terrains: t.hard()
 	_camera(dt, pos, q); sky.update(dt, cam.position, -cam.basis.z, beam)
 	if world.update(cam.position, dt): _lit()
 	# in rain and storm nothing farther than this shows through the grey (3% of it is left), so nothing farther is drawn

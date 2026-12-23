@@ -125,6 +125,9 @@ func _make_tops():
 				q[z * n / 2 + x] = maxf(maxf(t[2 * z * n + 2 * x], t[2 * z * n + 2 * x + 1]), maxf(t[(2 * z + 1) * n + 2 * x], t[(2 * z + 1) * n + 2 * x + 1]))
 		t = q; n /= 2; l += 1
 
+## The first picture of the game: four paints do for everything, or it would come seconds later. The others follow when the menu has them ready.
+var easy := true
+func hard(): if easy: easy = false; cam_at = Vector3.INF
 func update(cam: Vector3):
 	if cam.distance_to(cam_at) < 40.0: return
 	cam_at = cam; asked = 0
@@ -146,6 +149,7 @@ func update(cam: Vector3):
 		var k := Vector3i(e[0], e[1], roundi(e[2])); if not busy.has(k): busy[k] = _is_busy(Vector2(mi.position.x, mi.position.z), e[2])
 		var b: int = busy[k]; var by: bool = e[4] < SHADE
 		mi.material_override = ((port if by else port_off) if not b & 2 else (town if by else town_off) if not b & 1 else mat if by and idx != Map.BIG else mat_off) if b else bare if e[4] > NO_GRAIN else plain if e[4] < SHADE else plain_off
+		if easy and not by: mi.material_override = mat_off if b and e[4] < 9000.0 else plain_off
 		mi.layers = PlaneModel.OWN_LIGHT if mi.material_override == bare else 1          # farther than the landing light reaches
 		var may: float = maxf(0.10, (e[4] - 150.0) * 0.0006); var off := _flat(Vector3i(e[0], e[1], e[5]))          # less than half a pixel, and close by less than a hand
 		mi.mesh = flattest if off.y < may else flat_mesh if off.x < may else far_mesh if e[4] > NO_GRAIN else mesh

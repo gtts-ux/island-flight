@@ -38,14 +38,14 @@ func add(m: Material, mesh: Mesh, swarm := [], lamp := true, casts := false):
 		var k := [kind, mesh.surface_get_format(0) if mesh is ArrayMesh else 0, swarm, lit]; var dark := casts
 		if not known.has(k) or dark and not known[k]: known[k] = dark; (lamps if lit else queue).append([m, mesh, swarm, lit, dark])          # the lamp ones after all the others: they are for dusk, night and storms
 ## One more, at most, with a short rest after each so the menu can be used. Called every frame while the menu is up.
-var rest := 0.0
+var rest := 0.0; var day_done := false          # day_done: all that is seen by daylight is ready
 func step(dt: float):
 	if now:
 		age += 1
 		if age < 2: return
 		now.queue_free(); now = null
 	rest += minf(dt, 0.03)
-	if queue.is_empty(): queue = lamps; lamps = []
+	if queue.is_empty() and lamps.size(): queue = lamps; lamps = []; day_done = true
 	if queue.is_empty() or rest < 0.12: return
 	rest = 0.0
 	var q: Array = queue.pop_front(); age = 0; now = Node3D.new(); add_child(now); now.global_transform = cam.global_transform.translated_local(Vector3(0, 0, -400)); var g: GeometryInstance3D          # far out: the menu's camera looks past its own middle
