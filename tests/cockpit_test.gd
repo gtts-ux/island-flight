@@ -11,15 +11,17 @@ func go(id: String, start: String, tod := "Midday", cockpit := true, mouse := fa
 func ok(c: bool, s: String): print("  PASS " if c else "  FAIL ", s); if not c: bad += 1
 ## One sheet with all twelve cockpits for each kind of light and weather, to compare them: -- --pits <dir> [what,what]
 func pics(dir: String, only := ""):
-	for c in [["night", "Approach", "Night", "Clear"], ["sunset", "Air", "Sunset", "Clear"], ["storm", "Approach", "Morning", "Storm"], ["stormnight", "Approach", "Night", "Storm"], ["parked", "Runway", "Morning", "Rain"]]:
+	for c in [["night", "Approach", "Night", "Clear"], ["sunset", "Air", "Sunset", "Clear"], ["storm", "Approach", "Morning", "Storm"], ["stormnight", "Approach", "Night", "Storm"], ["parked", "Runway", "Morning", "Rain"], ["wide", "Air", "Midday", "Clear"], ["low", "Air", "Midday", "Rain"]]:
 		if only and not c[0] in only.split(","): continue
-		var sheet := Image.create(1920, 1400, false, Image.FORMAT_RGB8); var ids: Array = Specs.ALL.keys(); Settings.d.weather = c[3]
+		var sheet := Image.create(1920, 1400, false, Image.FORMAT_RGB8); var ids: Array = Specs.ALL.keys(); Settings.d.weather = c[3]; var kept: Dictionary = Settings.d.duplicate()
+		if c[0] == "wide": Settings.d.fov_in = 100.0          # the widest view the settings allow: it must not show the edges of a cockpit
+		if c[0] == "low": Settings.d.merge(Settings.PRESETS.Low, true); main.apply()
 		for i in ids.size():
 			await go(ids[i], c[1], c[2]); main.hud.visible = false; Settings.d.hints = false; var at := Vector2(-0.30 if Specs.ALL[ids[i]].pit == "airliner" else 0.0, -0.22)
 			if c[3] != "Clear" and main.regions: for k in main.regions.places.size(): main.regions.set_kind(k, c[3])
 			main.look = at; await wait(2.5); main.look = at; main.look_idle = 0.0; await wait(0.2); await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image(); im.resize(640, 640 * im.get_height() / im.get_width()); im = im.get_region(Rect2i(0, (im.get_height() - 350) / 2, 640, 350)); im.convert(Image.FORMAT_RGB8); sheet.blit_rect(im, Rect2i(0, 0, 640, 350), Vector2i(i % 3 * 640, i / 3 * 350))
-		sheet.save_jpg("%s/pits_%s.jpg" % [dir, c[0]], 0.88); Settings.d.weather = "Clear"
+		sheet.save_jpg("%s/pits_%s.jpg" % [dir, c[0]], 0.88); Settings.d.merge(kept, true); Settings.d.weather = "Clear"; main.apply()
 ## What the tips tell a pilot to follow has to be on the round dials too: -- --marks <dir>
 func marks(dir: String):
 	for id in Specs.ALL:
@@ -193,7 +195,9 @@ func mouse():
 		Settings.put("mouse_fly", false); await wait(0.1); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "mouse flying off: pointer is free in the cockpit")
 		await button(MOUSE_BUTTON_RIGHT, true, c); var l0: Vector2 = main.look; await move(c, Vector2(60, 10)); ok(main.look != l0, "right drag looks around"); await button(MOUSE_BUTTON_RIGHT, false, c)
 		h.key("look", true); await wait(0.1); await move(c, Vector2(60, 10)); ok(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "look key does the same"); h.key("look", false); await wait(0.1)
-		main.f._crash("Hit the ground"); await wait(2.2); ok(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "crash page shows the pointer")
+		main.f._crash("Hit the ground"); var late := 0.0
+		while main.menu.page != "crash" and late < 9.0: await wait(0.2); late += 0.2          # first the wreck is shown
+		ok(main.menu.page == "crash" and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "crash page shows the pointer, after %.1f s" % late)
 
 ## Whole game at 4x speed: there with autoland, take off again, and back with a handover.
 func trip():

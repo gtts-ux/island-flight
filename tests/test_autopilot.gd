@@ -13,6 +13,7 @@ func _ready():
 	# name, x, z, height, heading, speed factor of cruise
 	var starts := [["low over the sea", 0, 0, 60, 0, 0.8], ["very high", 2000, 4000, 3500, 200, 1.0], ["flying away", -3000, -9000, 800, 0, 1.0], ["near airport A", -11500, 2600, 350, 90, 0.7], ["near airport B", 9000, 500, 400, 300, 0.7],
 		["facing mountain B", 11700, 4500, 500, 0, 0.8], ["behind mountain B", 13500, -7800, 450, 190, 0.8], ["facing mountain A", -10500, 3500, 250, 0, 0.8], ["far corner", 24000, 15000, 1500, 120, 1.0], ["on final, too high", -18500, 2200, 1400, 90, 0.8]]
+	var eye = load("res://ui/hud.gd").new(); var nag := 0.0; var shout := ""
 	for id in ids:
 		var s: Dictionary = Specs.ALL[id]; print(s.title); var slow: float = maxf(1.0, 125.0 / s.cruise)          # a slow plane may take longer
 		for k in (0 if "near" in OS.get_cmdline_user_args() else starts.size()):
@@ -27,6 +28,7 @@ func _ready():
 					if p.on: f.step(DT)
 					t += DT
 					if p.phase == "cruise": low = minf(low, f.agl)
+					eye.f = f; if p.on and f.contact == 0 and k % 5 != 0 and eye.hill_ahead(): nag += DT; shout = c[0] + ", " + p.phase
 					if p.phase != ph and "-v" in OS.get_cmdline_user_args(): ph = p.phase; print("     %.0f s %s at %s h %.0f v %.0f" % [t, ph, p.loc().round(), f.pos.y, f.V])
 				var L := p.loc(); var e := rad_to_deg(absf(angle_difference(deg_to_rad(f.heading()), p.rwy_hdg())))
 				var info := "%s to %s, %s: %.0f s, lowest %.0f m, %s %s" % [c[0], Map.ISLANDS[dest].name, "Easy" if easy else "Realistic", t, low, p.phase, f.crashed]
@@ -43,7 +45,9 @@ func _ready():
 			var q := FlightModel.new(s, Map.height, Map.on_pavement, Map.hits_building); var qa := Assist.new(); q.ship = Map; q.place(Map.to_world(dest, Map.aim(dest) - 6450, 60, 6450 * tan(Map.glide(dest)) - s.wheels[1].y), Map.ISLANDS[dest].hdg, s.vref * 1.12)
 			q.flap_i = s.flaps.size() - 1; q.flap = 1.0; q.throttle = 0.5; q.n1 = 0.5; q.vel.y = -4.0; q.air_time = 9.0; q.step(DT)
 			var qp := Autopilot.new(q, qa, Map, dest, true); var qt := 0.0
-			while qt < 400.0 * slow and q.crashed == "" and qp.on and qp.phase != "done": qp.update(DT); if qp.on: q.step(DT); qt += DT
+			while qt < 400.0 * slow and q.crashed == "" and qp.on and qp.phase != "done":
+				qp.update(DT); if qp.on: q.step(DT)
+				qt += DT; eye.f = q; if q.contact == 0 and eye.hill_ahead(): nag += DT; shout = "straight in to " + Map.ISLANDS[dest].name
 			ok(q.crashed == "" and absf(qp.loc().y) < 15 and qt < 170.0 * slow and (qp.phase == "done" or Map.by_hand(dest) and qp.event == "yours"), "straight in to %s: %.0f s, %s %s" % [Map.ISLANDS[dest].name, qt, qp.phase, q.crashed])
 		# the same in a storm: it has to get down in one piece every time
 		for wind in [14.0, -14.0]:          # strong wind straight across the runway: it has to land in the middle all the same (up to 1.12 it came down 65 m beside it)
@@ -75,6 +79,7 @@ func _ready():
 		var hp := Autopilot.new(h, ha, Map, 1); hp.mode = "hold"; hp.hdg_sel = 200.0; hp.alt_sel = 1500.0; hp.spd_sel = s.cruise * 0.9
 		for i in int(120 * 120 * slow): hp.update(DT); h.step(DT)
 		ok(absf(h.heading() - 200.0) < 1.5 and absf(h.pos.y - 1500.0) < 30.0 and absf(h.ias() - s.cruise * 0.9) < 5.0, "HOLD reaches heading %.0f, %.0f m, %.0f of %.0f m/s" % [h.heading(), h.pos.y, h.ias(), s.cruise * 0.9])
+	ok(nag < 3.0, "no PULL UP for hills on the autopilot's way: %.1f s in all %s" % [nag, shout]); eye.free()
 	print("Engines")
 	for id in ids:
 		if not mine(): continue

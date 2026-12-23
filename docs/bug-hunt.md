@@ -216,7 +216,7 @@ Checked and fine: every panel, screen and dial can be read at night and in the d
 
 ## Round 18
 
-How: every start in the game (every plane, island and way to start, 222 of them) in Easy and again in Realistic; every key in ten planes; menus by keyboard and mouse; the autopilot through storms in the 737 and the Beaver; and the tips and README read against what the new cockpits really show.
+How: every start in the game (every plane, island and way to start, 222 of them) in Easy and again in Realistic; every key in six planes; menus by keyboard and mouse; the autopilot through storms in the 737 and the Beaver; and the tips and README read against what the new cockpits really show.
 
 | # | What was wrong | Fixed |
 |---|---|---|
@@ -241,3 +241,13 @@ How: menus and screens in three window sizes; every plane photographed with brok
 | 47 | The game could crash when it was closed in the same moment as a cockpit was being made ready (the lettering of the panels still waited in the way that was fixed for the dials in 1.15.0) | It no longer waits that way |
 
 Checked and fine: menus, map and screens fit in all three window sizes; a broken wing, a lost float and a missing tail are seen the same from inside as from outside; all keys in all planes; memory stays level (236 MB at the start, 237 MB at the end) and the autopilot landed every flight; the only warnings come from Godot itself when the game closes.
+
+## Round 20
+
+How: both seaplanes photographed up close from ten sides at the nose, engine, float, wing and tail; the cockpits at night over runways, hills and sea; standing up and walking through the cabins; flying with the mouse; and every warning the game can give.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 48 | Flying level at a mountain gave no PULL UP, and close to the slope even FLAPS ARE NOT DOWN: the warning only looked at how fast you sink, not at the ground coming up in front | It looks along the way the plane is going, with the turn or climb it is in, and calls PULL UP about 5 seconds before. `test_flight.tscn -- voice` flies three planes into a mountain; `test_autopilot` checks that it stays quiet on every normal route |
+| 49 | The mouse test said the pointer is missing on the crash page: it looked after 2 seconds, but the page comes after 5, when the wreck has been shown (a test bug, not a game bug) | It waits for the page |
+

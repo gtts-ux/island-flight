@@ -319,6 +319,12 @@ func _voice():
 		for i in 600: v.update(f, al[0], true, DT)
 		var horn: bool = c[0] in Voice.ALARMS; var as_due := n >= 8 and n <= 9 if horn else n >= 2 and n <= 5
 		ok(al[0] == c[0] and list[1] == c[0] and as_due and v.heard.is_empty(), "%s: cuts in over a small message, %d times in 9 s, silent after the WARNING button" % [c[0], n])
+	# level at a mountain: the ground comes up although the plane does not go down
+	for id in ["b737", "f16", "beaver"]:
+		var m := FlightModel.new(Specs.ALL[id], Map.height, Map.on_pavement); var ma := Assist.new(); m.place(Vector3(11700, 500, 4500), 0, m.s.cruise * 0.8); m.gear_down = false; m.gear = 0.0; m.throttle = 0.6; m.n1 = 0.6; m.air_time = 9.0; ma.was_ground = false; hud.f = m
+		var t := 0.0; var first := -1.0
+		while t < 400.0 and m.crashed == "": ma.update(m, 0, 0, 0, DT); m.step(DT); t += DT; if first < 0.0 and hud.alert()[0] == "pull_up": first = t
+		ok(m.crashed != "" and first > 0.0 and t - first > 3.0 and t - first < 9.0, "%s flies level into a mountain: PULL UP comes %.1f s before" % [m.s.short, t - first if first > 0.0 else 0.0])
 	v.reset(f); v.say("bank_angle", 2); ok(not v.say("500", 1) and v.say("pull_up", 3) and v.now == "pull_up", "the most urgent line wins")
 	Settings.d.voice = false; v.reset(f); ok(not v.say("pull_up", 3) and v.say("stall", 3) and v.out.bus == "Master", "voice off: no words, the stall horn still works"); Settings.d.voice = true; hud.free(); v.queue_free()
 func _carrier():

@@ -148,6 +148,13 @@ func _overlay(W: float, H: float):
 
 ## The place this descent ends is water.
 func sea_ahead() -> bool: var p := f.pos + f.vel * clampf(f.agl / maxf(-f.vel.y, 0.5), 0.0, 60.0); return Map.height(p.x, p.z) < 0.0 and not Map.on_pavement(p.x, p.z)
+## Rising ground in the way, seconds ahead, on the path the plane is on now: with the turn or the climb it is in.
+func hill_ahead() -> bool:
+	var here := maxf(f.ground.call(f.pos.x, f.pos.z), 0.0); var a := f.q * Vector3(0, f.nz * 9.81, 0) + Vector3(0, -9.81, 0); var far := 5.0 if f.gear < 0.9 else 3.0
+	for i in range(1, 7):
+		var t := far * i / 6.0; var p := f.pos + f.vel * t + a * (0.5 * t * t); var g: float = f.ground.call(p.x, p.z)
+		if g > here + 10.0 and p.y < g + 5.0 and not Map.on_pavement(p.x, p.z): return true
+	return false
 func warning() -> String: return alert()[1]
 ## The most urgent problem: [voice line, text], or two empty strings.
 func alert() -> Array:
@@ -155,7 +162,7 @@ func alert() -> Array:
 	if f.stalled: return ["stall", "STALL: push the nose down"]
 	if f.contact > 0 or f.V < 30 or f.agl <= 0: return ["", ""]
 	var down := -f.vel.y; var n: int = f.s.flaps.size()
-	if down > 6.0 and f.agl / down < (6.0 if f.gear < 0.9 else 3.0): return ["pull_up", "PULL UP"]
+	if down > 6.0 and f.agl / down < (6.0 if f.gear < 0.9 else 3.0) or hill_ahead(): return ["pull_up", "PULL UP"]
 	if down > 6.5 + f.agl * 0.035 and f.agl < 300: return ["sink_rate", "SINK RATE"]
 	if not mode_easy and f.flap > 0.3 and f.ias() > f.s.vfe: return ["overspeed", "TOO FAST for flaps"]
 	if not mode_easy and f.gear > 0.1 and f.ias() > f.s.vle: return ["overspeed", "TOO FAST for landing gear"]
