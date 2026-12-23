@@ -19,7 +19,7 @@ void fragment() {
 	if (part > 0.5 && part < 1.5) e = vec3(1.0, 0.93, 0.75) * (0.05 + night * 2.6);
 	if (part > 1.5 && part < 2.5) e = vec3(1.0, 0.03, 0.01) * (0.05 + night * 1.2);
 	if (part > 2.5 && part < 3.5 && doing > 0.5) e = vec3(1.0, 0.45, 0.0) * step(0.62, fract(TIME * 1.3 + own * 0.37)) * 3.5;
-	if (part > 3.5 && part < 4.5 && doing > 0.5) e = vec3(0.05, 0.2, 1.0) * step(0.5, fract(TIME * 2.6 + own * 0.21 + side * 0.25)) * 6.0;
+	if (part > 3.5 && part < 4.5 && doing > 0.5) e = vec3(0.05, 0.2, 1.0) * step(0.5, fract(TIME * 2.6 + own * 0.21 + side * 0.25)) * 2.4;
 	if (part > 5.5 && part < 6.5) e = c * night * 0.4;
 	if (part > 6.5) e = c * night * 0.55;          // a fire truck stands in its own flashing and work lamps
 	if (doing > 1.5) e = c * (0.3 + 0.1 * (1.0 - night));

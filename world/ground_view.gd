@@ -3,7 +3,7 @@ extends Node3D
 # Draws the people and vehicles of Ground, one swarm for each shape.
 var g: Ground
 const ROOM := {car = 16, bus = 8, tanker = 8, tug = 16, cart = 24, belt = 8, catering = 4, stairs = 12, fire = 3, person = 110, box = 130}          # how many of each there can be
-const DARK := Color(0.025, 0.025, 0.03, 0.0); const TYRE := Color(0.012, 0.012, 0.012, 0.0); const GLASS := Color(0.03, 0.05, 0.07, 0.0)
+const DARK := Color(0.025, 0.025, 0.03, 0.0); const TYRE := Color(0.012, 0.012, 0.012, 0.0); const GLASS := Color(0.07, 0.13, 0.19, 0.0)
 const GREY := Color(0.30, 0.31, 0.32, 0.0); const PALE := Color(0.66, 0.67, 0.66, 0.0); const RED := Color(0.50, 0.025, 0.015, 0.0)
 const PAINT := Color(1, 1, 1, 1)          # takes the colour of the one it is on
 var swarms := {}; var used := {}
@@ -170,9 +170,9 @@ func _water():
 		for k in 46:
 			var s := fposmod(g.clock * 1.15 + k / 46.0 + u.pos.x * 0.13, 1.0)
 			if s > (u.t - 1.0) * 1.2 or s > (30.0 - u.t) * 1.2: continue
-			var p := from.lerp(to, s) + Vector3.UP * far * 0.42 * s * (1.0 - s) + Vector3(sin(k * 12.9), sin(k * 4.7), sin(k * 7.3)) * s * 1.3
+			var p := from.lerp(to, s) + Vector3.UP * far * 0.42 * s * (1.0 - s) + Vector3(sin(k * 12.9), sin(k * 4.7), sin(k * 7.3)) * s * 0.55
 			var tail := from.lerp(to, maxf(s - 0.045, 0.0)) + Vector3.UP * far * 0.42 * maxf(s - 0.045, 0.0) * (1.0 - s + 0.045)
-			_beam(tail, p, 0.07 + 0.22 * s * (1.0 + sin(k * 3.1)), 0.06 + 0.2 * s, Color(0.72, 0.8, 0.9), 2.0)
+			_beam(tail, p, 0.1 + 0.34 * s * (1.0 + 0.5 * sin(k * 3.1)), 0.09 + 0.32 * s, Color(0.72, 0.8, 0.9), 2.0)
 ## The trucks on their way can be heard: two tones, over and over.
 func _siren(dt: float):
 	if g.duty != "out" or g.alarm > 45.0: return

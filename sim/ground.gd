@@ -517,7 +517,8 @@ func _begin_gate():
 		var u := add(kind, p, d, tint); u.crew = true; var c := [p]; c.append_array(away); u.steps = [{wait = 1e9, tag = "gate"}, {go = way(c), rev = true}, {wait = 1e9, tag = ""}]; gate_units.append(u); return u
 	var wide := maxf(r, 1.7)
 	var belt: Unit = put.call("belt", at.call(n * 0.35, wide + 3.3), left, [at.call(n * 0.35, wide + 9.0), at.call(n * 0.35 + 5.0, wide + 22.0)], YELLOW)
-	var fuel: Unit = put.call("tanker", at.call(-4.0, f.s.b * 0.5 - 2.0), nose, [at.call(-14.0, f.s.b * 0.5 - 2.0), at.call(-18.0, f.s.b * 0.5 + 9.0)], Color.WHITE)
+	var big: bool = f.s.b > 50.0; var fo: float = f.s.b * 0.36 if big else f.s.b * 0.5 - 2.0; var fa: float = -(f.s.body[3] as Vector3).z * 0.8 if big else -4.0          # under the wing: the big ones are swept far back and high enough
+	var fuel: Unit = put.call("tanker", at.call(fa, fo), nose, [at.call(fa - 10.0, fo), at.call(fa - 14.0, f.s.b * 0.5 + 9.0)], Color.WHITE)
 	var t: Unit = put.call("tractor", at.call(n * 0.35 + 3.0, wide + 9.0), nose, [at.call(n * 0.35 + 9.0, wide + 9.0), at.call(n * 0.35 + 12.0, wide + 26.0)], YELLOW); t.steps[1].rev = false
 	train(t, 2)
 	for c in units: if c.train == t: c.crew = true; gate_units.append(c); _haul(c)

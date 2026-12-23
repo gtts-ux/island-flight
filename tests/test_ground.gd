@@ -155,6 +155,14 @@ func _life(places: Array):
 		ok(calls <= 12 and tris < 60000, "drawn: %d calls, %d triangles" % [calls, tris])
 		if over >= samples * 0.02: print("    ", pairs)
 		view.queue_free()
+	if 0 in places:          # after a landing a yellow car leads the way in
+		var a := plane("b737"); var c := Ground.new(); put(a, 0, Vector2(600, -180), Vector2(-1, 0), 8.0); c.reset(a, "b737", false)
+		a.agl = 60.0; a.contact = 0; a.air_time = 9.0
+		for k in 10: c.step(1.0 / 60.0, a)
+		var x := 600.0; var ahead := 0.0
+		for k in 600: x -= 8.0 / 60.0; put(a, 0, Vector2(x, -180), Vector2(-1, 0), 8.0); a.air_time = 0.0; c.step(1.0 / 60.0, a)
+		if c.car: ahead = x - c.car.pos.x
+		ok(c.car != null and ahead > 20.0 and ahead < 90.0 and not c.car.gone, "a follow-me car drives %.0f m ahead after landing" % ahead)
 	# the cost of a step at the busiest airport
 	var f := plane("b737"); var g := Ground.new(); put(f, Map.BIG, Vector2(0, -180), Vector2(1, 0), 8.0); g.reset(f, "b737", false); var u := -500.0
 	var us := 0
