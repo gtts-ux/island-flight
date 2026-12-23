@@ -15,6 +15,7 @@ var fires: Fires
 class Ruin:
 	var id := 0; var age := 0.0; var cut := WHOLE; var soot := 0.0; var hole := Vector3.ZERO; var hr := 0.0; var jag := 0.0
 	var rub := []                # [swarm, transform, colour]
+	var buf := [PackedFloat32Array(), PackedFloat32Array()]; var packed := 0          # rub as the swarms take it, packed once
 	var lit := []                # the numbers of its fires
 	var piece: MeshInstance3D    # the part that fell off
 	var t := 0.0; var secs := 0.0; var from := Vector3.ZERO; var to := Vector3.ZERO; var axis := Vector3.RIGHT; var turn := 0.0; var mid := Vector3.ZERO; var stays := false
@@ -153,7 +154,7 @@ static func _shade(c: Color, k := 1.0) -> Color: return Color(pow(c.r, 1.35) * 0
 
 ## Jagged wall stubs along the break, and rubble around the foot. lost: how much height came down.
 func _rubble(r: Ruin, o: Buildings.One, lost: float, flat_: bool):
-	r.rub.clear()
+	r.rub.clear(); r.packed = 0
 	var f := _face(o); var wall: Color = f[0]; if f[1] == MeshBuilder.GLASS: wall = Color(0.50, 0.50, 0.50)
 	var lv := DamageLevel.level(); var much: float = [0.45, 0.7, 1.0, 1.3][lv]
 	var base := o.xf.origin.y; var long := maxf(o.size.x, o.size.z)
@@ -194,7 +195,7 @@ func _lump(r: Ruin, p: Vector3, s: float, c: Color, slab := false):
 	else: r.rub.append([1, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.6, rng.randf() * TAU, rng.randf() * 0.6)).scaled_local(Vector3(s, s * rng.randf_range(0.4, 0.9), s * rng.randf_range(0.6, 1.4))), p), c])
 ## What was knocked out of the hole lies under it.
 func _hole_bits(r: Ruin, o: Buildings.One, at: Vector3):
-	r.rub = r.rub.filter(func(q): return q[1].origin.y > o.xf.origin.y + 3.0 or r.cut < WHOLE)
+	r.rub = r.rub.filter(func(q): return q[1].origin.y > o.xf.origin.y + 3.0 or r.cut < WHOLE); r.packed = 0
 	var out := at - o.middle(); out.y = 0.0; out = out.normalized(); var side := out.cross(Vector3.UP); var c: Color = _face(o)[0]
 	for k in [6, 10, 16, 22][DamageLevel.level()]:
 		var p := at + out * rng.randf_range(2.0, 4.0 + r.hr * 1.6) + side * rng.randf_range(-r.hr, r.hr) * 1.5; var s := rng.randf_range(0.4, 1.6); p.y = o.xf.origin.y + s * 0.2
@@ -288,15 +289,20 @@ func _paint(r: Ruin):
 	_texels(r); tex.update(img)
 	var o := Buildings.of(r.id)
 	if o.node and o.node.material_override is ShaderMaterial and not twins.values().has(o.node.material_override): o.node.material_override = _twin(o.node.material_override)
-## The rubble of all ruins into the two swarms.
+## The rubble of all ruins into the two swarms. Handed over whole: thousands of single calls took too long at a hit.
 func _fill():
-	var n := [0, 0]
+	var all_ := [PackedFloat32Array(), PackedFloat32Array()]
 	for r: Ruin in all.values():
-		for q in r.rub:
-			var k: int = q[0]
-			if n[k] >= MOST: continue
-			swarms[k].multimesh.set_instance_transform(n[k], q[1]); swarms[k].multimesh.set_instance_color(n[k], q[2]); n[k] += 1
-	for k in 2: swarms[k].multimesh.visible_instance_count = n[k]; swarms[k].visible = n[k] > 0
+		if r.packed > r.rub.size(): r.packed = 0
+		if r.packed == 0: r.buf = [PackedFloat32Array(), PackedFloat32Array()]
+		for i in range(r.packed, r.rub.size()):
+			var q: Array = r.rub[i]; var t: Transform3D = q[1]; var c: Color = q[2]
+			for x in [t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z, c.r, c.g, c.b, c.a]: r.buf[q[0]].append(x)
+		r.packed = r.rub.size()
+		for k in 2: all_[k].append_array(r.buf[k])
+	for k in 2:
+		var n: int = mini(all_[k].size() / 16, MOST); all_[k].resize(MOST * 16)
+		swarms[k].multimesh.buffer = all_[k]; swarms[k].multimesh.visible_instance_count = n; swarms[k].visible = n > 0
 ## The red lamps on a roof that is gone go out.
 func _lamps():
 	if lamp_mats.is_empty(): return

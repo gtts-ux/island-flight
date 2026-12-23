@@ -234,7 +234,7 @@ func _wreck_shader(src: Shader) -> Shader:
 	for r in [["uniform int mode = 0;", "varying flat int mode; varying float soot;"], ["uniform float gloss = 0.28;", "varying float gloss;"],
 			["void vertex() { p = VERTEX; pp = (plane_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; }", "void vertex() { p = CUSTOM0.xyz; pp = p; mode = int(CUSTOM0.w); soot = fract(CUSTOM0.w) * 2.0; gloss = COLOR.a; }"],
 			["if (VERTEX.z > -nearest || p.z < cut) discard;", ""],
-			["ALBEDO = c;", "c = mix(c, vec3(0.018, 0.016, 0.014), clamp(soot, 0.0, 1.0) * smoothstep(0.34, 0.66, texture(noise_tex, p.zx * 0.13 + p.y * 0.11).r + soot * 0.12)); rough = mix(rough, 0.8, soot * 0.5); e = vec3(0.0); ALBEDO = c;"]]:
+			["ALBEDO = c;", "float patch_ = texture(noise_tex, p.zy * 0.083).r * 0.6 + texture(noise_tex, p.xz * 0.31 + p.y * 0.17).r * 0.4; c = mix(c, vec3(0.018, 0.016, 0.014), clamp(soot * 1.5, 0.0, 0.95) * smoothstep(0.46, 0.62, patch_)); rough = mix(rough, 0.8, soot * 0.5); e = vec3(0.0); ALBEDO = c;"]]:
 		assert(code.contains(r[0]), "plane.gdshader has changed: " + r[0]); code = code.replace(r[0], r[1])
 	_shader = Shader.new(); _shader.code = code; return _shader
 func _mesh(l: Dictionary) -> ArrayMesh:
