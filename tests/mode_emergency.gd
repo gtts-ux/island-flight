@@ -55,6 +55,10 @@ func started(x: Dictionary, what: String) -> bool:
 		if f.agl > 150.0 and high[0] == 0.0: high[0] = x.time
 		return x.e.begun, 400.0)
 	t.ok(yes and f.contact == 0 and f.agl > 60.0, "%s: starts in the air, %.0f s after take-off began, %.0f m up: '%s'" % [what, x.time, f.agl, x.said.back() if x.said.size() else ""])
+	if yes:
+		tick(x); var many: bool = f.run.size() > 1; var says: String = load("res://ui/displays.gd").state_of(f)
+		var want: String = {birds = "ENGINE OFF" if many else "LOW ENGINE POWER", fire = "ENGINE %d ON FIRE" % (x.e.eng + 1) if many else "ENGINE ON FIRE", flaps = "FLAPS JAMMED", gear = "DAMAGED", power = "NO ELECTRICITY", sick = "ALL NORMAL"}[x.e.kind]
+		t.ok(says == want, "%s: the engine screen says %s" % [what, says])
 	return yes
 
 func run(t_):

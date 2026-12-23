@@ -15,6 +15,7 @@ var de := 0.0; var da := 0.0; var dr := 0.0
 # engines: one entry each. throttle and n1 read the average and write to all of them
 var thr := [0.0]; var en1 := [0.0]; var run := [true]; var spin := [1.0]
 var battery := true; var parking := false; var rev_lever := false
+var on_fire := -1; var weak := false          # for the screens: the engine that is burning, and one that has lost power
 var cn_asym := 0.0             # yaw coefficient from uneven thrust
 var throttle: float:
 	get: return _avg(thr)
@@ -83,7 +84,7 @@ func place(p: Vector3, hdg_deg: float, speed := 0.0):
 	vel = q * Vector3(0, 0, -speed); V = speed; crashed = ""; flaps_broken = false; gear_broken = false
 	flap_i = 0; gear_down = true; gear = 1.0; airbrake = false; spoil = 0.0; reverse = 0.0; burner = false; ab = 0.0
 	de = 0.0; da = 0.0; dr = 0.0; brake = 0.0; steer = 0.0; touched = false; air_time = 0.0; scraping = 0.0; contact = 0
-	throttle = 0.0; n1 = 0.0; flap = 0.0; run.fill(true); spin.fill(1.0); battery = true; parking = false; rev_lever = false; cn_asym = 0.0
+	throttle = 0.0; n1 = 0.0; flap = 0.0; run.fill(true); spin.fill(1.0); battery = true; on_fire = -1; weak = false; parking = false; rev_lever = false; cn_asym = 0.0
 	chute = false; chute_k = 0.0; cat = 0; wire = 0.0; wire_no = 0
 	cut = [1.0, 1.0]; tail_ok = 1.0; fin_ok = 1.0; lost.fill(false); wreck = ""; wreck_sea = false; wreck_t = 0.0; slide = 0.0; wet = [0.0, 0.0]; events.clear(); _cd = [0.0, 0.0]
 

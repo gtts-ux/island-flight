@@ -121,7 +121,7 @@ func _hold(dt: float):
 	match kind:
 		"birds":
 			if _many(): f.run[eng] = false
-		"fire": _fire(dt)
+		"fire": _fire(dt); f.on_fire = eng if prompt() != "" else -1
 		"gear": f.gear = 0.0; f.gear_down = false; f.gear_broken = true
 		"power":
 			if power > 0.0:
@@ -131,6 +131,7 @@ func _hold(dt: float):
 			if left > 0.0:
 				left = maxf(left - dt, 0.0)
 				if left == 0.0: say("Time is up, but the passenger still needs a doctor. Land at %s." % Map.ISLANDS[target].name, 7.0)
+	f.weak = cap < 1.0
 	if cap < 1.0:          # the autopilot sets the lever before every step, so the engine itself is held back too
 		f.thr[eng] = minf(f.thr[eng], cap); f.en1[eng] = minf(f.en1[eng], cap); f.burner = false
 
@@ -218,6 +219,7 @@ func _fx(col: Color, n: int, life: float, speed: float, size: float, add: bool) 
 	var tex := GradientTexture2D.new(); tex.width = 64; tex.height = 64; tex.fill = GradientTexture2D.FILL_RADIAL; tex.fill_from = Vector2(0.5, 0.5); tex.fill_to = Vector2(1, 0.5); tex.gradient = Gradient.new(); tex.gradient.set_color(0, Color.WHITE); tex.gradient.set_color(1, Color(1, 1, 1, 0)); m.albedo_texture = tex
 	q.material = m; p.mesh = q; view.add_child(p); return p
 func _quench():
+	f.on_fire = -1
 	for p in fx: if is_instance_valid(p): p.emitting = false
 func picture(_dt: float, _cam: Vector3):
 	if fx.is_empty() or not is_instance_valid(view) or not view.is_inside_tree(): return

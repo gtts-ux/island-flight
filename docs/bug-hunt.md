@@ -278,3 +278,11 @@ How: a second new check, which looks for two surfaces in exactly the same place,
 | 57 | The menu itself stood still for 3 seconds about 20 seconds after the start | The lamp used for preparing reached everything around it at once. It now shines on its own sample only; the longest stop is 1.2 seconds |
 
 Checked and fine: the frame rate is the same as in 1.15.0 (40 fps between two runs of 42 and 38; 45 in a storm once everything is prepared); every start from every place (222), every control in every cockpit (349), damage, taxiing, races, the carrier and the whole world test.
+
+## Round 23
+
+How: every emergency, race and shared flight photographed (25 pictures); the escort, formation and refuelling flights from outside and from the seat; the ice island from eight places, by day, at night and in snow; parked planes next to real ones; the spray of both seaplanes at two speeds; every cabin looked through for holes; and a long run that plays by itself, with memory watched.
+
+| # | What was wrong | Fixed |
+|---|---|---|
+| 58 | The engine screen said ALL NORMAL while an engine was burning, while the flaps were stuck, and after birds had halved the power of a single engine. With the electricity gone and both engines running it said NO ENGINE POWER | It says ENGINE 2 ON FIRE (in red, with FIRE at that engine), FLAPS JAMMED, LOW ENGINE POWER and NO ELECTRICITY. The mode test reads the screen in every emergency |

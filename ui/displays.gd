@@ -125,9 +125,12 @@ func _pfd():
 	txt(Vector2(394, 334), "%+.1f" % f.vel.y if met else "%+d" % (roundi(f.vel.y * 196.85 / 50) * 50), 19, Kit.INK, 2, true); txt(Vector2(394, 354), "m/s" if met else "ft/min", 16, Kit.DIM, 2)
 	if m.warn_on(): draw_rect(Rect2(86, 40, 214, 30), Color(0.66, 0.06, 0.03)); txt(Vector2(c.x, 61), warning_short(), 18, Color.WHITE, 1, true)
 ## The last line of the engine screen.
-func state_text() -> String:
-	if not f.any_lit() or not f.battery: return "NO ENGINE POWER"
-	return "DAMAGED" if f.is_broken() or f.gear_broken else "ENGINE OFF" if f.run.has(false) else "ALL NORMAL"
+func state_text() -> String: return state_of(f)
+static func state_of(f_) -> String:
+	if f_.on_fire >= 0: return "ENGINE %d ON FIRE" % (f_.on_fire + 1) if f_.run.size() > 1 else "ENGINE ON FIRE"
+	if not f_.any_lit(): return "NO ENGINE POWER"
+	if not f_.battery: return "NO ELECTRICITY"
+	return "DAMAGED" if f_.is_broken() or f_.gear_broken else "ENGINE OFF" if f_.run.has(false) else "LOW ENGINE POWER" if f_.weak else "FLAPS JAMMED" if f_.flaps_broken else "ALL NORMAL"
 func warning_short() -> String: return m.warning().get_slice(":", 0)
 static func _round(v: float) -> int: return roundi(v) if v < 50.0 else roundi(v / 5.0) * 5 if v < 200.0 else roundi(v / 10.0) * 10
 func _diamond(p: Vector2, r := 8.0): shape([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], Kit.PINK)
@@ -283,7 +286,7 @@ func _eng():
 			if v > 0.02: arc(c, wide - 6, A.call(0.0), A.call(v), 30, Color(col, 0.30), 11.0)
 			var d := Vector2.from_angle(A.call(v)); draw_line(c + d * (wide * 0.30), c + d * (wide + 3), col, 3.5 * thick); var t := Vector2.from_angle(A.call(0.2 + 0.8 * f.thr[i])); draw_line(c + t * (wide + 1), c + t * (wide + 10), Kit.CYAN, 3.5 * thick)          # cyan: where the lever is
 		txt(c + Vector2(wide * 0.35, wide * 0.55 + 8), "%d" % roundi(v * 100), 26 if n < 3 else 20, Kit.GREEN if look == "airbus" else Kit.INK, 1, true)
-		var st := "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, wide + 26), st, 18 if n < 3 else 14, G if st == "RUN" else Kit.AMBER, 1, true)
+		var st := "FIRE" if f.on_fire == i else "BURNER" if f.ab > 0.1 else "REVERSE" if f.reverse > 0.3 else "RUN" if on else "START" if f.run[i] and f.battery else "OFF"; txt(c + Vector2(0, wide + 26), st, 18 if n < 3 else 14, G if st == "RUN" else Kit.RED if st == "FIRE" else Kit.AMBER, 1, true)
 	draw_line(Vector2(10, 150), Vector2(size.x - 10, 150), Color(1, 1, 1, 0.3), thick)
 	if look == "airbus": draw_rect(Rect2(6, 158, size.x - 12, size.y - 198), _box())
 	# three landing gear lamps, then the rest as a list
@@ -300,7 +303,7 @@ func _eng():
 	if not f.s.fbw: rows.append(["TRIM", "%+d" % roundi(m.assist.trim * 100), Kit.INK])
 	for r in rows: txt(Vector2(12, y), r[0], 18, Kit.DIM); txt(Vector2(size.x - 12, y), r[1], 20, r[2], 2, true); y += 27
 	if m.warn_on(): draw_rect(Rect2(0, size.y - 36, size.x, 36), Color(0.66, 0.06, 0.03)); txt(Vector2(size.x * 0.5, size.y - 11), warning_short(), 19, Color.WHITE, 1, true)
-	else: txt(Vector2(size.x * 0.5, size.y - 12), state_text(), 17, Color(G, 0.8) if state_text() == "ALL NORMAL" else Kit.AMBER, 1)
+	else: txt(Vector2(size.x * 0.5, size.y - 12), state_text(), 17, Color(G, 0.8) if state_text() == "ALL NORMAL" else Kit.RED if f.on_fire >= 0 else Kit.AMBER, 1)
 func _ap():
 	var met: bool = Settings.d.metric; var w := 170.0; var hold: bool = m.ap_mode == "hold"; var C := Color(1, 0.75, 0.35) if hold else Color(0.55, 0.45, 0.35)
 	for i in 3: txt(Vector2(w * (i + 0.5), 48), [str(roundi(m.sel_s * (3.6 if met else 1.9438))), "%03d" % (roundi(m.sel_h) % 360), str(roundi(m.sel_a * (1.0 if met else 3.2808) / 10.0) * 10)][i], 46, C, 1, true)
