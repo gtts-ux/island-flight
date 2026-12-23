@@ -163,7 +163,7 @@ func _console():
 		word(q, x, 0.250, str(i + 1), 0.011)
 		put("engine %d" % i, "toggle", q, -0.102 + 0.068 * i, -0.055, {capy = 0.030, off = false, col = RED, cap = "ENG %d" % (i + 1)})
 	put("airbrake", "lever", q, -0.130, 0.150, {a = [28, -28], sh = stalk(0.070, Vector3(0.016, 0.026, 0.018), PALE.darkened(0.3)), capy = -0.085})
-	put("flaps", "lever", q, 0.130, 0.150, {a = [28, -28], sh = stalk(0.070, Vector3(0.030, 0.012, 0.022), IVORY), capy = -0.085})
+	put("flaps", "lever", q, 0.130, 0.150, {a = [28, -28], sh = stalk(0.096, Vector3(0.030, 0.012, 0.022), IVORY), capy = -0.085})
 	put("battery", "toggle", q, -0.110, -0.215, {col = YEL, capy = 0.030})
 	put("trim", "wheel", q, 0.060, -0.225, {r = 0.040, w = 0.020, cap = "TRIM", capy = 0.055})
 	word(q, 0, -0.290, "IFF  .  DATA LINK  .  WEAPONS BAY", 0.008)

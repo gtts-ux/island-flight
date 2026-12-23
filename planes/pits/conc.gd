@@ -136,7 +136,7 @@ func _pedestal():
 		put("throttle %d" % i, "lever", q, x, 0.120, {sh = h, a = [28, -28], deep = -0.012, slot = false})
 	cap_h = 0.009
 	put("airbrake", "lever", q, -0.110, 0.110, {sh = stalk(0.070, Vector3(0.030, 0.016, 0.018), Color(0.18, 0.18, 0.19, 0.4)), cap = "BRAKES", a = [26, -26]})
-	put("reverse", "lever", q, 0.110, 0.110, {sh = stalk(0.062, Vector3(0.026, 0.016, 0.016), RED), a = [26, -26]})
+	put("reverse", "lever", q, 0.0, -0.172, {sh = stalk(0.046, Vector3(0.030, 0.014, 0.016), RED), a = [22, -22], capy = -0.046, slot = false}); plate(q, 0.0, -0.172, 0.011, 0.050, BLACK, 0.0030, 0.003)
 	var b := stalk(0.066, Vector3(0.060, 0.014, 0.014), Color(0.12, 0.12, 0.13, 0.4)); b.pillow(Transform3D(Basis(), Vector3(0.033, 0, 0.066)), Vector3(0.018, 0.018, 0.018), YEL, 0.9); b.pillow(Transform3D(Basis(), Vector3(-0.033, 0, 0.066)), Vector3(0.018, 0.018, 0.018), YEL, 0.9)
 	put("burner", "lever", q, 0.0, -0.075, {sh = b, a = [26, -26], capy = -0.052})
 	put("park", "pull", q, -0.100, -0.075, {cap = "PARK", r = 0.013}); put("stand", "button", q, 0.098, -0.070, {w = 0.050, h = 0.022})

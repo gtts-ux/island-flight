@@ -104,7 +104,7 @@ func _pedestal():
 	put("airbrake", "lever", q, -0.092, -0.035, {sh = sb, cap = "SPD BRK", capy = 0.078, caph = 0.010, a = [34, -30]})
 	var fl := Shape.new(); fl.box(Transform3D(Basis(), Vector3(0, 0, 0.034)), Vector3(0.008, 0.014, 0.068), STEEL); fl.pillow(Transform3D(Basis(), Vector3(0, 0, 0.074)), Vector3(0.046, 0.022, 0.016), WHITE, 0.35)
 	put("flaps", "lever", q, 0.094, -0.045, {sh = fl, capy = 0.090, caph = 0.010, a = [34, -30]})
-	var rv := stalk(0.040, Vector3(0.050, 0.012, 0.014), STEEL); put("reverse", "lever", q, 0.0, 0.108, {sh = rv, cap = "REV", capy = 0.030, caph = 0.010, a = [26, -18], slot = false}); plate(q, 0, 0.108, 0.064, 0.030, BLACK, 0.0026, 0.003)
+	var rv := stalk(0.036, Vector3(0.050, 0.012, 0.014), STEEL); put("reverse", "lever", q, 0.0, -0.110, {sh = rv, cap = "REV", capy = -0.024, caph = 0.009, a = [20, -18], slot = false}); plate(q, 0, -0.110, 0.012, 0.034, BLACK, 0.0026, 0.003)
 	# aft deck: trim rocker, parking brake handle, the way out
 	var a := panel(Vector3(CX, -0.690, -0.170), -85)
 	cutout(a, rounded(0, 0, 0.250, 0.290, 0.050), PANEL, 0.04)

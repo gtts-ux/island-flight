@@ -22,10 +22,18 @@ func _one(id: String):
 	ok(miss.is_empty() and extra.is_empty(), "every control is there once%s%s" % ["" if miss.is_empty() else ", MISSING: " + ", ".join(miss), "" if extra.is_empty() else ", TOO MANY: " + ", ".join(extra)])
 	ok(c.ctl.size() <= 48 and tris <= 110000 and c.posts.size() <= 10 and c.walls.size() <= 8 and c.word_end <= 512.0 and c.dials.list.size() <= Gauges.MAX, "not too much: %d controls (48), %d triangles (110000), %d shadow posts (10), %d shadow boxes (8), lettering %d of 512, %d round instruments (48)" % [c.ctl.size(), tris, c.posts.size(), c.walls.size(), int(c.word_end), c.dials.list.size()])
 	# in reach: seen from the pilot's head, nothing in front, not taken for another
-	var lost := []
-	for q in c.ctl:
-		q.node.transform = q.rest * q.pose.call(0.5 if q.kind == "lever" else 0.0); var g := grip(q); var d := g.normalized(); var got = c.pick(Vector3.ZERO, d); var yaw := rad_to_deg(atan2(-d.x, -d.z)); var pitch := rad_to_deg(asin(d.y))
-		if got != q or absf(yaw) > 125.0 or absf(pitch) > 80.0: lost.append("%s at %s (%d deg round, %d deg up): %s" % [q.name, g.snapped(Vector3.ONE * 0.01), roundi(yaw), roundi(pitch), "hidden behind a panel" if got == null else "too far round" if got == q else "the pointer takes %s" % got.name])
+	var lost := []; var said := {}
+	for others in [0.5, 0.0, 1.0]:          # levers in every position, their neighbours too
+		for q in c.ctl: q.node.transform = q.rest * q.pose.call(others if q.kind == "lever" else 0.0)
+		for q in c.ctl:
+			for v in ([others, 0.0, 0.5, 1.0] if q.kind == "lever" else [0.0]):
+				if v == 0.5 and q.steps == 1: continue
+				q.node.transform = q.rest * q.pose.call(v); var g := grip(q); var d := g.normalized(); var got = c.pick(Vector3.ZERO, d); var yaw := rad_to_deg(atan2(-d.x, -d.z)); var pitch := rad_to_deg(asin(d.y))
+				if got != null and got != q and got.get("what") == q.get("what"): continue          # the other one of a pair
+				if (got != q or absf(yaw) > 125.0 or absf(pitch) > 80.0) and not said.has([q, v]):
+					if c.ctl.any(func(o): return o != q and o.get("what") == q.get("what") and q.get("what") != null): continue          # there is a second one, nearer
+					said[[q, v]] = 0; lost.append("%s at %.1f, the others at %.1f, %s (%d deg round, %d deg up): %s" % [q.name, v, others, g.snapped(Vector3.ONE * 0.01), roundi(yaw), roundi(pitch), "hidden behind a panel" if got == null else "too far round" if got == q else "the pointer takes %s" % got.name])
+			q.node.transform = q.rest * q.pose.call(others if q.kind == "lever" else 0.0)
 	ok(lost.is_empty(), "every control can be seen and clicked%s" % ("" if lost.is_empty() else ":\n      " + "\n      ".join(lost)))
 	# free view ahead for each pilot
 	for e in c.eyes:

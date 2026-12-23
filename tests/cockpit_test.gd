@@ -51,15 +51,15 @@ func aim(c) -> Vector2:
 	var p: Vector3 = grip(c); main.look = Vector2(atan2(-p.x, -p.z), clampf(atan2(p.y, Vector2(p.x, p.z).length()) + 0.12, -1.3, 1.3))
 	await get_tree().process_frame; await get_tree().process_frame
 	return main.cam.unproject_position(main.pit.global_transform * p)
-func clicks():
-	for id in Specs.ALL:
+func clicks(only := ""):          # only: planes with commas, or nothing for all of them
+	for id in (only.split(",") if only else Specs.ALL.keys()):
 		await go(id, "Air"); var pit = main.pit; var tri: TriangleMesh = pit.stat.mesh.generate_triangle_mesh(); print(Specs.ALL[id].title, ": ", pit.ctl.size(), " controls")
 		for c in pit.ctl:
 			var ground: bool = c.name in ["Reverse thrust", "Drag parachute"]
 			if c.name == "Catapult launch": await go(id, "Runway", "Midday", true, false, Map.SHIP); main.f.throttle = 1.0; await wait(3.0)
 			else:
 				await go(id, "Runway" if ground else "Approach" if c.name == "Warning light" else "Air")
-			if c.name == "Warning light": main.f.gear_down = false; main.f.gear = 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)
+			if c.name == "Warning light": main.f.gear_down = main.f.amph; main.f.gear = 1.0 if main.f.amph else 0.0; main.f.pos.y = Map.ISLANDS[1].elev + 130.0; await wait(0.1)
 			if c.name == "Fly to the destination": main.ap_mode = "hold"
 			if c.name == "Drag parachute": main.f.vel = main.f.q * Vector3(0, 0, -60)
 			if c.name == "Trim wheel": main.assist.easy = false

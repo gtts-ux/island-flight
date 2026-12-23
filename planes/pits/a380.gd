@@ -142,7 +142,7 @@ func _pedestal():
 	var fl := Shape.new(); fl.box(Transform3D(Basis(), Vector3(0, 0, 0.028)), Vector3(0.008, 0.016, 0.056), STEEL); fl.pillow(Transform3D(Basis(), Vector3(0, 0, 0.062)), Vector3(0.040, 0.022, 0.018), LIGHT, 0.4)
 	put("flaps", "lever", q, 0.108, -0.085, {sh = fl, capy = -0.044, caph = 0.010, capc = INK, a = [34, -30], slot = false}); plate(q, 0.108, -0.085, 0.012, 0.064, BLACK, 0.0030, 0.003)
 	# aft: reverse, parking brake handle to turn, trim knob, the way out
-	var rv := stalk(0.036, Vector3(0.060, 0.012, 0.012), STEEL); put("reverse", "lever", q, 0.0, 0.122, {sh = rv, cap = "", a = [24, -18], slot = false}); plate(q, 0, 0.122, 0.074, 0.022, BLACK, 0.0026, 0.003)
+	var rv := stalk(0.046, Vector3(0.018, 0.014, 0.016), STEEL); put("reverse", "lever", q, -0.097, 0.100, {sh = rv, cap = "REV", capy = -0.036, caph = 0.009, capc = INK, a = [24, -18], slot = false}); plate(q, -0.097, 0.100, 0.010, 0.048, BLACK, 0.0026, 0.003)
 	var a := panel(Vector3(CX, -0.740, -0.130), -85)
 	cutout(a, rounded(0, 0, 0.320, 0.230, 0.050), LIGHT, 0.04)
 	st.box(Transform3D(Basis(), Vector3(CX, -0.995, -0.132)), Vector3(0.295, 0.47, 0.215), FACE)

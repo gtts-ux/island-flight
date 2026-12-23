@@ -52,7 +52,7 @@ func _ready():
 		var t = load("res://tests/cockpit_test.gd").new(); t.main = main; t.h = self; add_child(t); Settings.d.fullscreen = true
 		if a[0] == "--pit": await t.pics(a[1])
 		elif a[0] == "--ring": await t.ring(a[1], a[2] if a.size() > 2 else "")
-		elif a[0] == "--clicks": await t.clicks()
+		elif a[0] == "--clicks": await t.clicks(a[1] if a.size() > 1 else "")
 		elif a[0] == "--fov": await t.fovs(a[1])
 		elif a[0] == "--trip": await t.trip()
 		else: await t.mouse()

@@ -173,6 +173,7 @@ func put(what: String, look: String, t: Transform3D, x: float, y: float, o := {}
 	var flag: bool = j.kind == "flag"; var flip: bool = o.get("flip", false); var here := t * Transform3D(Basis(), Vector3(x, y, 0))
 	var on := func() -> float: return float(bool(j.on.call()) != flip) if flag else 1.0 if j.get("lit") != null and j.lit.call() else 0.0
 	var go := func(v): if flag: j.set.call((v > 0.5) != flip) else: j.go.call()
+	if j.kind == "slide" and look != "lever": push_error("%s has steps, it has to be a lever" % what); look = "lever"
 	match look:
 		"toggle", "rocker":
 			if look == "toggle":

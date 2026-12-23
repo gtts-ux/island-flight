@@ -120,11 +120,17 @@ func pick(o: Vector3, d: Vector3):
 		var dist: float = (c.node.transform * h.position).distance_to(o)
 		if dist < bd: bd = dist; best = c
 	if best: return best
+	var side := d.cross(Vector3.UP).normalized() * 0.002 * d.length(); var up := side.cross(d).normalized() * side.length(); var near := wall          # near: of the shapes a hair beside the pointer, which may point exactly at a seam
+	var boxed = null
 	for c in ctl:
 		var t: Transform3D = c.node.transform.affine_inverse(); var h = c.box.intersects_ray(t * o, t.basis * d)
 		if h == null: continue
+		for e in [side + up, up - side, side - up, -side - up]:
+			var hit: Dictionary = c.tri.intersect_ray(t * o, (t.basis * (d + e)).normalized()); var far: float = 1e9 if hit.is_empty() else (c.node.transform * hit.position).distance_to(o)
+			if far < near: near = far; best = c
 		var dist: float = (c.node.transform * h).distance_to(o)
-		if dist < bd: bd = dist; best = c
+		if dist < bd: bd = dist; boxed = c
+	if best == null: best = boxed
 	return best
 func tip(c) -> String: return c.name + ": " + c.text.call() + {"knob": "   (scroll or drag)", "lever": "   (drag or scroll)" if c.steps != 1 else "", "push": "", "switch": ""}[c.kind]
 

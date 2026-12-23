@@ -144,7 +144,7 @@ func _left():
 		h.rod(Vector3(0, 0.008, 0.120), Vector3(0, 0.010, 0.130), 0.007, 10, RED if i == 0 else PALE)
 		put("throttle %d" % i, "lever", q, x, 0.145, {sh = h, slot = false, pose = func(v): return Transform3D(Basis(), Vector3(0, lerpf(-0.075, 0.075, v), 0))})
 	word(q, -0.080, 0.150, "THROT", 0.0075)
-	put("flaps", "rocker", q, 0.068, 0.100, {w = 0.018, h = 0.034, capy = 0.034, cap = "FLAP"})
+	put("flaps", "lever", q, 0.068, 0.100, {sh = stalk(0.040, Vector3(0.018, 0.008, 0.014), PALE), a = [28, -28], slot = false, capy = 0.036, cap = "FLAP"}); plate(q, 0.068, 0.100, 0.012, 0.044, BLACK, 0.0028, 0.003)
 	put("airbrake", "rocker", q, 0.068, 0.200, {w = 0.018, h = 0.030, capy = 0.032, cap = "SPD BRK"})
 	put("engine 0", "toggle", q, -0.040, -0.050, {cap = "L CRANK", off = false, col = RED}); put("engine 1", "toggle", q, 0.040, -0.050, {cap = "R CRANK", off = false, col = RED})
 	word(q, 0, -0.090, "ENGINE START", 0.0085); word(q, 0, -0.165, "FUEL  .  EXT TANKS", 0.009); word(q, 0, -0.195, "VOL   COMM 1   COMM 2", 0.0075); word(q, -0.045, 0.268, "GEN TIE", 0.008)
