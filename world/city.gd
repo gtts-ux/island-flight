@@ -5,7 +5,6 @@ extends RefCounted
 # kind() is the plan: the buildings here and the ground paint (terrain.gdshader) both go by it. Also the lamps and cars on its roads.
 const BX := 104.0; const BZ := 66.0; const CHUNK := 1200.0; const FAR := 42000.0
 const PW := 56; const PH := 72; const LOW := Vector2i(-28, -36)          # the blocks the ground picture covers
-const REACH := Vector2(2912, 2376)          # metres from the middle: how far the painted ground goes
 enum {NONE, CENTRE, OLD, FLATS, OFFICES, HOUSES, INDUSTRY, CARPARK, PARK, SPORT, SQUARE, FIELD, RAIL, STADIUM}
 const TOWER := [Color(0.40, 0.46, 0.52), Color(0.52, 0.54, 0.56), Color(0.34, 0.38, 0.42), Color(0.60, 0.52, 0.40), Color(0.28, 0.42, 0.48), Color(0.68, 0.68, 0.64)]
 const WALL := [Color(0.66, 0.60, 0.50), Color(0.58, 0.50, 0.38), Color(0.72, 0.70, 0.66), Color(0.54, 0.32, 0.23), Color(0.46, 0.54, 0.58), Color(0.66, 0.46, 0.34)]
@@ -42,7 +41,7 @@ class Quick extends MeshBuilder:
 		v.append(a); v.append(b); v.append(d); v.append(e); n.append(nn); n.append(nn); n.append(nn); n.append(nn); c.append(col); c.append(col); c.append(col); c.append(col)
 		uv2.append(kind); uv2.append(kind); uv2.append(kind); uv2.append(kind); uv.append(Vector2.ZERO); uv.append(Vector2(w, 0)); uv.append(Vector2(w, h)); uv.append(Vector2(0, h))
 		ix.append(k); ix.append(k + 2); ix.append(k + 1); ix.append(k); ix.append(k + 3); ix.append(k + 2)
-		looks.append(maxf(minf(maxf(w, h), 2.0 * minf(w, h)), least) if w * h > 0.0 else a.distance_to(d))
+		looks.append(minf(maxf(minf(maxf(w, h), 2.0 * minf(w, h)), least), most) if w * h > 0.0 else a.distance_to(d))
 	func box(ctr: Vector3, size: Vector3, col: Color, style := PLAIN, top := Color(0.35, 0.35, 0.36)):
 		var m := xf * ctr; var x := xf.basis.x * (size.x * 0.5); var y := xf.basis.y * (size.y * 0.5); var z := xf.basis.z * (size.z * 0.5); var nx := xf.basis.x.normalized(); var ny := xf.basis.y.normalized(); var nz := xf.basis.z.normalized()
 		var p0 := m - x - y - z; var p1 := m + x - y - z; var p2 := m + x + y - z; var p3 := m - x + y - z; var p4 := m - x - y + z; var p5 := m + x - y + z; var p6 := m + x + y + z; var p7 := m - x + y + z
@@ -55,10 +54,12 @@ class Quick extends MeshBuilder:
 		_face(p4, p5, p5 + up, p4 + up, nz, w, tall, wall, style); _face(p1, p0, p0 + up, p1 + up, -nz, w, tall, wall, style)
 		var end := sqrt(rise * rise + h.z * h.z); var e := 0.5; var ex := xf.basis.x * (h.x + e); var ez := xf.basis.z * (h.z + e); var eave := m + up - xf.basis.y * 0.25; var ridge := m + up + r
 		var slope := sqrt((h.z + e) * (h.z + e) + (rise + 0.25) * (rise + 0.25)); var lean := (xf.basis.z * (rise + 0.25)).normalized(); var rise_n := xf.basis.y.normalized() * ((h.z + e) / slope)
+		if deep < 16.0: most = 3.4          # beyond two and a half kilometres a house is its roof and its long walls
 		_face(p5, p1, p1 + up, p5 + up, nx, deep, tall, wall, style); _face(p5 + up, p1 + up, m + x + up + r, m + x + up + r, nx, deep, end, wall, PLAIN)
-		_face(eave - ex + ez, eave + ex + ez, ridge + ex, ridge - ex, rise_n + lean * ((rise + 0.25) / slope), w + e * 2.0, slope, roof, ROOF)
+		most = 1e9; _face(eave - ex + ez, eave + ex + ez, ridge + ex, ridge - ex, rise_n + lean * ((rise + 0.25) / slope), w + e * 2.0, slope, roof, ROOF)
+		if deep < 16.0: most = 3.4
 		_face(p0, p4, p4 + up, p0 + up, -nx, deep, tall, wall, style); _face(p0 + up, p4 + up, m - x + up + r, m - x + up + r, -nx, deep, end, wall, PLAIN)
-		_face(eave + ex - ez, eave - ex - ez, ridge - ex, ridge + ex, rise_n - lean * ((rise + 0.25) / slope), w + e * 2.0, slope, roof, ROOF)
+		most = 1e9; _face(eave + ex - ez, eave - ex - ez, ridge - ex, ridge + ex, rise_n - lean * ((rise + 0.25) / slope), w + e * 2.0, slope, roof, ROOF)
 
 # ---- the plan
 static func line_x(k: int) -> bool: return posmod(k, 4) == 0          # an avenue runs along this line of blocks
@@ -102,6 +103,12 @@ static func _kind(gx: int, gz: int) -> int:
 	if e < 0.75 and h2 < 0.35: return FLATS
 	if e > 0.85 and h2 > 0.82: return FIELD          # the edge frays into the country
 	return PARK if h2 > 0.74 and h2 < 0.80 else HOUSES
+## Is a block of the city or its farms in this square? In metres from the middle of the city.
+static func reaches(r: Rect2) -> bool:
+	for gx in range(maxi(floori(r.position.x / BX), LOW.x), mini(floori(r.end.x / BX), LOW.x + PW - 1) + 1):
+		for gz in range(maxi(floori(r.position.y / BZ), LOW.y), mini(floori(r.end.y / BZ), LOW.y + PH - 1) + 1):
+			if kind(gx, gz) != NONE: return true
+	return false
 static func _streets(k: int) -> bool: return k != NONE and k != FIELD and k != RAIL
 ## On which sides of a block a street runs: 1 west, 2 east, 4 north, 8 south.
 static func streets(gx: int, gz: int) -> int:

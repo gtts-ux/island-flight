@@ -70,7 +70,13 @@ func _ground():
 	var tex := ImageTexture.create_from_image(Image.create_from_data(GRAIN, GRAIN, false, Image.FORMAT_RGBA8, data))
 	paint(parent, i, {ground = tex, ground_at = at + corner, ground_span = span, lane_col = [Vector3(0.12, 0.12, 0.125), Vector3(0.14, 0.135, 0.13), Vector3(0.36, 0.29, 0.19), Vector3(0.17, 0.175, 0.19)][i]})
 
+static var grounds := {}          # island -> the square its ground picture covers
+## Is anything of the town's ground in this square of the world?
+static func reaches(island: int, r: Rect2) -> bool:
+	if grounds.has(island): return (grounds[island] as Rect2).intersects(r)
+	var m: Dictionary = Map.ISLANDS[island]; var th: Vector2 = m.town_half; return th.x > 0.0 and Rect2(m.center + m.town - th, th * 2.0).intersects(r)
 static func paint(world: Node3D, island: int, p: Dictionary):
+	if p.has("ground_at"): grounds[island] = Rect2(p.ground_at, Vector2.ONE * p.ground_span)
 	var t = world.terrains[island]
 	for m in (t.paints() if t.has_method("paints") else [t.mat]):
 		for k in p: m.set_shader_parameter(k, p[k])
@@ -382,7 +388,7 @@ func _traffic():
 ## Cars that drive by themselves on the graphics card (cars.gdshader). Each: [start, direction, metres right of the middle, length of its stretch, speed].
 static func moving(world: Node3D, island: int, cars: Array, r: RandomNumberGenerator):
 	if cars.is_empty(): return
-	var mat := ShaderMaterial.new(); mat.shader = load("res://world/cars.gdshader"); mat.set_shader_parameter("height_map", world.terrains[island].mat.get_shader_parameter("height_map")); mat.set_shader_parameter("origin", Map.origin(island)); mat.set_shader_parameter("size", Map.size(island))
+	var mat := ShaderMaterial.new(); mat.shader = no_shade(load("res://world/cars.gdshader")); mat.set_shader_parameter("height_map", world.terrains[island].mat.get_shader_parameter("height_map")); mat.set_shader_parameter("origin", Map.origin(island)); mat.set_shader_parameter("size", Map.size(island))
 	var parts := {}          # one swarm for each square of the map, by the middle of each car's stretch
 	for q in cars: var m: Vector2 = q[0] + q[1] * (q[3] * 0.5); parts.get_or_add(Vector2i(floori(m.x / 900.0), floori(m.y / 900.0)), []).append(q)
 	for part in parts.values():
@@ -409,7 +415,7 @@ static func still(world: Node3D, cars: Array):
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true
 	swarm(world, car_mesh(), mat, cars.map(func(c): return [Transform3D(Basis(Vector3.UP, c[1]), c[0]), c[2]]), 2200.0, 1500.0)
 ## One swarm for each square of the map, so that what is out of sight or too far off is not drawn. things: [transform, colour].
-static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: float, chunk: float, made := []):
+static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: float, chunk: float):
 	var parts := {}
 	for t in things: var p: Vector3 = t[0].origin; parts.get_or_add(Vector2i(floori(p.x / chunk), floori(p.z / chunk)), []).append(t)
 	for k in parts:
@@ -418,21 +424,24 @@ static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: 
 		mid /= list.size()
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = list.size()
 		for n in list.size(): var x: Transform3D = list[n][0]; x.origin -= mid; mm.set_instance_transform(n, x); mm.set_instance_color(n, list[n][1])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.position = mid; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = far; world.add_child(mi); made.append([mm, list, mid])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.position = mid; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = far; world.add_child(mi)
 ## Trees: one swarm for each kind and square with the plain far meshes, and the rounder forest trees in place of those the camera is close to.
 static func plant(world: Node3D, kinds: Dictionary, range_end: float, far: float, chunk: float):
-	var near := Near.new(); var mesh := tree_meshes(); near.mat = tree_material(range_end)
+	var near := Near.new(); var mesh := tree_meshes(); near.mat = tree_material(range_end); near.mat.set_shader_parameter("upto", Near.R)
+	var mat := tree_material(range_end); mat.shader = no_shade(mat.shader); mat.set_shader_parameter("from", Near.R)
 	for k in kinds:
-		var made := []; swarm(world, mesh[k], near.mat, kinds[k], far, chunk, made)
-		for part in made:          # [swarm, its trees, its middle, kind, how far out the farthest one stands]
-			var out := 0.0
-			for t in part[1]: out = maxf(out, absf((t[0] as Transform3D).origin.x - part[2].x) + absf((t[0] as Transform3D).origin.z - part[2].z))
-			near.parts.append([part[0], part[1], part[2], k, out])
+		swarm(world, mesh[k], mat, kinds[k], far, chunk)
+		for t in kinds[k]: var p: Vector3 = t[0].origin; near.cells.get_or_add(Vector2i(floori(p.x / 64.0), floori(p.z / 64.0)), []).append([t[0], t[1], k])
 	world.add_child(near)
-## Within 200 m of the camera: the far tree is shrunk to nothing and the forest's near tree stands there.
+## The same paint without the search for a plane's shadow: none ever falls that far from the camera.
+static var _dim := {}
+static func no_shade(sh: Shader) -> Shader:
+	if not _dim.has(sh): var q := Shader.new(); q.code = sh.code.replace("render_mode ", "render_mode shadows_disabled, "); _dim[sh] = q
+	return _dim[sh]
+## Within 200 m of the camera the forest's near trees stand. The plain far ones hide themselves there (tree.gdshader).
 class Near extends Node3D:
-	const R := 200.0
-	var mat: ShaderMaterial; var parts := []; var cells := {}; var shown := []; var nodes := []; var last := Vector3(1e9, 0, 0)
+	const R := 200.0; const MOVE := 25.0
+	var mat: ShaderMaterial; var cells := {}; var nodes := []; var last := Vector3(1e9, 0, 0)          # cells: 64 m squares -> [transform, colour, kind]
 	func _ready():
 		var s = load("res://world/scatter.gd").new()
 		for m in [s._leafy(), s._conifer(), s._palm(6, 2)]:
@@ -441,29 +450,16 @@ class Near extends Node3D:
 		s.free()
 	func _process(_dt: float):
 		var cam := get_viewport().get_camera_3d()
-		if cam == null or cam.global_position.distance_to(last) < 25.0: return
-		last = cam.global_position
-		for k in range(parts.size() - 1, -1, -1):          # a swarm's trees are sorted into 64 m squares when the camera first comes by
-			var part: Array = parts[k]
-			if Vector2(last.x - part[2].x, last.z - part[2].z).length() > part[4] + R: continue
-			var list: Array = part[1]; parts.remove_at(k)
-			for n in list.size():
-				var p: Vector3 = list[n][0].origin; var c := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
-				if not cells.has(c): cells[c] = []
-				cells[c].append([part[0], n, list[n][0], list[n][1], part[3], part[2]])
-		for t in shown: (t[0] as MultiMesh).set_instance_transform(t[1], Transform3D((t[2] as Transform3D).basis, (t[2] as Transform3D).origin - (t[5] as Vector3)))
-		shown = []; var found := [[], [], []]; var mid := Vector2i(floori(last.x / 64.0), floori(last.z / 64.0)); var reach := int(R / 64.0) + 1
+		if cam == null or cam.global_position.distance_to(last) < MOVE: return
+		last = cam.global_position; var found := [[], [], []]; var mid := Vector2i(floori(last.x / 64.0), floori(last.z / 64.0)); var reach := int((R + MOVE) / 64.0) + 1
 		for x in range(mid.x - reach, mid.x + reach + 1):
 			for z in range(mid.y - reach, mid.y + reach + 1):
-				for t in cells.get(Vector2i(x, z), []):
-					if last.distance_to((t[2] as Transform3D).origin) < R: found[t[4]].append(t); shown.append(t)
+				for t in cells.get(Vector2i(x, z), []): if last.distance_to((t[0] as Transform3D).origin) < R + MOVE: found[t[2]].append(t)
 		for k in 3:
 			var mi: MultiMeshInstance3D = nodes[k]; mi.visible = not found[k].is_empty()
 			if found[k].is_empty(): continue
 			var mm := mi.multimesh; mm.instance_count = found[k].size(); mi.position = last
-			for n in found[k].size():
-				var t: Array = found[k][n]; var x: Transform3D = t[2]; x.origin -= last; mm.set_instance_transform(n, x); mm.set_instance_color(n, t[3])
-				(t[0] as MultiMesh).set_instance_transform(t[1], Transform3D(Basis().scaled(Vector3.ZERO), (t[2] as Transform3D).origin - (t[5] as Vector3)))
+			for n in found[k].size(): var t: Array = found[k][n]; var x: Transform3D = t[0]; x.origin -= last; mm.set_instance_transform(n, x); mm.set_instance_color(n, t[1])
 ## Leafy tree, conifer and palm, the plain ones the forests use far off.
 static var _trees := []
 static func tree_meshes() -> Array:

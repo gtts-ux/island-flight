@@ -11,7 +11,7 @@ var id := 0; var ids := []           # the building being made (Buildings), 0: n
 # size s leaves out all that looks smaller than s metres, and is used where s metres are less than one pixel.
 const SIZES := [0.6, 1.5, 3.5, 8.0]
 var looks := PackedFloat32Array()      # how large each quad looks from afar: its longer side, or twice the shorter one where it is a thin strip
-var least := 0.0                       # for round things: a chimney is wider than each of its sides
+var least := 0.0; var most := 1e9      # for round things: a chimney is wider than each of its sides. most: for what may go sooner
 var shape := Buildings.Corners.new()   # what the buildings keep of it: each knows where its own corners start and end
 
 ## From here on everything belongs to one building, until done(). It stands on the ground at xf (or at `at`), size is its width, height and depth.

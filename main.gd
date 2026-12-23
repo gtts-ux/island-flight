@@ -83,7 +83,9 @@ func _prepare():
 	warm.gather(pit); warm.gather(model)
 	for n in [PlaneModel.fan_disc(1.0, 0.75), PlaneModel.prop_disc(1.5)]: warm.gather(n); n.free()          # other planes have engines too
 	for i in [Settings.d.airport, Map.BIG]:
-		var t = world.terrains[mini(i, Map.LAND - 1)]; for m in [t.plain_off, t.plain, t.mat, t.mat_off]: warm.add(m, t.mesh)
+		var t = world.terrains[mini(i, Map.LAND - 1)]; var paints := {}
+		for m in [t.plain_off, t.plain, t.port, t.port_off, t.town, t.town_off, t.mat, t.mat_off]: paints[m] = true
+		for m in paints: warm.add(m, t.mesh)
 		warm.add(t.bare, t.mesh, [], false)
 	for t in world.forests: for m in [t.mat, t.mat_off]: warm.add(m, t.meshes[0][1], [true, false])
 	warm.gather(world.airports[0]); warm.add(world.sea_mat, world.ocean.mesh); warm.gather(sky.drops); warm.gather(world.deck, false); warm.gather(isles.over[0].sheet, false); warm.gather(isles.over[0].shaft, false); warm.gather(isles.funnel, false)

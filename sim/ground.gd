@@ -138,16 +138,20 @@ func _advance(dt: float):
 	if _turns % 2 == 0:
 		_odd_v = not _odd_v; _plane_zone(); _trucks(_lv); _follow_me(_lv)
 		var eye := local(f.pos) if f else Vector2.ZERO
-		for u in units:          # what is far from us is moved ten times a second: nobody sees the difference
+		for u in units:          # what is far from us is moved ten times a second, or four: nobody sees the difference
 			u.due += _lv
-			if u.due < 0.095 and u.duty == "" and u.pos.distance_squared_to(eye) > 22500.0: continue
+			if u.due < 0.24 and u.duty == "":
+				var d := u.pos.distance_squared_to(eye)
+				if d > 22500.0 and (u.due < 0.095 or d > 160000.0): continue
 			_drive(u, u.due); u.due = 0.0
 		_lv = 0.0
 	elif _turns == 1:
 		var eye := local(f.pos) if f else Vector2.ZERO
 		for m in people:
 			m.due += _lp
-			if m.due < 0.19 and m.pos.distance_squared_to(eye) > 22500.0: continue
+			if m.due < 0.48:
+				var d := m.pos.distance_squared_to(eye)
+				if d > 22500.0 and (m.due < 0.19 or d > 160000.0): continue
 			_walk(m, m.due); m.due = 0.0
 		_lp = 0.0
 var _lv := 0.0; var _lp := 0.0; var _odd_v := false

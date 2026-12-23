@@ -16,6 +16,7 @@ func setup(g_: Ground):
 	var mat := ShaderMaterial.new(); mat.shader = load("res://world/ground.gdshader")
 	for k in ROOM:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _shape(k); mm.instance_count = ROOM[k]; mm.visible_instance_count = 0
+		for n in ROOM[k]: mm.set_instance_color(n, Color.WHITE)          # without instance colours this renderer draws the vertex colours black
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false
 		n.custom_aabb = AABB(Vector3(-1300, -90, -2700), Vector3(2600, 200, 5400)); add_child(n); swarms[k] = n
 	var flat := PlaneMesh.new(); flat.size = Vector2(2, 2)
@@ -156,7 +157,7 @@ func _shape(k: String) -> ArrayMesh:
 func _put(k: String, t: Transform3D, tint: Color, doing := 0.0, variant := 0):
 	var n: int = used[k]
 	if n >= ROOM[k]: return
-	var mm: MultiMesh = swarms[k].multimesh; mm.set_instance_transform(n, t); mm.set_instance_color(n, Color.WHITE); mm.set_instance_custom_data(n, Color(tint.r, tint.g, tint.b, doing + 4.0 * variant + (0.5 * lit(g.i, Vector2(-t.origin.z, t.origin.x)) if _lit else 0.0))); used[k] = n + 1          # without instance colours this renderer draws the vertex colours black
+	var mm: MultiMesh = swarms[k].multimesh; mm.set_instance_transform(n, t); mm.set_instance_custom_data(n, Color(tint.r, tint.g, tint.b, doing + 4.0 * variant + (0.5 * lit(g.i, Vector2(-t.origin.z, t.origin.x)) if _lit else 0.0))); used[k] = n + 1
 ## A place of the airport frame, in this node: u along the runway, y up, v to its right.
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.y, y, -p.x)
 static func facing(d: Vector2) -> Basis: return Basis(Vector3.UP, atan2(-d.y, d.x))
@@ -166,6 +167,7 @@ func _beam(a: Vector3, b: Vector3, w: float, h: float, tint: Color, doing := 0.0
 	if l < 0.05: return
 	var z := d / l; var x := Vector3.UP.cross(z).normalized(); var y := z.cross(x)
 	_put("box", Transform3D(Basis(x * w, y * h, z * l), (a + b) * 0.5), tint, doing)
+var _close := true          # something of it is within 200 m of the camera
 ## Once a frame, also in the menu. night: lamps on.
 func update(dt: float, cam: Vector3, night: bool):
 	if g == null: return
@@ -174,17 +176,19 @@ func update(dt: float, cam: Vector3, night: bool):
 	if not get_tree().paused: g.idle(dt)
 	_siren(dt)
 	_wait += dt
-	if _wait < 1.0 / 31.0 and g.state != "push": return          # thirty times a second is plenty
-	_wait = 0.0
+	if _wait < (1.0 / 31.0 if _close else 1.0 / 11.0) and g.state != "push": return          # thirty times a second is plenty, and from afar eleven
+	_wait = 0.0; var eye := g.local(cam) if g.i >= 0 else Vector2.ZERO; var best := 1e9
 	var seen := g.i >= 0 and cam.distance_to(g.world(Vector2(0, -400))) < 5500.0
 	for k in ROOM: used[k] = 0
 	if seen:
 		transform = Map.frame(g.i)
-		for u in g.units: if not u.gone: _unit(u)
+		for u in g.units: if not u.gone: best = minf(best, u.pos.distance_squared_to(eye)); _unit(u)
 		for m in g.people:
 			if m.gone: continue
+			best = minf(best, m.pos.distance_squared_to(eye))
 			_put("person", Transform3D(facing(m.dir), at(m.pos, m.y)), m.tint, 1.0 if m.walk else 0.0)
 		_gate()
+	_close = best < 40000.0
 	for k in ROOM:
 		var n: MultiMeshInstance3D = swarms[k]; n.visible = used[k] > 0; n.multimesh.visible_instance_count = used[k]
 	if seen and _pooled != g.i: _pooled = g.i; _pools(g.i)
