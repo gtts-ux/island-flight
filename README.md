@@ -2,7 +2,7 @@
 
 # Island Flight
 
-A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, a big city with a three-runway airport, an aircraft carrier, rain and storms, day and night, and ten missions.
+A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, towns and a big city in which every building can break, airports where buses, fuel trucks and people are at work, an aircraft carrier, rain and storms, day and night, thirteen missions, and rescue flights to fires and to a president lost at sea.
 
 ![Flying Concorde with the instruments](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
@@ -86,7 +86,7 @@ In the air the autopilot takes over and lands by itself if you are still walking
 The 747 has an upper cabin, stairs and a long main deck. Concorde has two narrow cabins with small windows, and a sign over the aisle shows its speed and height. The cabin only exists while you walk, so it costs no speed when you fly.
 
 ## Missions
-Ten jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
+Thirteen jobs, from a first landing to a storm at night. Finishing one opens the next. You get a star for finishing, one for a soft and centred landing, and one for being quick.
 The speed record gives its stars for time only. The autopilot may fly, but the landing star needs your own landing.
 
 ## Modes
@@ -156,7 +156,9 @@ Night is really dark. The LAND switch turns on the front lights, which reach abo
 
 ## Places
 Meridian City is the big island in the middle, twice as wide as the others. The city stands in the middle, its airport by the south beach has three runways side by side (09L, 09C and 09R), a long terminal with four piers, and main roads into town.
+The city has a centre of towers with squares and shops, an old town with a church, flats round courtyards, houses with gardens, factories by the main road, a stadium, a hospital and a station, and thins out into farms.
 Around it lie Verdant Bay and Stonehaven in the north, and Coral Atoll and Frostpeak in the south. The carrier is about 7 km off Meridian's south beach.
+Every island with green on it has a place where people live, with a road to its airport: a small town with a square and a harbour on Verdant Bay, a fishing town on Stonehaven, beach houses on Coral Atoll and a mountain village on Frostpeak.
 Land on any of the three runways: the pink diamonds follow the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
 Pick From and To in the menu, or click a place on its map. In the air, N or the DEST button picks the next destination.
 
