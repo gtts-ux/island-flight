@@ -4,7 +4,7 @@
 
 A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Concorde, the A380, the B-2 and two seaplanes, six islands with airports, one of them all ice, towns and a big city in which every building can break, airports where buses, fuel trucks and people are at work, an aircraft carrier, rain and storms, day and night, thirteen missions, and rescue flights to fires and to a president lost at sea.
 
-![Flying Concorde with the instruments](docs/instruments.jpg)
+![Flying Concorde](docs/instruments.jpg)
 ![Meridian City](docs/city.jpg)
 ![A tower after a crash: ruins stay for seven minutes](docs/ruins.jpg)
 ![Dropping water on a forest fire](docs/fire.jpg)
