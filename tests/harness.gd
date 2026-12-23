@@ -242,7 +242,7 @@ func mapclick():
 	for plane in ["b737", "f16"]:
 		Settings.d.plane = plane; Settings.d.airport = 0; Settings.d.to = 1; main.go_menu(); await wait(0.5)
 		for i in Map.ISLANDS.size():
-			var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
+			main.menu.show_page("route"); await wait(0.1); var mp: Control = main.menu.find_children("*", "Control", true, false).filter(func(c): return c.tooltip_text == "Click a place to fly there")[0]
 			var w := Map.to_world(i, 0, 0); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = main.menu._on_map(mp, Vector2(w.x, w.z)); var before: Array = [Settings.d.airport, Settings.d.to]
 			mp.gui_input.emit(e); await wait(0.2)
 			var want: Array = [before[0], Map.BIG] if Map.is_ship(i) and plane != "f16" else ([before[1], before[0]] if i == before[0] else [before[0], i])
@@ -341,11 +341,12 @@ func cost():
 func gui(dir: String):
 	Settings.d.fullscreen = false; Settings.d.plane = "conc"; Settings.d.airport = 4; Settings.d.to = 0; Settings.d.tod = "Midday"; main.apply(); main.spawn()
 	for w in [["n", 1280, 800], ["w", 1720, 720], ["s", 960, 640]]:
+		if OS.has_environment("SHAPE") and OS.get_environment("SHAPE") != w[0]: continue
 		get_window().size = Vector2i(w[1], w[2]); main.go_menu(); await wait(0.8); await snap("%s/g_%s_menu.jpg" % [dir, w[0]])
-		for p in (["missions", "settings"] if w[0] == "n" else ["missions"]): main.menu.tab = "Game"; main.menu.show_page(p); await wait(0.4); await snap("%s/g_%s_%s.jpg" % [dir, w[0], p])
+		for p in (["plan", "planes", "route", "missions", "modes", "settings"] if w[0] == "n" else ["plan", "missions"]): main.menu.tab = "Game"; main.menu.came = "Paint" if p == "plan" and w[0] == "n" else ""; main.menu.show_page(p); await wait(0.6); await snap("%s/g_%s_%s.jpg" % [dir, w[0], p])
 		Settings.d.start = "Approach"; Settings.d.metric = w[0] == "w"; main.start(); main.cam_i = 0; await wait(2.5); main.toggle_ap(); main.hud.msg_t = 0.0; await wait(1.5); await snap("%s/g_%s_fly.jpg" % [dir, w[0]])
 		if w[0] != "n": continue
-		main.pause(true); await wait(0.3); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
+		main.pause(true); await wait(0.5); await snap(dir + "/g_pause.jpg"); main.pause(false); Settings.d.tod = "Night"; main.apply(); main.f.gear_down = false; await wait(2.0); await snap(dir + "/g_night.jpg"); Settings.d.tod = "Midday"; main.apply()
 		main.replay(); await wait(1.0); await snap(dir + "/g_replay.jpg"); main.end_replay(); main.f._crash("Hit the ground"); await wait(2.6); await snap(dir + "/g_crash.jpg")
 func shots(dir: String, only: String):
 	await wait(1.0); await snap(dir + "/s_menu.jpg")

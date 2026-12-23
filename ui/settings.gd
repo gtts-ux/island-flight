@@ -14,7 +14,7 @@ const PRESETS := {
 const GRAPHICS := ["height", "auto_res", "shadows", "trees", "msaa", "detail", "clouds", "traffic_range", "damage"]
 const DEFAULTS := {preset = "Medium", height = 800, auto_res = true, shadows = true, trees = 1200, msaa = 0, detail = 1.6, clouds = true,
 	fps = 60, fullscreen = true, show_fps = false, volume = 0.8, mouse = 1.0, invert = false, metric = false, mouse_fly = false, mouse_sens = 1.0, dead = 0.08, cockpit = true, fov_in = 66.0, fov_out = 60.0, hints = true,
-	voice = true, voice_vol = 0.9, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Random", random_weather = true, time_moves = true, traffic = true, easy = true,
+	voice = true, voice_vol = 0.9, screens = false, plane = "b737", livery = "plain", airport = 0, to = 1, start = "Runway", tod = "Morning", weather = "Random", random_weather = true, time_moves = true, traffic = true, easy = true,
 	# the systems added in 1.9: passengers (weight and comfort), weather of its own over each island, the tower, more other planes
 	traffic_range = 5000, damage = 1, passengers = true, regional = true, weather_pace = 1.0, atc = true, traffic_more = 0, places = 2}
 # action: [label, key, second key, pad button or -1, pad axis, axis sign]
@@ -34,7 +34,7 @@ const ACTIONS := {
 	special = ["Special action (modes)", KEY_U, 0, -1, -1, 0],
 	map = ["Map range", KEY_O, 0, -1, -1, 0],
 	look = ["Look around / free the pointer (hold)", KEY_ALT, 0, -1, -1, 0],
-	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide instruments", KEY_H, 0, -1, -1, 0],
+	camera = ["Change camera", KEY_C, 0, JOY_BUTTON_Y, -1, 0], mode = ["Easy / Realistic", KEY_M, 0, -1, -1, 0], hud = ["Hide the flight display", KEY_H, 0, -1, -1, 0],
 	restart = ["Restart flight", KEY_R, 0, JOY_BUTTON_BACK, -1, 0], pause = ["Pause", KEY_ESCAPE, 0, JOY_BUTTON_START, -1, 0],
 }
 var d := DEFAULTS.duplicate()

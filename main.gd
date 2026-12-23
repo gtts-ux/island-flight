@@ -40,9 +40,9 @@ func _ready():
 	isles = IslandSky.new(); add_child(isles); isles.setup(world)
 	var ui := CanvasLayer.new(); add_child(ui)
 	hud = load("res://ui/hud.gd").new(); ui.add_child(hud); hud.cam = cam; hud.m = self; hud.visible = false
-	atc_btn = Kit.button("", _ask_atc, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
-	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 64; atc_btn.offset_right = -24; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
-	act_btn = Kit.button("", _special, true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(30, 64)
+	atc_btn = Word.new("", _ask_atc, 20, true); atc_btn.visible = false; atc_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(atc_btn)
+	atc_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); atc_btn.offset_top = 150; atc_btn.offset_right = -77; atc_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN          # under the clock: the middle belongs to the autopilot, the tips and the warnings
+	act_btn = Word.new("", _special, 20, true); act_btn.visible = false; act_btn.focus_mode = Control.FOCUS_NONE; ui.add_child(act_btn); act_btn.position = Vector2(77, 150)
 	menu = load("res://ui/menu.gd").new(); ui.add_child(menu)
 	snd = Sound.new(); add_child(snd)
 	veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(veil); ui.move_child(veil, 0)
@@ -150,12 +150,13 @@ var eased := 0                   # 0, 1 or 2: trees and ground detail drawn less
 ## The world is drawn into a picture of its own, as large as the speed allows, and one step puts it on the screen, smooths the edges and enlarges it.
 ## The engine's own way (scaling_3d_scale) copies depth and colour once more for that, 4 to 6 ms a frame on a small graphics chip, and the graphics
 ## driver prepares all its programs again when the size first drops below the window's: two seconds of standstill.
-var view := SubViewport.new(); var pic := TextureRect.new()
+var view := SubViewport.new(); var pic := TextureRect.new(); var blur: Blur
 func _view():
 	view.world_3d = get_world_3d(); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS; view.gui_disable_input = true; view.size = Vector2i(64, 40); add_child(view)
 	RenderingServer.viewport_attach_camera(view.get_viewport_rid(), cam.get_camera_rid()); get_viewport().disable_3d = true
 	var l := CanvasLayer.new(); l.layer = -5; add_child(l); pic.texture = view.get_texture(); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_SCALE; pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pic.material = ShaderMaterial.new(); pic.material.shader = load("res://ui/smooth.gdshader"); l.add_child(pic)
+	blur = Blur.new(); l.add_child(blur); blur.setup(view, pic)          # takes it out of focus behind the menus
 func _smoothing():
 	var m: int = Settings.d.msaa
 	if m > 1 and weak == 1 and Settings.d.auto_res: m = 1
@@ -311,7 +312,7 @@ func start():
 	elif inside() and Settings.d.hints: hud.say("Click the switches and levers. Hold right mouse or %s to look around" % Settings.key_name("look"), 8)
 func pause(on: bool):
 	get_tree().paused = on; menu.show_page("pause" if on else ""); held = null; rmb = false; _pointer()
-	if on: snd.quiet(); others.quiet()
+	if on: snd.quiet(); others.quiet(); act_btn.visible = false; atc_btn.visible = false
 func _notification(w):
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == FLY and is_inside_tree() and not get_tree().paused and OS.get_cmdline_user_args().is_empty(): pause(true)
 
@@ -835,7 +836,7 @@ func _fx(dt: float):
 	if state == CRASHED and f.wreck != "": pass
 func _process(dt: float):
 	_pointer()
-	hud.modulate.a = 0.0 if menu.page != "" else 1.0          # pause and result pages stand where the flight display is
+	hud.modulate.a = move_toward(hud.modulate.a, 0.0 if menu.page != "" else 1.0, minf(dt / maxf(Engine.time_scale, 0.01), 0.05) / Look.T)          # pause and result pages stand where the flight display is
 	if get_tree().paused: return
 	if state == REPLAY: _show(dt)
 	var a := Engine.get_physics_interpolation_fraction() if state == FLY else 1.0
@@ -860,10 +861,10 @@ func _process(dt: float):
 	others.refresh(dt, cam.position, world.look.night > 0.5, maxf(world.haze - 0.00004, 0.0), inside()); isles.update(dt, cam.position, regions)
 	if act and state == FLY: act.picture(dt, cam.position)
 	if is_instance_valid(act_view): act_view.visible = state == FLY          # neither in a replay nor after a crash
-	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = "%s  (%s)" % [ask, Settings.key_name("special")]
+	var ask := _asks() if state == FLY and menu.page == "" else ""; act_btn.visible = ask != ""; if ask != "": act_btn.text = ("%s   %s" % [ask, Settings.key_name("special")]).to_upper()
 	var lasts := dt if state != MENU else 0.0; ruins.update(lasts, cam.position); wrecks.update(lasts, cam.position); crew_view.update(dt, cam.position, world.look.night > 0.5); fires.update(dt, cam.position, regions.wind_at(cam.position) if regions else same_wind)
 	atc_btn.visible = state == FLY and hud.visible and atc.prompt != "" and (act == null or act.usual_help()) and menu.page == ""
-	if atc_btn.visible: atc_btn.text = "%s  (%s)" % [atc.prompt, Settings.key_name("atc")]
+	if atc_btn.visible: atc_btn.text = ("%s   %s" % [atc.prompt, Settings.key_name("atc")]).to_upper()
 	var c := inside(); pit.visible = c
 	if c != was_in: was_in = c; model.look_out(c)
 	if c:
