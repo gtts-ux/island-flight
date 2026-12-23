@@ -124,7 +124,8 @@ void fragment() {
 			vec2 lp = tp - blk * BLK; vec2 q = lp - BLK * 0.5; float f = max(tfw.x, tfw.y); float fine = clamp(0.7 / f, 0.0, 1.0); float var_ = pl.b; vec3 b_;
 			vec3 paving = vec3(0.20, 0.195, 0.185) * dt.a; vec3 green = vec3(0.095, 0.15, 0.048) * mix(0.75, 1.25, nm.g) * dt.r;
 			if (k == 1) {          // the business centre: pale paving in large slabs
-				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.26, 0.25, 0.235) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
+				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.36, 0.31, 0.24) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
+				b_ = mix(b_, vec3(0.27, 0.15, 0.10) * dt.a, step(fract(lp.x / 19.5), 0.11) * fine);          // bands of brick across the stone
 				b_ = mix(b_, green, bx(q, vec2(0.0), vec2(3.5, 14.0), tfw) * step(0.5, var_));
 			} else if (k == 2) b_ = vec3(0.225, 0.19, 0.155) * mix(0.75, 1.2, d1.g) * mix(0.9, 1.1, nm.r);          // old town cobbles
 			else if (k == 3) {          // flats round a courtyard with a path across
@@ -182,7 +183,7 @@ void fragment() {
 			if (fl != 0) {
 				float walk = max(cov(hx + (hx > 5.0 ? 3.5 : 2.2) - ex, tfw.x), cov(hz + (hz > 5.0 ? 3.5 : 2.2) - ez, tfw.y));
 				float road = max(cov(hx - ex, tfw.x), cov(hz - ez, tfw.y));
-				c = mix(c, vec3(0.22, 0.215, 0.21) * dt.a, walk);
+				c = mix(c, (dot(tp, tp) < 640000.0 ? vec3(0.31, 0.27, 0.22) : vec3(0.22, 0.215, 0.21)) * dt.a, walk);
 				c = mix(c, vec3(0.105, 0.105, 0.115) * dt.a, road);
 				float mx = 0.0;
 				if (hx > 5.0 && ez > hz + 4.0) mx = max(cov(0.2 - abs(ex - 0.3), tfw.x), cov(0.15 - abs(ex - 3.6), tfw.x) * step(fract(tp.y / 9.0), 0.4));

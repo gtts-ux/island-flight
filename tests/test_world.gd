@@ -165,7 +165,22 @@ func _towns():
 		ok(road == 0 and wet == 0 and paved == 0, "%s: %d corners on a road, %d in the sea, %d on a runway or taxiway %s" % [m.name, road, wet, paved, where])
 		ok(air == 0 and deep == 0, "%s: %d corners in the air, %d buried deeper than 6 m" % [m.name, air, deep])
 		ok(inside == 0 and bare == 0, "%s: %d pairs of buildings inside each other, %d without a hit box %s" % [m.name, inside, bare, where])
+	_landmarks()
 	world.free(); Map.grid.clear(); Buildings.forget()
+
+## The places a pilot knows from the air each break as one thing: a number, the right kind, and hit boxes that reach over it.
+func _landmarks():
+	var want := {stadium = "hall", cathedral = "hall", station = "hall", townhall = "hall", museum = "hall", hospital = "office", church0 = "hall", church1 = "hall", church3 = "hall", townhall0 = "hall", lighthouse = "tower", hotel = "flat"}
+	var marks := City.marks.merged(Town.marks); var wrong := []
+	for name in want:
+		var o := Buildings.of(marks.get(name, 0))
+		if o == null: wrong.append("%s has no number" % name); continue
+		var box := AABB(); var first := true
+		for b in o.boxes:
+			var t: Transform3D = (b[0] as Transform3D).affine_inverse(); var h: Vector3 = b[1]; var one: AABB = (o.xf.affine_inverse() * t) * AABB(-h, h * 2.0)
+			box = one if first else box.merge(one); first = false
+		if o.kind != want[name] or o.boxes.is_empty() or box.size.x < o.size.x * 0.75 or box.size.z < o.size.z * 0.75 or box.end.y < o.size.y * 0.7: wrong.append("%s: %s, boxes %s for %s" % [name, o.kind, box.size.round(), o.size.round()])
+	ok(wrong.is_empty(), "%d landmarks each have a number, a kind and hit boxes that cover them %s" % [want.size(), wrong])
 
 ## The big airport has to be flat and paved, and nothing may stand in the way.
 func _island():
