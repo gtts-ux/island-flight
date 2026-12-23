@@ -88,6 +88,14 @@ func _gates(planes: Array, places: Array):
 ## A plane moved by hand: it taxies along the taxiway, then stands a while on the apron.
 func put(f: FlightModel, i: int, p: Vector2, d: Vector2, v: float):
 	f.pos = Map.to_world(i, p.x, p.y, f.rest_height()); f.q = Quaternion(Vector3.UP, -deg_to_rad(Ground.heading(i, d))); var w := Map.to_world(i, p.x + d.x, p.y + d.y) - Map.to_world(i, p.x, p.y); f.vel = w.normalized() * v; f.V = v; f.contact = 3; f.agl = 0.0
+## Do the two outlines cut into each other? (a little grace: 0.3 m)
+func boxes_meet(a: Ground.Unit, b: Ground.Unit) -> bool:
+	var d := b.pos - a.pos
+	for n in [a.dir, Vector2(-a.dir.y, a.dir.x), b.dir, Vector2(-b.dir.y, b.dir.x)]:
+		var reach := 0.0
+		for u in [a, b]: reach += absf(u.dir.dot(n)) * u.half() + absf(u.dir.cross(n)) * u.wide() * 0.5
+		if absf(d.dot(n)) > reach - 0.3: return false
+	return true
 func _life(places: Array):
 	for i in places:
 		var f := plane("b737"); var g := Ground.new(); var u := -700.0; var way := 1.0
@@ -125,8 +133,8 @@ func _life(places: Array):
 					var o: Ground.Unit = g.units[j]
 					if o.gone or o.train or q.train or o.pos.distance_squared_to(q.pos) > 60.0: continue
 					var d := o.pos - q.pos
-					if absf(d.dot(q.dir)) < (q.half() + o.half()) * 0.7 and absf(d.cross(q.dir)) < (q.wide() + o.wide()) * 0.4:
-						over += 1; var key := "%s+%s" % [q.kind, o.kind]; pairs[key] = pairs.get(key, []); if pairs[key].size() < 2: pairs[key].append(q.pos.round())
+					if boxes_meet(q, o):
+						over += 1; var key := "%s+%s" % [q.kind, o.kind]; pairs[key] = pairs.get(key, []); if pairs[key].size() < 2: pairs[key].append([q.pos.round(), o.pos.round()])
 			for m in g.people:
 				if not m.gone and Map.height(g.world(m.pos).x, g.world(m.pos).z) < 0.3: sea += 1
 			if step % 600 == 0:

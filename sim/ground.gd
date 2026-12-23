@@ -22,12 +22,13 @@ class Unit:
 	var kind := ""; var pos := Vector2.ZERO; var dir := Vector2(0, 1); var y := 0.0; var v := 0.0
 	var steps := []                # what it does, round and round: {go = points, rev = true: backwards} or {wait = seconds, tag = ""}
 	var at := 0; var along := 0.0; var t := 0.0; var tag := ""
-	var tint := Color.WHITE; var flash := 0.0; var gone := false; var stuck := 0.0; var waiting := false
+	var tint := Color.WHITE; var flash := 0.0; var gone := false; var stuck := 0.0; var waiting := false; var held := false; var ahead: Unit = null          # held: stopped for our plane. ahead: who was in the way last time
 	var aside := Vector2.INF; var back := Vector2.INF          # stepping out of our way, and where to go back to
 	var crew := false              # serves our plane at the gate, so it may come close
 	var train: Unit = null; var lag := 0.0; var towing := false; var trail := PackedVector2Array()          # wagons follow their tractor
 	var tall := 3.0                # how high a flight of stairs reaches
 	var lvl := 0                   # the least graphics level that has it
+	var due := 0.0
 	var nr := 0                    # which one it is: of two that wait for each other, the first goes
 	var home := Vector2.ZERO; var face := Vector2(0, 1); var duty := ""          # fire trucks
 	func half() -> float: return Ground.KINDS[kind][0] * 0.5
@@ -36,7 +37,7 @@ class Unit:
 class Man:
 	var pos := Vector2.ZERO; var y := 0.0; var dir := Vector2(0, 1); var walk := false; var vest := true; var tint := Color(0.9, 0.75, 0.05); var gone := false; var shy := Vector2.ZERO; var lvl := 0; var crew := false
 	var path := []                 # Vector3(u, y, v) points. A queue walks it over and over, others go there and back
-	var long := -1.0
+	var long := -1.0; var due := 0.0
 	var s := 0.0; var pace := 1.3; var queue := false; var on: Unit = null; var tag := ""          # on: only there while that vehicle waits at tag
 
 # ---- places
@@ -116,7 +117,7 @@ func say(text: String, secs := 5.0): events.append({t = "say", text = text, secs
 func sound(n: String, db := 0.0, pitch := 1.0): events.append({t = "sound", n = n, db = db, pitch = pitch})
 
 # ---- time passes
-var _acc := 0.0; var _odd := false; var _slow := 0.0
+var _acc := 0.0; var _turns := 0; var _slow := 0.0
 ## Every physics step, right after the plane's own.
 func step(dt: float, f_: FlightModel):
 	f = f_; since = 0.0; _advance(dt)
@@ -130,16 +131,24 @@ func _advance(dt: float):
 	if state != "": _gate_step(dt)
 	_acc += dt
 	if _acc < 1.0 / 60.0 - 0.0001: return
-	_lv += _acc; _lp += _acc; _acc = 0.0; _odd = not _odd          # vehicles and people take turns, 30 times a second each
+	_lv += _acc; _lp += _acc; _acc = 0.0; _turns = (_turns + 1) % 4          # vehicles 30 times a second, people 15, never both at once
 	if i < 0: _lv = 0.0; _lp = 0.0; return
-	if _odd:
-		_plane_zone(); _trucks(_lv); _follow_me(_lv)
-		for u in units: _drive(u, _lv)
+	if _turns % 2 == 0:
+		_odd_v = not _odd_v; _plane_zone(); _trucks(_lv); _follow_me(_lv)
+		var eye := local(f.pos) if f else Vector2.ZERO
+		for u in units:          # what is far from us is moved ten times a second: nobody sees the difference
+			u.due += _lv
+			if u.due < 0.095 and u.duty == "" and u.pos.distance_squared_to(eye) > 22500.0: continue
+			_drive(u, u.due); u.due = 0.0
 		_lv = 0.0
-	else:
-		for m in people: _walk(m, _lp)
+	elif _turns == 1:
+		var eye := local(f.pos) if f else Vector2.ZERO
+		for m in people:
+			m.due += _lp
+			if m.due < 0.19 and m.pos.distance_squared_to(eye) > 22500.0: continue
+			_walk(m, m.due); m.due = 0.0
 		_lp = 0.0
-var _lv := 0.0; var _lp := 0.0
+var _lv := 0.0; var _lp := 0.0; var _odd_v := false
 
 # ---- our plane, as two lines in the airport frame: the body and the wings, now and where it will be
 var _zone := false; var _segs := []; var _way := Vector2.ZERO; var _moving := false; var _mid := Vector2.ZERO; var _big := 0.0
@@ -171,7 +180,7 @@ func near(p: Vector2, ahead := 0.0) -> float:
 func _drive(u: Unit, dt: float):
 	if u.train: _haul(u); return
 	if u.duty != "": _fire_drive(u, dt); return
-	if u == car: return
+	if u == car or u.steps.is_empty() and not _zone and u.aside == Vector2.INF: u.gone = u.gone and u == car; return
 	var r := u.half()
 	if _zone and not (u.crew and state != ""):
 		var d := near(u.pos)
@@ -201,13 +210,17 @@ func _drive(u: Unit, dt: float):
 	var next := way[mini(i0 + 5, way.size() - 1)] - way[mini(i0 + 4, way.size() - 2)]
 	var want := 3.5 if rev else SPEED * (0.55 if next.normalized().dot(seg) < 0.9 else 1.0)
 	want = minf(want, 1.0 + left * 0.6)
-	var ahead := u.pos + seg * (r + 2.0 + u.v * 0.8)
+	var ahead := u.pos + seg * (r + 2.0 + (6.0 if u.held else u.v * 0.8))          # one that waits looks further, so it does not creep and stop by turns
+	var was_held := u.held
+	u.held = false
 	if _zone and not u.crew:
 		var d := near(ahead, 4.0 if _moving else 0.0)
-		if d < 12.0 + u.wide() * 0.5 and d < near(u.pos) + 0.3: want = 0.0
+		if d < 12.0 + u.wide() * 0.5 + (0.5 if was_held else 0.0) and d < near(u.pos) + 0.3: want = 0.0; u.held = true
 	u.waiting = false
-	if want > 0.0 and u.stuck < 12.0 and _in_way(u, seg): want = 0.0; u.waiting = true
-	u.stuck = u.stuck + dt if u.waiting else 0.0 if u.stuck < 12.0 or u.stuck > 15.0 else u.stuck + dt
+	if want > 0.0:          # looked for every other time: it costs the most
+		if (u.nr + int(_odd_v)) % 2 == 0 or u.ahead != null: u.ahead = _in_way(u, seg)
+		if u.ahead and (u.stuck < 25.0 or u.ahead.held): want = 0.0; u.waiting = true; u.held = u.ahead.held          # a queue behind one that waits for us waits too
+	u.stuck = u.stuck + dt if u.waiting else 0.0 if u.stuck < 25.0 or u.stuck > 30.0 else u.stuck + dt
 	u.v = move_toward(u.v, want, (9.0 if want == 0.0 else 2.5) * dt)
 	u.along += u.v * dt
 	var k := u.along / STEP; var j := mini(int(k), way.size() - 2)
@@ -220,7 +233,7 @@ func _drive(u: Unit, dt: float):
 	if u.along >= (way.size() - 1) * STEP - 0.05: u.at = (u.at + 1) % u.steps.size(); u.along = 0.0; u.t = 0.0; u.v = 0.0
 func _turn(a: Vector2, b: Vector2, most: float) -> Vector2: return a.rotated(clampf(a.angle_to(b), -most, most))
 ## Is another vehicle right in front? Two that wait for each other: the one made first goes.
-func _in_way(u: Unit, seg: Vector2) -> bool:
+func _in_way(u: Unit, seg: Vector2) -> Unit:
 	for o in units:
 		if o == u or o.gone or o.train == u: continue
 		var d := o.pos - u.pos
@@ -228,10 +241,10 @@ func _in_way(u: Unit, seg: Vector2) -> bool:
 		var fwd := d.dot(seg); var side := absf(d.cross(seg))
 		if fwd <= 0.5: continue
 		var long := absf(o.dir.dot(seg))          # how it stands: along our way or across it
-		if fwd < u.half() + lerpf(o.wide() * 0.5, o.half(), long) + 2.5 and side < u.wide() * 0.5 + lerpf(o.half(), o.wide() * 0.5, long) + 0.3:
-			if o.v < 0.1 and o.waiting and u.nr < o.nr: continue
-			return true
-	return false
+		if fwd < u.half() + lerpf(o.wide() * 0.5, o.half(), long) + 3.5 and side < u.wide() * 0.5 + lerpf(o.half(), o.wide() * 0.5, long) + 0.3:
+			if o.ahead == u and u.nr < o.nr: continue          # each waits for the other
+			return o
+	return null
 func _step_aside(u: Unit):
 	var w := _way.normalized(); var side := Vector2(-w.y, w.x)
 	if side.dot(u.pos - _segs[0][0]) < 0.0: side = -side
@@ -262,7 +275,10 @@ func _haul(u: Unit):
 
 # ---- people
 func _walk(m: Man, dt: float):
-	if m.on: m.gone = m.on.tag != m.tag or m.on.gone
+	if m.path.is_empty() and not _zone and m.shy == Vector2.ZERO: m.gone = false; return
+	if m.on:
+		m.gone = m.on.tag != m.tag or m.on.gone
+		if m.gone and m.queue: m.s += m.pace * dt; return
 	if m.queue:
 		var total := _long(m); m.s = fposmod(m.s + m.pace * dt, total + 6.0); _along(m, minf(m.s, total)); m.walk = true
 		if m.on == null or not m.gone: m.gone = m.s > total
@@ -363,15 +379,33 @@ func _skip(u: Unit, secs: float):
 	else:          # it stands where the way before it ended
 		var before: Dictionary = u.steps[(u.at + u.steps.size() - 1) % u.steps.size()]
 		if before.has("go"): var g: PackedVector2Array = before.go; u.pos = g[g.size() - 1]; u.dir = (g[g.size() - 1] - g[g.size() - 2]).normalized() * (-1.0 if before.get("rev", false) else 1.0)
-## Out to a place, a while there, and back the same way: the last bit backwards, like a real truck leaving a plane.
+const MID := -478.0; const FRONT := -397.0          # the middle of the road in front of the terminal, and of the one at the piers
+## Keeps right on the roads with two directions: a point given in the middle of one moves to the side for the way it is driven.
+static func lanes(c: Array, hub: bool) -> Array:
+	var out := c.duplicate()
+	for k in c.size() - 1:
+		var a: Vector2 = c[k]; var b: Vector2 = c[k + 1]
+		if a.y == b.y and a.y == (FRONT if hub else MID):
+			var y: float = a.y + (-3.0 if hub else 2.2) * signf(b.x - a.x); out[k].y = y; out[k + 1].y = y
+		elif hub and a.x == b.x and a.x in ALLEYS:
+			var x: float = a.x + 2.2 * signf(b.y - a.y); out[k].x = x; out[k + 1].x = x
+	return out
+## Out to a place, a while there, and back: round the corner backwards, like a real truck leaving a plane, and backwards into its own place.
 func shuttle(u: Unit, out: Array, there: float, rest: float, first: float, tag := "plane"):
-	var n := out.size(); var last: Vector2 = out[n - 1]; var turn: Vector2 = out[n - 2]; var before: Vector2 = out[n - 3]
+	var hub := i == Map.BIG; var n := out.size(); var last: Vector2 = out[n - 1]; var turn: Vector2 = out[n - 2]; var before: Vector2 = out[n - 3]
 	var on := turn + (turn - before).normalized() * 9.0          # past the corner, so it can back round it
 	var home := [on]; var k := n - 2
-	while k >= 0: home.append(out[k]); k -= 1
-	job(u, [{wait = rest, tag = "home"}, {go = way(out)}, {wait = there, tag = tag}, {go = way([last, turn, on]), rev = true}, {go = way(home)}], first)
+	while k >= 1: home.append(out[k]); k -= 1
+	var lot: Vector2 = out[0]; var road: Vector2 = out[1]; var past: Vector2 = road + (road - out[2]).normalized() * 9.0
+	home[home.size() - 1] = past
+	var back := lanes(home, hub); var go := lanes(out, hub); var off: Vector2 = back[back.size() - 1]
+	job(u, [{wait = rest, tag = "home"}, {go = way(go)}, {wait = there, tag = tag}, {go = way([last, go[n - 2], on]), rev = true}, {go = way(back)}, {go = way([off, Vector2(road.x, off.y), lot]), rev = true}], first)
 func round_trip(u: Unit, loop: Array, first: float, stops := {}):
 	var c := loop.duplicate(); c.append(loop[0]); var steps := []; var from := 0
+	c = lanes(c, i == Map.BIG); var first_: Vector2 = c[0]; var last_: Vector2 = c[c.size() - 1]; var was: Vector2 = loop[0]          # where the round closes, both its roads have their say
+	if last_.x != was.x: first_.x = last_.x
+	if last_.y != was.y: first_.y = last_.y
+	c[0] = first_; c[c.size() - 1] = first_
 	for k in range(1, c.size()):
 		if stops.has(k % loop.size()) or k == c.size() - 1:
 			steps.append({go = way(c.slice(from, k + 1))}); from = k
@@ -395,7 +429,7 @@ func build(k: int):
 	for u in units: if u.train: _haul(u)
 	for m in people: _walk(m, 0.0)
 
-const BACK := -475.8; const BACK_W := -480.2          # the two lanes in front of the terminal
+const BACK := MID; const SPOT := -465.0          # where they wait, beside the road
 func _small():
 	var lot := _lot(i).filter(func(k): return NOSE.has(k[1])); var F := -350.0; var fuel_at := lot.size() - 1 if lot.size() > 2 else 0
 	for n in lot.size():          # service at the parked airliners: passengers on the left (-u), loading on the right
@@ -403,21 +437,21 @@ func _small():
 		var st := add("stairs", Vector2(u0 - r - 3.2, dv), Vector2(1, 0)); st.tall = up
 		if n == 0 or n == 2:          # a bus brings them, and they climb the stairs
 			var b := add("bus", Vector2(u0 - 11.0, BACK), Vector2(0, 1), Color(0.75, 0.76, 0.74) if n == 0 else Color(0.2, 0.4, 0.55), 0 if n == 0 else 1)
-			var from := -130.0 + 40.0 * n
-			shuttle(b, [Vector2(from, BACK), Vector2((from + u0) * 0.5 - 6.0, BACK), Vector2(u0 - 11.0, BACK), Vector2(u0 - 11.0, dv + 5.0)], 45.0, 20.0, 30.0 if n == 0 else 75.0)
+			var from := -150.0 - 30.0 * n
+			shuttle(b, [Vector2(from, SPOT), Vector2(from, BACK), Vector2(u0 - 11.0, BACK), Vector2(u0 - 11.0, dv + 5.0)], 45.0, 20.0, 30.0 if n == 0 else 75.0)
 			queue([Vector3(u0 - 9.4, 0, dv + 4.0), Vector3(st.pos.x - 3.4, 0, dv), Vector3(u0 - r - 0.6, up, dv)], 12, b, "plane")
 		if n == 0:
 			add("belt", Vector2(u0 + r + 3.6, dv + 1.0), Vector2(-1, 0)); walker(Vector2(u0 + r + 5.0, dv + 3.5), Vector2(u0 + 6.0, BACK + 8.0)); man(Vector2(u0 + r + 2.0, dv + 3.0))
 			man(Vector2(u0 + 3.0, nz - 3.0), true, 1)
-			var ca := add("catering", Vector2(330, BACK_W), Vector2(-1, 0), Color.WHITE, 1)
-			shuttle(ca, [Vector2(330, BACK_W), Vector2(150, BACK_W), Vector2(u0 + r + 4.2, BACK_W), Vector2(u0 + r + 4.2, dv - 5.0)], 35.0, 30.0, 55.0)
+			var ca := add("catering", Vector2(330, SPOT), Vector2(0, 1), Color.WHITE, 1)
+			shuttle(ca, [Vector2(330, SPOT), Vector2(330, BACK), Vector2(u0 + r + 4.2, BACK), Vector2(u0 + r + 4.2, dv - 5.0)], 35.0, 30.0, 55.0)
 		if n == 1:
 			var t := add("tractor", Vector2(60, BACK), Vector2(1, 0), YELLOW)
-			round_trip(t, [Vector2(50, BACK), Vector2(u0 + 7.0, BACK), Vector2(u0 + 7.0, dv + 2.0), Vector2(u0 + 15.0, dv + 2.0), Vector2(u0 + 15.0, BACK), Vector2(u0 + 30.0, BACK), Vector2(u0 + 30.0, BACK_W), Vector2(50, BACK_W)], 25.0, {3: [22.0, "plane"], 0: [12.0, "home"]})
+			round_trip(t, [Vector2(50, BACK), Vector2(u0 + 7.0, BACK), Vector2(u0 + 7.0, dv + 2.0), Vector2(u0 + 15.0, dv + 2.0), Vector2(u0 + 15.0, BACK), Vector2(u0 + 30.0, BACK), Vector2(u0 + 30.0, BACK - 4.4), Vector2(50, BACK - 4.4)], 25.0, {3: [22.0, "plane"], 0: [12.0, "home"]})
 			train(t, 3); man(Vector2(u0 + 10.5, dv + 5.0)); walker(Vector2(u0 + 5.0, dv + 7.0), Vector2(u0 + 4.5, dv - 2.0))
 		if n == fuel_at:          # the tanker, under the right wing
-			var fu := add("tanker", Vector2(-420, BACK), Vector2(1, 0)); var x := u0 + r + 9.0
-			shuttle(fu, [Vector2(-420, BACK), Vector2(-250, BACK), Vector2(x, BACK), Vector2(x, dv - 3.0)], 40.0, 25.0, 10.0); man(Vector2(x + 2.5, dv - 2.0), true, 1)
+			var fu := add("tanker", Vector2(-420, SPOT), Vector2(0, 1)); var x := u0 + r + 9.0
+			shuttle(fu, [Vector2(-420, SPOT), Vector2(-420, BACK), Vector2(x, BACK), Vector2(x, dv - 3.0)], 40.0, 25.0, 10.0); man(Vector2(x + 2.5, dv - 2.0), true, 1)
 	# round trips on the two roads
 	var loop := [Vector2(-250, BACK), Vector2(560, BACK), Vector2(560, F), Vector2(-250, F)]
 	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), WHITE), loop, 20.0)
@@ -432,24 +466,25 @@ func _small():
 
 const ALLEYS := [-480.0, -240.0, 25.0, 250.0, 480.0]
 func _hub():
-	var R := -400.0; var R2 := -394.0; var T := -722.0
+	var R := FRONT; var T := -722.0
 	# [where it stands, way in from the alley: alley, side lane v, spot u, spot v]
 	var served := [[Vector2(178, -500), 250.0, -463.0, 160.0, -492.0], [Vector2(-302, -500), -240.0, -478.0, -318.0, -493.0], [Vector2(-418, -500), -480.0, -463.0, -400.0, -492.0], [Vector2(418, -500), 480.0, -463.0, 400.0, -492.0], [Vector2(78, -575), 25.0, -552.0, 93.0, -568.0]]
-	var homes := [Vector2(330, R), Vector2(-330, R), Vector2(-700, R), Vector2(700, R), Vector2(100, R)]
+	var homes := [330.0, -330.0, -700.0, 700.0, 100.0]
 	var kinds := ["bus", "bus", "tanker", "catering", "tanker"]
 	var tints := [Color(0.75, 0.76, 0.74), Color(0.2, 0.4, 0.55), Color.WHITE, Color.WHITE, Color.WHITE]
 	for n in served.size():
-		var s: Array = served[n]; var p: Vector2 = s[0]; var h: Vector2 = homes[n]; var u := add(kinds[n], h, Vector2(1, 0), tints[n], 0 if n < 3 else 1)
-		shuttle(u, [h, Vector2(s[1], R), Vector2(s[1], s[2]), Vector2(s[3], s[2]), Vector2(s[3], s[4])], 40.0, 15.0, 12.0 + 31.0 * n)
+		var s: Array = served[n]; var p: Vector2 = s[0]; var h := Vector2(homes[n], -418.0); var u := add(kinds[n], h, Vector2(1, 0), tints[n], 0 if n < 3 else 1)
+		shuttle(u, [h, Vector2(h.x, R), Vector2(s[1], R), Vector2(s[1], s[2]), Vector2(s[3], s[2]), Vector2(s[3], s[4])], 40.0, 15.0, 12.0 + 31.0 * n)
 		var toward := signf(s[3] - p.x)          # which way the nose is
-		if n < 2: queue([Vector3(s[3] - toward * 2.0, 0, s[4] + 3.0), Vector3(s[3] + toward * 2.0, 0, p.y + 7.0), Vector3(s[3] + toward * 2.0, 4.4 if n == 0 else 3.2, p.y + 2.6)], 12, u, "plane", 0)
-		var st := add("stairs" if n < 2 else "belt", Vector2(s[3] + toward * 2.0, p.y + (7.0 if n < 2 else 7.5)), Vector2(0, -1), WHITE if n < 2 else YELLOW, 0); st.tall = 4.4 if n == 0 else 3.2
-		man(Vector2(s[3] + toward * 5.0, p.y + 7.0), true, 0); man(Vector2(s[3] - toward * 3.0, p.y + 11.0), true, 1)
+		var beside: float = s[3] + toward * (9.0 if n < 2 else -7.0)
+		if n < 2: queue([Vector3(s[3] + toward * 1.6, 0, s[4] + 3.0), Vector3(beside, 0, p.y + 10.6), Vector3(beside, 4.4 if n == 0 else 3.2, p.y + 3.8)], 12, u, "plane", 0)
+		var st := add("stairs" if n < 2 else "belt", Vector2(beside, p.y + (6.8 if n < 2 else 7.6)), Vector2(0, -1), WHITE if n < 2 else YELLOW, 0); st.tall = 4.4 if n == 0 else 3.2
+		man(Vector2(s[3] + toward * 4.0, p.y + 7.0), true, 0); man(Vector2(s[3] - toward * 3.0, p.y + 11.0), true, 1)
 	# baggage trains: out from the hall, to the planes, and back
 	for n in 3:
-		var a: float = [-232.0, 265.0, -470.0][n]; var t := add("tractor", Vector2(a, T), Vector2(0, 1), YELLOW, 0 if n < 2 else 2)
-		round_trip(t, [Vector2(a, T), Vector2(a, -470), Vector2(a - 30.0, -470), Vector2(a - 30.0, -440), Vector2(a - 12.0, -440), Vector2(a - 12.0, T)], 20.0 + 37.0 * n, {0: [14.0, ""], 2: [18.0, "plane"]}); train(t, 3)
-	var loop := [Vector2(-700, R), Vector2(700, R), Vector2(700, R2), Vector2(-700, R2)]
+		var a: float = [-240.0, 250.0, -480.0][n] + 2.2; var t := add("tractor", Vector2(a, T), Vector2(0, 1), YELLOW, 0 if n < 2 else 2)
+		round_trip(t, [Vector2(a, T), Vector2(a, -436), Vector2(a - 4.4, -436), Vector2(a - 4.4, T)], 20.0 + 37.0 * n, {0: [14.0, ""], 1: [18.0, "plane"]}); train(t, 3)
+	var loop := [Vector2(-700, R), Vector2(700, R), Vector2(700, R + 0.1), Vector2(-700, R + 0.1)]
 	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), WHITE), loop, 10.0)
 	round_trip(add("bus", Vector2.ZERO, Vector2(1, 0), Color(0.75, 0.55, 0.1), 1), loop, 75.0, {1: [12.0, ""]})
 	round_trip(add("car", Vector2.ZERO, Vector2(1, 0), BLUE, 2), loop, 150.0)
@@ -460,7 +495,7 @@ func _hub():
 		add("cart", Vector2(u + 6.0, T), Vector2(0, 1), WHITE, 1); man(Vector2(u - 4.0, T + 3.0))
 		walker(Vector2(u - 30.0, -727.0), Vector2(u + 30.0, -727.0), k % 2 == 0, 0 if k < 2 else 1)
 	for k in 5: add(["car", "tug", "tanker", "car", "stairs"][k], Vector2(560.0 + 16.0 * k, -700), Vector2(0, 1), [YELLOW, YELLOW, WHITE, WHITE, WHITE][k], 1)
-	for k in 8: walker(Vector2(-440.0 + 125.0 * k, -425.0), Vector2(-420.0 + 125.0 * k, -418.0), true, 0 if k < 4 else 2)
+	for k in 8: walker(Vector2(-440.0 + 125.0 * k, -431.0), Vector2(-420.0 + 125.0 * k, -427.0), true, 0 if k < 4 else 2)
 	_station([-652.0, -640.0, -628.0], -743.0)
 
 func _camp():
