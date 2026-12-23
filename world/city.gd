@@ -88,7 +88,7 @@ func setup(parent: Node3D, i: int, bmat: Material):
 	_picture(parent, i)
 	var mesh := Town.tree_meshes(); var kinds := {}
 	for t in trees: kinds.get_or_add(t[2], []).append([t[0], t[1]])
-	for k in kinds: Town.swarm(parent, mesh[k], Town.tree_material(2300.0), kinds[k], 2500.0, 1300.0)
+	for k in kinds: Town.swarm(parent, mesh[k], Town.tree_material(1900.0), kinds[k], 1900.0, 900.0)
 	Town.still(parent, parked)
 	_roads(parent, i)
 ## Every building of the city and the farms, without drawing anything. The tests use it too, so they can never differ from the game.
@@ -137,10 +137,10 @@ func _limit(r: Rect2) -> float:
 		if not r.grow(75.0).intersects(Rect2(minf(a.x, z.x), minf(a.z, z.z), absf(z.x - a.x), absf(z.z - a.z)).grow(1.0)): continue
 		for k in ceili(a.distance_to(z) / 12.0) + 1:
 			var p := a.lerp(z, minf(k * 12.0 / a.distance_to(z), 1.0)); var q := Vector2(p.x, p.z); var off := q.distance_to(q.clamp(r.position, r.end))
-			if off < 34.0: most = minf(most, p.y - 34.0)
+			if off < 22.0: most = minf(most, p.y - 40.0)
 		if s[2]:          # the ring at the end of this stretch
 			var q := Vector2(z.x, z.z); var off := q.distance_to(q.clamp(r.position, r.end))
-			if off < 70.0: most = minf(most, z.y - sqrt(70.0 * 70.0 - off * off))
+			if off < 64.0: most = minf(most, z.y - sqrt(64.0 * 64.0 - off * off))
 	return most
 
 ## Puts the builder on the ground at c, city metres, turned by yaw. False on a main road or in the sea.
@@ -186,13 +186,19 @@ func _tower(c: Vector2, w: float, d: float, h: float):
 	if h > 125.0: b.cyl(Vector3(0, h, 0), 0.9, 0.2, h * 0.16, 6, Color(0.55, 0.55, 0.56)); y = h * 1.16 + 1.0
 	_solid(w, h, d)
 	if h > 85.0: tops.append([b.xf.origin + Vector3(0, y, 0), h])
+## A flat thing on a wall that faces +z or -z (side), w by h, its foot at y: two triangles instead of a box's ten.
+func _front(x: float, y: float, z: float, w: float, h: float, side: float, col: Color, style := MeshBuilder.PLAIN):
+	var l := Vector3(x - w * 0.5 * side, y, z); var r := Vector3(x + w * 0.5 * side, y, z); var up := Vector3(0, h, 0); b.quad(l, r, r + up, l + up, col, style)
+## A canopy or awning: a flat strip from the wall (z) out by `deep` towards side.
+func _awning(x: float, y: float, z: float, w: float, deep: float, side: float, col: Color):
+	var a := maxf(z, z + deep * side); var c := minf(z, z + deep * side); b.quad(Vector3(x - w * 0.5, y, a), Vector3(x + w * 0.5, y, a), Vector3(x + w * 0.5, y, c), Vector3(x - w * 0.5, y, c), col)
 ## A low shop building where no tower may stand. b stands there already.
 func _low(c: Vector2, w: float, d: float, h: float):
 	b.begin("office", Vector3(w, h, d)); b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), WALL[rng.randi() % 6], MeshBuilder.OFFICE, Color(0.46, 0.20, 0.12))
 	_shopfront(w, d); _solid(w, h, d)
 func _shopfront(w: float, d: float):
 	var col: Color = AWNING[rng.randi() % 4]
-	for s: float in [-1.0, 1.0]: b.box(Vector3(0, 1.6, s * (d * 0.5 + 0.08)), Vector3(w - 1.0, 3.2, 0.16), Color(0.22, 0.25, 0.28), MeshBuilder.GLASS); b.box(Vector3(0, 3.5, s * (d * 0.5 + 0.7)), Vector3(w - 0.6, 0.2, 1.4), col)
+	for s: float in [-1.0, 1.0]: _front(0, 0, s * (d * 0.5 + 0.08), w - 1.0, 3.2, s, Color(0.22, 0.25, 0.28), MeshBuilder.GLASS); _awning(0, 3.5, s * d * 0.5, w - 0.6, 1.4, s, col)
 func _centre(q: Rect2, d: float):
 	var h := lerpf(215.0, 75.0, pow(clampf(d / 520.0, 0.0, 1.0), 0.8)); var mid := q.get_center()
 	for s: float in [-1.0, 1.0]:
@@ -220,14 +226,16 @@ func _offices(q: Rect2, d: float):
 # ---- where people live
 ## A slab of flats of width w and depth d, turned by yaw.
 func _slab(c: Vector2, w: float, d: float, yaw: float, floors: int, col: Color, pitched: bool):
-	if w < 9.0 or not _at(c, w, d, yaw): return
+	var size := Vector2(w, d) if yaw == 0.0 else Vector2(d, w)
+	floors = mini(floors, int((_limit(Rect2(c - size * 0.5, size)) - 4.0) / 3.0))
+	if floors < 2 or w < 9.0 or not _at(c, w, d, yaw): return
 	var h := floors * 3.0 + 0.5; b.begin("flat", Vector3(w, h + (3.0 if pitched else 0.8), d))
 	b.box(Vector3(0, 1.2, 0), Vector3(w + 0.1, 3.4, d + 0.1), col.darkened(0.45), MeshBuilder.HOUSE)
 	if pitched: b.gable(Vector3(0, (h + 2.9) * 0.5, 0), Vector3(w, h - 2.9, d), 3.2, col, ROOF[rng.randi() % 4], MeshBuilder.OFFICE)
 	else:
 		b.box(Vector3(0, (h + 2.9) * 0.5, 0), Vector3(w, h - 2.9, d), col, MeshBuilder.OFFICE, Color(0.40, 0.39, 0.37))
 		b.box(Vector3(w * rng.randf_range(-0.3, 0.3), h + 1.0, 0), Vector3(4.0, 2.0, 4.0), col.darkened(0.2))
-	b.box(Vector3(w * rng.randf_range(-0.3, 0.3), 2.9, d * 0.5 + 0.7), Vector3(3.0, 0.2, 1.4), Color(0.75, 0.73, 0.68))
+	_awning(w * rng.randf_range(-0.3, 0.3), 2.9, d * 0.5, 3.0, 1.4, 1.0, Color(0.75, 0.73, 0.68))
 	_solid(w, h + 1.0, d)
 func _flats(q: Rect2):
 	var col: Color = (WALL if rng.randf() < 0.6 else PASTEL)[rng.randi() % 6]; var floors := rng.randi_range(4, 6); var pitched := rng.randf() < 0.55; var dd := 12.5
@@ -238,7 +246,7 @@ func _flats(q: Rect2):
 	if len > 10.0:
 		for s: float in [-1.0, 1.0]:
 			if rng.randf() < 0.7: _slab(Vector2(q.get_center().x + s * (q.size.x - dd) * 0.5, q.get_center().y), len, dd, PI / 2, floors, col, pitched)
-	for k in 4: _tree(q.get_center() + Vector2(rng.randf_range(-24, 24), rng.randf_range(-8, 8)))
+	for k in 2: _tree(q.get_center() + Vector2(rng.randf_range(-24, 24), rng.randf_range(-8, 8)))
 ## The old town: narrow houses wall to wall along both streets, shops below, steep red roofs.
 func _old(q: Rect2):
 	for s: float in [-1.0, 1.0]:
@@ -250,9 +258,9 @@ func _old(q: Rect2):
 				var floors := rng.randi_range(2, 4); var h := floors * 3.0 + 0.4; var rise := rng.randf_range(3.4, 5.0); var col: Color = PASTEL[rng.randi() % PASTEL.size()]
 				b.begin("house", Vector3(w - 0.15, h + rise, dd))
 				b.gable(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w - 0.15, h + 1.0, dd), rise, col, ROOF[[0, 1, 3, 0, 2][rng.randi() % 5]])
-				b.box(Vector3(0, 1.4, s * (dd * 0.5 + 0.07)), Vector3(w - 1.6, 2.6, 0.14), Color(0.25, 0.22, 0.20), MeshBuilder.GLASS)
-				if rng.randf() < 0.5: b.box(Vector3(0, 3.0, s * (dd * 0.5 + 0.55)), Vector3(w - 1.4, 0.15, 1.1), AWNING[rng.randi() % 4])
-				if rng.randf() < 0.5: b.box(Vector3(w * 0.25, h + rise * 0.75, -s * 1.5), Vector3(0.8, rise * 0.9, 0.9), Color(0.34, 0.18, 0.12))
+				_front(0, 0, s * (dd * 0.5 + 0.07), w - 1.6, 2.7, s, Color(0.25, 0.22, 0.20), MeshBuilder.GLASS)
+				if rng.randf() < 0.5: _awning(0, 3.0, s * dd * 0.5, w - 1.4, 1.1, s, AWNING[rng.randi() % 4])
+				if rng.randf() < 0.3: b.box(Vector3(w * 0.25, h + rise * 0.75, -s * 1.5), Vector3(0.8, rise * 0.9, 0.9), Color(0.34, 0.18, 0.12))
 				_solid(w - 0.15, h + rise * 0.6, dd)
 			x += w
 	if q.size.y > 44.0 and rng.randf() < 0.5: _tree(q.get_center() + Vector2(rng.randf_range(-20, 20), 0), 0, 9.0)
@@ -261,21 +269,21 @@ func _homes(gx: int, q: Rect2):
 	for s: float in [-1.0, 1.0]:
 		for k in 7:
 			var mid := gx * BX + 14.9 * k + 7.45; var w := rng.randf_range(8.5, 11.5); var dd := rng.randf_range(8.0, 10.0)
-			if mid - w * 0.5 < q.position.x or mid + w * 0.5 > q.end.x or rng.randf() > 0.9: continue
+			if mid - w * 0.5 < q.position.x or mid + w * 0.5 > q.end.x or rng.randf() > (0.9 if absf(q.get_center().x) < 1500.0 and absf(q.get_center().y) < 1200.0 else 0.62): continue
 			var c := Vector2(mid, q.get_center().y + s * ((q.size.y - dd) * 0.5 - 3.5))
 			if not _at(c, w, dd): continue
 			_house(w, dd, rng.randi_range(1, 2), WALL[rng.randi() % 6] if rng.randf() < 0.7 else PASTEL[rng.randi() % 7], s)
-			if rng.randf() < 0.65: _tree(c + Vector2(rng.randf_range(-5, 5), -s * (dd * 0.5 + rng.randf_range(3, 7))), 0 if rng.randf() < 0.8 else 1)
+			if rng.randf() < 0.4: _tree(c + Vector2(rng.randf_range(-5, 5), -s * (dd * 0.5 + rng.randf_range(3, 7))), 0 if rng.randf() < 0.8 else 1)
 			if rng.randf() < 0.25: _car(c + Vector2((w * 0.5 + 1.6) * (1.0 if mid + w * 0.5 + 3.0 < q.end.x else -1.0), s * 3.0), PI / 2)
 ## One family house where the builder stands, its door towards `street` (+1 or -1 along z).
 func _house(w: float, d: float, floors: int, col: Color, street: float):
 	var h := floors * 3.0 + 0.4; var rise := rng.randf_range(2.4, 3.6); b.begin("house", Vector3(w, h + rise, d))
 	b.gable(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), rise, col, ROOF[rng.randi() % 4])
-	b.box(Vector3(rng.randf_range(-0.25, 0.25) * w, 1.1, street * (d * 0.5 + 0.06)), Vector3(1.3, 2.2, 0.12), Color(0.18, 0.10, 0.05))
-	if rng.randf() < 0.5: b.box(Vector3(w * 0.28, h + rise * 0.75, d * 0.18 * -street), Vector3(0.8, rise * 0.9, 0.8), Color(0.34, 0.18, 0.12))
+	_front(rng.randf_range(-0.25, 0.25) * w, 0, street * (d * 0.5 + 0.06), 1.3, 2.2, street, Color(0.18, 0.10, 0.05))
+	if rng.randf() < 0.25: b.box(Vector3(w * 0.28, h + rise * 0.75, d * 0.18 * -street), Vector3(0.8, rise * 0.9, 0.8), Color(0.34, 0.18, 0.12))
 	_solid(w, h + rise * 0.6, d)
 func _green(q: Rect2):
-	for k in 22: _tree(q.position + Vector2(rng.randf() * q.size.x, rng.randf() * q.size.y), 0 if rng.randf() < 0.75 else 1, rng.randf_range(7, 13))
+	for k in 14: _tree(q.position + Vector2(rng.randf() * q.size.x, rng.randf() * q.size.y), 0 if rng.randf() < 0.75 else 1, rng.randf_range(7, 13))
 	_lamp(q.get_center(), 5.0)
 func _school(gx: int, gz: int, q: Rect2):
 	var c := Vector2(q.get_center().x, gz * BZ + 14.0); var col: Color = [Color(0.70, 0.42, 0.26), Color(0.76, 0.70, 0.54), Color(0.52, 0.62, 0.66)][absi(gx + gz) % 3]
@@ -508,12 +516,12 @@ func _avenue_trees():
 			var f := streets(gx, gz)
 			if f & 5 and kind(gx, gz) != FIELD: _lamp(Vector2(gx * BX + 4.6, gz * BZ + 4.6), 7.0, Color(1.0, 0.72, 0.36), 0.3)
 			if f & 1 and line_x(gx) and gx != 0:
-				for k in 3:
-					for s in [-9.0, 9.0]: _tree(Vector2(gx * BX + s, gz * BZ + 14.0 + k * 19.0), 0, 7.5)
+				for k in 2:
+					for s: float in [-9.0, 9.0]: _tree(Vector2(gx * BX + s, gz * BZ + 19.0 + k * 28.0), 0, 8.0)
 				_lamp(Vector2(gx * BX + 7.6, gz * BZ + 33.0), 8.0)
 			if f & 4 and line_z(gz) and gz != 0:
-				for k in 5:
-					for s in [-9.0, 9.0]: _tree(Vector2(gx * BX + 14.0 + k * 19.0, gz * BZ + s), 0, 7.5)
+				for k in 3:
+					for s: float in [-9.0, 9.0]: _tree(Vector2(gx * BX + 20.0 + k * 32.0, gz * BZ + s), 0, 8.0)
 				_lamp(Vector2(gx * BX + 52.0, gz * BZ + 7.6), 8.0)
 
 ## The plan as a picture for the ground paint, one pixel for each block.

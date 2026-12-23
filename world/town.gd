@@ -395,7 +395,7 @@ static func swarm(world: Node3D, mesh: Mesh, mat: Material, things: Array, far: 
 static var _trees := []
 static func tree_meshes() -> Array:
 	if _trees.is_empty():
-		var s = load("res://world/scatter.gd").new(); _trees = [s._leafy_far(3), s._conifer_far(4), s._palm(5, 2)]; s.free()
+		var s = load("res://world/scatter.gd").new(); _trees = [s._lathe([[0.12, 0.08, -0.2, 0.42], [0.56, 0.52, 0.0, 0.86], [0.02, 1.0, 2.0, 1.2]], 3, 0.1), s._conifer_far(3), s._palm(5, 2)]; s.free()
 	return _trees
 static func tree_material(far: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://world/tree.gdshader"); m.set_shader_parameter("noise_tex", load("res://textures/noise.res")); m.set_shader_parameter("range_end", far); return m
