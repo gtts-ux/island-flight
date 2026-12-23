@@ -166,11 +166,14 @@ func _life(places: Array):
 		ok(c.car != null and ahead > 20.0 and ahead < 90.0 and not c.car.gone, "a follow-me car drives %.0f m ahead after landing" % ahead)
 	# the cost of a step at the busiest airport
 	var f := plane("b737"); var g := Ground.new(); put(f, Map.BIG, Vector2(0, -180), Vector2(1, 0), 8.0); g.reset(f, "b737", false); var u := -500.0
-	var us := 0
+	var us := 0; var ruler := 0; var sum := 0.0          # ruler: a fixed piece of work timed in between, so that a hot or busy computer slows both
 	for step in 7200:
 		u += 8.0 * DT; put(f, Map.BIG, Vector2(u, -180), Vector2(1, 0), 8.0)
 		var a := Time.get_ticks_usec(); g.step(DT, f); us += Time.get_ticks_usec() - a
-	ok(us / 7200.0 < 150.0, "a step costs %.3f ms on average" % (us / 7200.0 / 1000.0))
+		if step % 8 == 0: a = Time.get_ticks_usec(); for k in 1000: sum += sqrt(k)
+		if step % 8 == 0: ruler += Time.get_ticks_usec() - a
+	print("       a step takes %.3f ms, the ruler %.3f ms" % [us / 7200.0 / 1000.0, ruler / 900.0 / 1000.0])
+	ok(us / 7200.0 < ruler / 900.0 * 1.8 and sum > 0.0, "a step costs %.2f times the ruler" % (us / 8.0 / ruler))
 
 ## Another jet taxies past while we are pushed back at Verdant Bay. It comes from farther or nearer, so one of them arrives just then.
 func _traffic():
