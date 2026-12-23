@@ -286,3 +286,17 @@ How: every emergency, race and shared flight photographed (25 pictures); the esc
 | # | What was wrong | Fixed |
 |---|---|---|
 | 58 | The engine screen said ALL NORMAL while an engine was burning, while the flaps were stuck, and after birds had halved the power of a single engine. With the electricity gone and both engines running it said NO ENGINE POWER | It says ENGINE 2 ON FIRE (in red, with FIRE at that engine), FLAPS JAMMED, LOW ENGINE POWER and NO ELECTRICITY. The mode test reads the screen in every emergency |
+
+Checked and fine: five races, seven emergencies and five shared flights from start to picture; the ice island; parked planes look like the real ones; the spray; the 737 and 747 cabins (1.1 million lines of sight each way, none gets out); three flights in a row that landed by themselves, with memory flat at 237 MB.
+
+## Round 24
+
+How: 48 pictures of planes, airports, the city, the carrier and the ice from set places, by day and at night; ten night scenes with and without the landing light; three mid-air collisions; all 25 plane and livery pairs from seven sides (175 pictures); starting on the water at every island; the marks on every round dial against the numbers; the sky from morning to night, and in and above clouds; and the other four cabins looked through for holes.
+
+Nothing new found.
+
+## Where it ended
+
+21 problems over eight rounds (38 to 58), three of them in the tests and not in the game. All fixes are in 1.15.1. Three new checks stay behind and run before every release or by hand: `test_loose` (nothing hangs in the air), `test_flicker` (nothing lies in the same place as something else) and `--kinds` (nothing is drawn in flight that the menu has not prepared).
+
+Still known, and why it stays: for about half a minute after the start the menu stops now and then for up to 1.2 seconds while it prepares the graphics, because the driver of this Mac cannot split up a single program; whoever presses Fly at once meets some of these stops in the air instead.
