@@ -20,6 +20,8 @@ func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, style := P
 	for p in [a, b, d, e]:
 		v.append(xf * p); n.append(nn); c.append(col); uv2.append(Vector2(style + 8 * id, seed_))
 	var w := a.distance_to(b); var h := a.distance_to(e)
+	var o := Buildings.of(id)
+	if o: o.q.append(v[k]); o.q.append(v[k + 1]); o.q.append(v[k + 2]); o.q.append(v[k + 3]); o.qc.append(col); o.qs.append(style)
 	uv.append_array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)])
 	ix.append_array([k, k + 2, k + 1, k, k + 3, k + 2])
 
