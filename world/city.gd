@@ -47,18 +47,20 @@ static func _kind(gx: int, gz: int) -> int:
 	if key == Vector2i(-4, 9): return SQUARE          # in front of the station
 	if e > 1.05 + 0.22 * sin(gx * 1.9 + gz * 0.7):          # outside: suburbs thinning out, then fields
 		var m: Dictionary = Map.ISLANDS[Map.BIG]; var p: Vector2 = m.center + m.town + c
+		var low := 1e9; var high := -1e9
 		for q in [Vector2.ZERO, Vector2(52, 33), Vector2(-52, -33), Vector2(52, -33), Vector2(-52, 33)]:
-			var g := Map.height(p.x + q.x, p.y + q.y)
-			if g < 6.0 or absf(g - m.elev) > 9.0: return NONE
-		if e < 1.45 and h < 0.34: return HOUSES
-		return FIELD if e < 2.0 + h2 * 0.9 else NONE
+			var g := Map.height(p.x + q.x, p.y + q.y); low = minf(low, g); high = maxf(high, g)
+		if low < 4.0 or high - low > 9.0 or m.elev + 120.0 < high: return NONE
+		if e < 1.40 and h < 0.22: return HOUSES
+		return FIELD if e < 2.2 + h2 * 1.2 else NONE
 	var d := c.length() * (0.90 + 0.2 * h)
 	if gx >= -10 and gx <= -5 and gz >= 1 and gz <= 8: return OLD
 	if d < 520.0: return CENTRE
 	if d < 800.0: return OFFICES if h2 < 0.72 else FLATS
 	if d < 1080.0: return OFFICES if h2 < 0.42 else FLATS if h2 < 0.9 else PARK
 	if e < 0.75 and h2 < 0.35: return FLATS
-	return PARK if h2 > 0.96 else HOUSES
+	if e > 0.85 and h2 > 0.82: return FIELD          # the edge frays into the country
+	return PARK if h2 > 0.74 and h2 < 0.80 else HOUSES
 static func _streets(k: int) -> bool: return k != NONE and k != FIELD and k != RAIL
 ## On which sides of a block a street runs: 1 west, 2 east, 4 north, 8 south.
 static func streets(gx: int, gz: int) -> int:
@@ -210,7 +212,7 @@ func _offices(q: Rect2, d: float):
 			var hh := roundf(h * rng.randf_range(0.5, 1.35) / 3.4) * 3.4; hh = clampf(minf(hh, _limit(Rect2(c - Vector2(w, dd) * 0.5, Vector2(w, dd)))), 6.8, 80.0)
 			if _at(c, w, dd):
 				var col: Color = WALL[rng.randi() % 6] if rng.randf() < 0.65 else TOWER[rng.randi() % 6]
-				b.begin("office", Vector3(w, hh, dd)); b.box(Vector3(0, hh * 0.5 - 0.5, 0), Vector3(w, hh + 1.0, dd), col, MeshBuilder.OFFICE, [Color(0.3, 0.3, 0.31), Color(0.46, 0.43, 0.37), Color(0.42, 0.18, 0.11)][rng.randi() % 3])
+				b.begin("office", Vector3(w, hh, dd)); b.box(Vector3(0, hh * 0.5 - 0.5, 0), Vector3(w, hh + 1.0, dd), col, MeshBuilder.OFFICE, [Color(0.3, 0.3, 0.31), Color(0.44, 0.42, 0.37), Color(0.32, 0.16, 0.12)][rng.randi() % 3])
 				_shopfront(w, dd)
 				if rng.randf() < 0.7: b.box(Vector3(rng.randf_range(-4, 4), hh + 1.2, rng.randf_range(-6, 6)), Vector3(6, 2.4, 5), Color(0.55, 0.55, 0.54))
 				_solid(w, hh, dd)
@@ -311,16 +313,16 @@ func _works(gx: int, gz: int, q: Rect2):
 			for k in 8: var p := o + mid + Vector2(14 + (k % 4) * 8.0, 6 + (k / 4) * 9.0); b.xf = Transform3D(Basis.IDENTITY, Vector3(p.x, Map.height(p.x, p.y), p.y)); if Map.road(p.x, p.y) > 18.0: b.box(Vector3(0, 1.3, 0), Vector3(6.0, 2.6, 2.5), AWNING[k % 4].darkened(0.2), MeshBuilder.METAL)
 func _shed(c: Vector2, w: float, d: float, h: float, look: int):
 	if not _at(c, w, d): return
-	var col: Color = [Color(0.52, 0.54, 0.56), Color(0.40, 0.48, 0.58), Color(0.62, 0.52, 0.38)][look]; b.begin("hall", Vector3(w, h + 4.0, d))
+	var col: Color = [Color(0.40, 0.42, 0.44), Color(0.26, 0.34, 0.46), Color(0.52, 0.40, 0.28)][look]; b.begin("hall", Vector3(w, h + 4.0, d))
 	b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), col, MeshBuilder.METAL, Color(0.40, 0.42, 0.45))
 	if look == 2:          # a saw-tooth roof
 		for k in 4: b.gable(Vector3(-w * 0.375 + k * w * 0.25, h + 0.2, 0), Vector3(w * 0.25, 0.4, d), 3.2, col, Color(0.30, 0.33, 0.37), MeshBuilder.METAL)
-	else: b.arch(Vector3(0, 0, 0), w, d, h, 3.6, 8, col.lightened(0.12))
+	else: b.arch(Vector3(0, 0, 0), w, d, h, 3.6, 8, [Color(0.34, 0.35, 0.37), Color(0.38, 0.14, 0.09), Color(0.30, 0.34, 0.30)][look])
 	b.quad(Vector3(-5, 0, d * 0.5 + 0.08), Vector3(5, 0, d * 0.5 + 0.08), Vector3(5, 5.0, d * 0.5 + 0.08), Vector3(-5, 5.0, d * 0.5 + 0.08), Color(0.24, 0.26, 0.29), MeshBuilder.DOOR)
 	_solid(w, h + 2.5, d)
 func _tank(c: Vector2, r: float, h: float):
 	if not _at(c, r * 2.0, r * 2.0): return
-	b.begin("tank", Vector3(r * 2.0, h + 1.5, r * 2.0)); b.cyl(Vector3(0, -0.5, 0), r, r, h + 0.5, 14, Color(0.76, 0.76, 0.73), MeshBuilder.METAL, false); b.cyl(Vector3(0, h, 0), r, 0.5, 1.6, 14, Color(0.60, 0.60, 0.58)); _solid(r * 1.8, h + 1.0, r * 1.8)
+	b.begin("tank", Vector3(r * 2.0, h + 1.5, r * 2.0)); b.cyl(Vector3(0, -0.5, 0), r, r, h + 0.5, 14, Color(0.56, 0.55, 0.50), MeshBuilder.METAL, false); b.cyl(Vector3(0, h, 0), r, 0.5, 1.6, 14, Color(0.40, 0.40, 0.40)); _solid(r * 1.8, h + 1.0, r * 1.8)
 func _chimney(c: Vector2, h: float):
 	if not _at(c, 8.0, 8.0): return
 	h = minf(h, _limit(Rect2(c - Vector2(4, 4), Vector2(8, 8)))); b.begin("mast", Vector3(8, h, 8))
@@ -375,7 +377,9 @@ func _cathedral(r: Rect2):
 	var c := r.get_center(); var col := Color(0.70, 0.60, 0.46); var roof := Color(0.40, 0.14, 0.08)
 	if _at(c, 82, 44):
 		b.begin("hall", Vector3(82, 70, 44))
-		b.gable(Vector3(6, 11.5, 0), Vector3(62, 24, 22), 13.0, col, roof); b.box(Vector3(14, 11.5, 0), Vector3(18, 24, 44), col, MeshBuilder.HOUSE, roof)
+		b.gable(Vector3(6, 11.5, 0), Vector3(62, 24, 22), 13.0, col, roof, MeshBuilder.PLAIN); b.box(Vector3(14, 11.5, 0), Vector3(18, 24, 44), col, MeshBuilder.PLAIN, roof)
+		for k in 6:
+			for s: float in [-1.0, 1.0]: b.box(Vector3([-22.0, -13.0, -4.0, 27.0, 31.5, 36.0][k], 11, s * 11.06), Vector3(3.0, 11.0, 0.1), Color(0.16, 0.22, 0.34), MeshBuilder.GLASS)
 		for s: float in [-1.0, 1.0]:
 			b.box(Vector3(14, 24.5, s * 22.0), Vector3(12, 3, 0.4), roof)
 			b.box(Vector3(-31, 22, s * 9.0), Vector3(12, 46, 12), col.lightened(0.06), MeshBuilder.HOUSE); b.cyl(Vector3(-31, 45, s * 9.0), 8.6, 0.15, 25.0, 4, Color(0.14, 0.36, 0.30), MeshBuilder.PLAIN, false)
@@ -411,10 +415,10 @@ func _museum(r: Rect2):
 ## The stadium: the stands round the pitch (painted), and four floodlight masts.
 func _stadium(r: Rect2):
 	var c := r.get_center()
-	if not _at(c, 196, 128): return
-	b.begin("hall", Vector3(196, 22, 128)); var seats := [Color(0.62, 0.08, 0.06), Color(0.08, 0.22, 0.55), Color(0.82, 0.80, 0.76)]; var concrete := Color(0.66, 0.65, 0.62); var n := 28
+	if not _at(c, 264, 174): return
+	b.begin("hall", Vector3(264, 30, 174)); var seats := [Color(0.62, 0.08, 0.06), Color(0.08, 0.22, 0.55), Color(0.82, 0.80, 0.76)]; var concrete := Color(0.66, 0.65, 0.62); var n := 28
 	var ring := func(k: int, rad: float, y: float) -> Vector3:
-		var a := TAU * (k % n) / n; return Vector3(cos(a) * rad + (34.0 if cos(a) >= 0.0 else -34.0) * minf(absf(cos(a)) * 4.0, 1.0), y, sin(a) * rad)
+		var a := TAU * (k % n) / n; return Vector3(cos(a) * rad * 1.35 + (43.0 if cos(a) >= 0.0 else -43.0) * minf(absf(cos(a)) * 4.0, 1.0), y * 1.35, sin(a) * rad * 1.35)
 	for k in n:
 		var i0: Vector3 = ring.call(k, 45.0, 1.5); var i1: Vector3 = ring.call(k + 1, 45.0, 1.5); var m0: Vector3 = ring.call(k, 62.0, 16.0); var m1: Vector3 = ring.call(k + 1, 62.0, 16.0); var f0: Vector3 = ring.call(k, 45.0, -0.5); var f1: Vector3 = ring.call(k + 1, 45.0, -0.5)
 		var g0: Vector3 = ring.call(k, 63.0, -0.5); var g1: Vector3 = ring.call(k + 1, 63.0, -0.5); var t0: Vector3 = ring.call(k, 63.0, 17.0); var t1: Vector3 = ring.call(k + 1, 63.0, 17.0)
@@ -426,15 +430,15 @@ func _stadium(r: Rect2):
 		b.quad(u1, u0, v0, v1, Color(0.86, 0.87, 0.88), MeshBuilder.ROOF); b.quad(u0, u1, v1, v0, Color(0.45, 0.46, 0.48))
 		if k % 2 == 0: b.cyl((t0 + m0) * 0.5 - Vector3(0, 1, 0), 0.5, 0.4, 5.0, 4, concrete)
 		var mid: Vector3 = (i0 + i1 + m0 + m1) * 0.25; var along := m1 - m0; var yaw := atan2(-along.z, along.x)
-		Map.add_box(b.xf * Transform3D(Basis(Vector3.UP, yaw), Vector3(mid.x, 9.0, mid.z) * Vector3(1.02, 1.0, 1.02)), Vector3(along.length() * 0.5 + 0.5, 10.0, 9.0), b.id)
+		Map.add_box(b.xf * Transform3D(Basis(Vector3.UP, yaw), Vector3(mid.x, 12.0, mid.z) * Vector3(1.02, 1.0, 1.02)), Vector3(along.length() * 0.5 + 0.5, 13.0, 12.0), b.id)
 	b.done()
 	for s: float in [-1.0, 1.0]:
 		for t: float in [-1.0, 1.0]:
-			var p := c + Vector2(s * 112.0, t * 80.0)
+			var p := c + Vector2(s * 142.0, t * 112.0)
 			if _at(p, 5, 5):
 				b.begin("mast", Vector3(4, 46, 4)); b.cyl(Vector3(0, -0.5, 0), 1.1, 0.6, 43.0, 6, Color(0.55, 0.57, 0.60)); b.box(Vector3(0, 44.0, 0), Vector3(7, 4, 1.2), Color(0.85, 0.86, 0.80), MeshBuilder.METAL); _solid(2.4, 45, 2.4)
 				lamps.append([b.xf.origin + Vector3(-s * 2.0, 44.0, -t * 2.0), Color(0.92, 0.95, 1.0), 2.4])
-	for k in 40: _car(c + Vector2(-100 + (k % 20) * 10.0, (k / 20) * 2.0 * 132.0 - 132.0), PI / 2)
+	for k in 60: _car(c + Vector2(-120 + (k % 30) * 8.0, (k / 30) * 2.0 * 142.0 - 142.0), PI / 2)
 ## The hospital: white wings in the shape of an H, a red cross, and a helipad with its H on the roof.
 func _hospital(r: Rect2):
 	var c := r.get_center(); var white := Color(0.92, 0.92, 0.88)
@@ -502,6 +506,7 @@ func _avenue_trees():
 	for gx in range(LOW.x + 1, LOW.x + PW):
 		for gz in range(LOW.y + 1, LOW.y + PH):
 			var f := streets(gx, gz)
+			if f & 5 and kind(gx, gz) != FIELD: _lamp(Vector2(gx * BX + 4.6, gz * BZ + 4.6), 7.0, Color(1.0, 0.72, 0.36), 0.3)
 			if f & 1 and line_x(gx) and gx != 0:
 				for k in 3:
 					for s in [-9.0, 9.0]: _tree(Vector2(gx * BX + s, gz * BZ + 14.0 + k * 19.0), 0, 7.5)
@@ -518,6 +523,7 @@ func _picture(parent: Node3D, i: int):
 		for x in PW:
 			var gx := x + LOW.x; var gz := y + LOW.y; var k := (y * PW + x) * 4
 			data[k] = kind(gx, gz); data[k + 1] = streets(gx, gz); data[k + 2] = int(hash01(gx, gz, 5) * 255.0); data[k + 3] = 255
+			if big_place(gx, gz) == "park": data[k + 2] = 0 if Vector2i(gx, gz) in [Vector2i(5, 6), Vector2i(6, 6)] else 255
 	var r: Array = BIG_PLACES.stadium
 	Town.paint(parent, i, {plan = ImageTexture.create_from_image(Image.create_from_data(PW, PH, false, Image.FORMAT_RGBA8, data)), arena = Vector2((r[0] + r[2] + 1) * BX, (r[1] + r[3] + 1) * BZ) * 0.5})
 

@@ -122,11 +122,11 @@ void fragment() {
 		vec4 pl = texelFetch(plan, cell_, 0); int k = int(pl.r * 255.0 + 0.5);
 		if (k > 0) {
 			vec2 lp = tp - blk * BLK; vec2 q = lp - BLK * 0.5; float f = max(tfw.x, tfw.y); float fine = clamp(0.7 / f, 0.0, 1.0); float var_ = pl.b; vec3 b_;
-			vec3 paving = vec3(0.27, 0.265, 0.25) * dt.a; vec3 green = vec3(0.095, 0.15, 0.048) * mix(0.75, 1.25, nm.g) * dt.r;
+			vec3 paving = vec3(0.20, 0.195, 0.185) * dt.a; vec3 green = vec3(0.095, 0.15, 0.048) * mix(0.75, 1.25, nm.g) * dt.r;
 			if (k == 1) {          // the business centre: pale paving in large slabs
-				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.34, 0.33, 0.31) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
+				vec2 j = abs(fract(lp / 6.5) - 0.5); b_ = vec3(0.26, 0.25, 0.235) * dt.a * (1.0 - 0.22 * step(0.46, max(j.x, j.y)) * fine);
 				b_ = mix(b_, green, bx(q, vec2(0.0), vec2(3.5, 14.0), tfw) * step(0.5, var_));
-			} else if (k == 2) b_ = vec3(0.30, 0.215, 0.15) * mix(0.75, 1.2, d1.g) * mix(0.9, 1.1, nm.r);          // old town cobbles
+			} else if (k == 2) b_ = vec3(0.225, 0.19, 0.155) * mix(0.75, 1.2, d1.g) * mix(0.9, 1.1, nm.r);          // old town cobbles
 			else if (k == 3) {          // flats round a courtyard with a path across
 				float yard = bx(q, vec2(0.0), vec2(30.0, 14.0), tfw); b_ = mix(paving, green, yard);
 				b_ = mix(b_, vec3(0.34, 0.30, 0.23), max(bx(q, vec2(0.0), vec2(30.0, 1.2), tfw), bx(q, vec2(0.0), vec2(1.2, 14.0), tfw)));
@@ -140,7 +140,7 @@ void fragment() {
 				b_ = mix(b_, vec3(0.30, 0.20, 0.14), cov(2.0 - abs(px_ - 7.5), tfw.x) * cov(2.0 - abs(abs(lp.y - 33.0) - 9.0), tfw.y) * step(h_, 0.45));
 			} else if (k == 6) {          // industry: concrete yards in the dirt
 				vec2 slab = floor(tp / vec2(34.0, 22.0)); float h_ = fract(sin(dot(slab, vec2(41.3, 289.1))) * 43758.5);
-				b_ = mix(vec3(0.21, 0.16, 0.11), vec3(0.28, 0.275, 0.26), smoothstep(0.35, 0.65, mix(h_, ns.g, 0.55))) * mix(0.8, 1.15, nm.r) * dt.a;
+				b_ = mix(vec3(0.17, 0.13, 0.09), vec3(0.21, 0.205, 0.195), smoothstep(0.35, 0.65, mix(h_, ns.g, 0.55))) * mix(0.8, 1.15, nm.r) * dt.a;
 			} else if (k == 7) {          // car park
 				b_ = vec3(0.115, 0.115, 0.12) * dt.a; float row = step(4.0, mod(lp.y, 16.0)) * step(mod(lp.y, 16.0), 9.0);
 				b_ = mix(b_, vec3(0.55), step(fract(lp.x / 2.8), 0.08) * row * fine);
@@ -149,7 +149,7 @@ void fragment() {
 				float path_ = abs(q.y - 17.0 * sin(tp.x * 0.030)); path_ = min(path_, abs(q.x - 24.0 * sin(tp.y * 0.024))); b_ = mix(b_, vec3(0.40, 0.33, 0.22), cov(1.8 - path_, f));
 				float pond = (length(q / vec2(34.0, 19.0)) - 1.0) * 19.0; if (var_ < 0.3) { b_ = mix(b_, vec3(0.36, 0.33, 0.24), cov(3.0 - pond, f)); b_ = mix(b_, vec3(0.018, 0.085, 0.12), cov(-pond, f)); }
 			} else if (k == 9 || k == 13) {          // a sports ground, or the stadium's pitch and running track
-				vec2 s_ = k == 13 ? tp - arena : q; float sc = k == 13 ? 1.55 : 1.0; vec2 pitch = vec2(34.0, 21.0) * sc;
+				vec2 s_ = k == 13 ? tp - arena : q - vec2(0.0, 8.0); float sc = k == 13 ? 2.0 : 0.62; vec2 pitch = vec2(34.0, 21.0) * sc;
 				float track = length(vec2(max(abs(s_.x) - 22.0 * sc, 0.0), s_.y)) - 26.0 * sc;
 				b_ = k == 13 ? paving : green;
 				b_ = mix(b_, vec3(0.38, 0.09, 0.05), cov(5.0 * sc - track, f));
@@ -182,7 +182,7 @@ void fragment() {
 			if (fl != 0) {
 				float walk = max(cov(hx + (hx > 5.0 ? 3.5 : 2.2) - ex, tfw.x), cov(hz + (hz > 5.0 ? 3.5 : 2.2) - ez, tfw.y));
 				float road = max(cov(hx - ex, tfw.x), cov(hz - ez, tfw.y));
-				c = mix(c, vec3(0.30, 0.29, 0.28) * dt.a, walk);
+				c = mix(c, vec3(0.22, 0.215, 0.21) * dt.a, walk);
 				c = mix(c, vec3(0.105, 0.105, 0.115) * dt.a, road);
 				float mx = 0.0;
 				if (hx > 5.0 && ez > hz + 4.0) mx = max(cov(0.2 - abs(ex - 0.3), tfw.x), cov(0.15 - abs(ex - 3.6), tfw.x) * step(fract(tp.y / 9.0), 0.4));
@@ -192,7 +192,7 @@ void fragment() {
 					if (hz > 5.0) mx = max(mx, step(hx + 0.6, ex) * step(ex, hx + 3.6) * step(ez, hz - 0.4) * step(fract(ez / 1.5), 0.5));
 				}
 				c = mix(c, vec3(0.62, 0.61, 0.55), mx * clamp(0.3 / f, 0.0, 1.0));
-				emi += vec3(1.0, 0.6, 0.25) * night * (max(hx, hz) > 5.0 ? 0.14 : 0.08) * exp(-min(ex, ez) / 8.0);
+				emi += vec3(1.0, 0.6, 0.25) * night * (max(hx, hz) > 5.0 ? 0.55 : 0.32) * exp(-min(ex, ez) / 9.0);
 			}
 			if (k == 1 || k == 10) emi += vec3(1.0, 0.8, 0.55) * night * 0.045;
 			n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.6));

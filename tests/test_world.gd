@@ -5,7 +5,7 @@ func ok(c: bool, what: String):
 	print("  ", "PASS " if c else "FAIL ", what); if not c: bad += 1
 func _ready():
 	var a := OS.get_cmdline_user_args()
-	for t in ["clock", "places", "air", "island", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
+	for t in ["clock", "places", "air", "island", "towns", "trees", "lightning", "skins", "gear", "traffic", "collide", "replay", "weather", "tornado", "wreckage", "missions"]:
 		if (a.is_empty() or t in a or a[0] == "") and has_method("_" + t): print(t.capitalize()); await call("_" + t)
 	print("FAILED %d" % bad if bad else "ALL PASSED"); get_tree().quit(1 if bad else 0)
 
@@ -105,6 +105,64 @@ func _gear():
 				if down_ and not up_: out.append("(%.1f, %.1f, %.1f)" % [c.x, c.y, c.z])      # the plane only under it: the wheel stands out of the top
 		ok(out.is_empty(), "%s: the folded gear does not come out of the top of the plane%s" % [Specs.ALL[id].title, "" if out.is_empty() else ", but wheels do at " + ", ".join(out)]); body.free()
 
+
+## Every town is a place that works: a road to its airport, buildings beside its streets and not on them or in each other, on the ground.
+func _towns():
+	Buildings.forget(); Map.grid.clear(); var world = load("res://tests/stub.gd").new(); add_child(world); var paint := ShaderMaterial.new(); paint.shader = load("res://world/building.gdshader")
+	for i in Map.LINES:
+		if i == Map.BIG: City.new().setup(world, i, paint)
+		else: Town.build(world, i, paint)
+	for i in Map.LINES:
+		var m: Dictionary = Map.ISLANDS[i]; var town: Vector2 = m.town; var seen := []; var todo := []
+		for r in Map.ROADS[i]:          # walk the roads from the town until one comes to the car park behind the terminal
+			for e in [Vector2(r[0], r[1]), Vector2(r[2], r[3])]:
+				if ((e - town) / (m.town_half as Vector2)).length() < 1.3: todo.append(e)
+		var parks := [-620.0, 0.0, 620.0] if i == Map.BIG else [0.0]; var v := -1010.0 if i == Map.BIG else -600.0; var half := Vector2(63, 115) if i == Map.BIG else Vector2(95, 31)
+		var nearest := 1e9
+		while todo.size():
+			var p: Vector2 = todo.pop_back()
+			if p in seen: continue
+			seen.append(p)
+			for r in Map.ROADS[i]:
+				var a := Vector2(r[0], r[1]); var z := Vector2(r[2], r[3])
+				if Geometry2D.get_closest_point_to_segment(p, a, z).distance_to(p) > 30.0: continue
+				todo.append_array([a, z])
+				for k in int(a.distance_to(z) / 10.0) + 2:
+					var w: Vector2 = a.move_toward(z, k * 10.0) + m.center; var l := Map.to_local(i, w.x, w.y)
+					for u in parks: nearest = minf(nearest, Vector2(maxf(absf(l.x - u) - half.x, 0.0), maxf(absf(l.y - v) - half.y, 0.0)).length())
+		ok(nearest < 80.0, "%s: a road goes from the town to the airport's car park (ends %.0f m from it)" % [m.name, nearest])
+		var from: int = Town.ranges[i][0]; var to: int = Town.ranges[i][1]; var road := 0; var wet := 0; var paved := 0; var air := 0; var deep := 0; var bare := 0; var inside := 0; var cells := {}; var where := []
+		for id in range(from, to):
+			var o := Buildings.of(id); var x := Vector2(o.xf.basis.x.x, o.xf.basis.x.z).normalized(); var at := Vector2(o.xf.origin.x, o.xf.origin.z); var me := [at, x, Vector2(-x.y, x.x), o.size.x * 0.5 - 0.15, o.size.z * 0.5 - 0.15]
+			bare += int(o.boxes.is_empty())
+			for k in [1, 2, 3, 4, 0]:
+				var q: Vector2 = at + (me[1] as Vector2) * me[3] * [0, 1, -1, 1, -1][k] + (me[2] as Vector2) * me[4] * [0, 1, 1, -1, -1][k]; var g := Map.height(q.x, q.y)
+				var on := Map.verge(q.x, q.y) < 0.0
+				if i == Map.BIG:
+					var tp: Vector2 = q - m.center - town; var gx := floori(tp.x / City.BX); var gz := floori(tp.y / City.BZ); var f := City.streets(gx, gz)
+					for side in 4:
+						if not f & (1 << side): continue
+						var line: int = gx + int(side == 1) if side < 2 else gz + int(side == 3)
+						var far: float = absf(tp.x - line * City.BX) if side < 2 else absf(tp.y - line * City.BZ)
+						on = on or far < (7.0 if (City.line_x(line) if side < 2 else City.line_z(line)) else 3.2)
+				else: on = on or Town.lane_dist(i, q - m.center) < Town.LANE
+				road += int(on); wet += int(g < 0.2); paved += int(Map.on_pavement(q.x, q.y))
+				if k != 0: air += int(o.xf.origin.y > g + 0.3); deep += int(o.xf.origin.y < g - 6.0)
+				if (on or g < 0.2) and where.size() < 3: where.append("%s at %s" % [o.kind, Vector2i(q - m.center - (town if i == Map.BIG else Vector2.ZERO))])
+			var c := Vector2i(floori(at.x / 150.0), floori(at.y / 150.0))
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					for other in cells.get(c + Vector2i(dx, dy), []):
+						if Town.overlap(me, other):
+							inside += 1
+							if where.size() < 3: where.append("two at %s" % Vector2i(at - m.center - (town if i == Map.BIG else Vector2.ZERO)))
+			cells.get_or_add(c, []).append(me)
+		var least: int = [70, 35, 20, 30, 2000][i]
+		ok(to - from >= least, "%s: %d buildings (at least %d)" % [m.name, to - from, least])
+		ok(road == 0 and wet == 0 and paved == 0, "%s: %d corners on a road, %d in the sea, %d on a runway or taxiway %s" % [m.name, road, wet, paved, where])
+		ok(air == 0 and deep == 0, "%s: %d corners in the air, %d buried deeper than 6 m" % [m.name, air, deep])
+		ok(inside == 0 and bare == 0, "%s: %d pairs of buildings inside each other, %d without a hit box %s" % [m.name, inside, bare, where])
+	world.free(); Map.grid.clear(); Buildings.forget()
 
 ## The big airport has to be flat and paved, and nothing may stand in the way.
 func _island():

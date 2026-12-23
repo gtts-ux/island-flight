@@ -11,19 +11,19 @@ const PAINT := [Color(0.5, 0.5, 0.5), Color(0.05, 0.05, 0.06), Color(0.35, 0.04,
 # rows: the roads of Map.ROADS that have houses along them, and how far from the town's middle they go on.
 const PLAN := [
 	{lanes = [[[-2420, 230], [-2440, 90], [-2330, 40], [-2190, 70], [-2180, 195]], [[-2190, 70], [-2040, 30], [-1920, 72]], [[-2440, 250], [-2420, 340], [-2305, 370], [-2160, 345], [-2080, 180]], [[-2530, 290], [-2545, 150], [-2440, 100]]],
-		squares = [[-2320, 175, 46, 30]], yards = [], reach = 430.0, span = 900.0},
-	{lanes = [[[-200, 4295], [-60, 4225], [110, 4250], [160, 4350]], [[-150, 4350], [30, 4340], [160, 4350]], [[-265, 4380], [-200, 4470], [-60, 4480]], [[-240, 4260], [-330, 4330], [-370, 4440], [-265, 4560]], [[-480, 5088], [-485, 5142]], [[-485, 5096], [-600, 5100], [-650, 5120]], [[-485, 5096], [-370, 5120], [-335, 5180]]],
-		squares = [[-175, 4305, 30, 24], [-485, 5140, 60, 14]], yards = [[-590, 5130, 46, 14]], reach = 330.0, span = 1100.0},
+		squares = [[-2320, 175, 46, 30]], yards = [], most = 90, reach = 430.0, span = 900.0},
+	{lanes = [[[-200, 4295], [-70, 4245], [50, 4290]], [[-150, 4350], [-10, 4345], [80, 4380]], [[-230, 4405], [-160, 4465], [-60, 4470]], [[-480, 5088], [-485, 5142]], [[-485, 5096], [-600, 5100], [-650, 5120]], [[-485, 5096], [-370, 5120], [-335, 5180]]],
+		squares = [[-175, 4305, 30, 24], [-485, 5140, 60, 14]], yards = [[-590, 5130, 46, 14]], most = 34, reach = 260.0, span = 1250.0, at = [-300, 4700]},
 	{lanes = [[[1637, -440], [1635, -478]], [[1650, -40], [1790, -60], [1860, -150]], [[1625, -200], [1480, -230], [1420, -310]], [[1640, -380], [1770, -350]], [[1640, -380], [1520, -440]]],
-		squares = [[1700, -95, 34, 24]], yards = [[1640, -470, 90, 24]], reach = 300.0, span = 900.0},
+		squares = [[1700, -95, 34, 24]], yards = [[1640, -462, 36, 14]], most = 18, reach = 270.0, span = 900.0},
 	{lanes = [[[-1450, 2450], [-1560, 2480], [-1640, 2400]], [[-1450, 2450], [-1420, 2590], [-1500, 2690]], [[-1450, 2450], [-1330, 2500], [-1250, 2470]], [[-1425, 2360], [-1530, 2300], [-1660, 2320]]],
-		squares = [[-1400, 2420, 30, 26]], yards = [[-1270, 2540, 44, 30]], reach = 320.0, span = 900.0},
+		squares = [[-1400, 2420, 30, 26]], yards = [[-1270, 2540, 44, 30]], most = 30, reach = 270.0, span = 900.0},
 ]
 static var ranges := {}              # island -> [the first of its buildings' numbers, one past the last] (Buildings), for the tests
 
 var i := 0; var rng := RandomNumberGenerator.new(); var b := MeshBuilder.new(); var at := Vector2.ZERO; var parent: Node3D; var bmat: Material
 var taken := []                      # [middle, along, across, half along, half across] of every footprint, so nothing stands inside anything else
-var trees := []; var parked := []; var lamps := []; var spec: Dictionary
+var trees := []; var parked := []; var lamps := []; var spec: Dictionary; var homes := 0
 
 static func build(world: Node3D, island: int, mat: Material):
 	if island >= PLAN.size(): return
@@ -43,7 +43,7 @@ func _build():
 
 # ---- the ground
 func _ground():
-	var span: float = spec.span; var mid: Vector2 = Map.ISLANDS[i].town; var corner := mid - Vector2.ONE * span * 0.5; var c := span / GRAIN
+	var span: float = spec.span; var mid: Vector2 = Vector2(spec.at[0], spec.at[1]) if spec.has("at") else Map.ISLANDS[i].town; var corner := mid - Vector2.ONE * span * 0.5; var c := span / GRAIN
 	var data := PackedByteArray(); data.resize(GRAIN * GRAIN * 4)
 	# red: how near a side street is (255 on it, 0 from 20 m), green: paved square, blue: gravel yard, alpha: garden ground round the houses
 	var put := func(p: Vector2, ch: int, v: float):
@@ -135,9 +135,11 @@ func house(p: Vector2, ax: Vector2, w: float, d: float, floors: int, shop := fal
 ## A church: nave, tower with its cap (a spire or an onion), one building.
 func church(p: Vector2, ax: Vector2, wall: Color, roof: Color, onion := false):
 	var step := stand(p, ax, 36.0, 15.0); b.begin("hall", Vector3(36, step + 34, 15)); var y := base(36.0, 15.0, step)
-	b.gable(Vector3(4.5, y + 4.5, 0), Vector3(25, 9.0, 13), 6.0, wall, roof)
-	b.gable(Vector3(-11.0 + 27.0, y + 3.0, 0), Vector3(3.0, 6.0, 8), 3.0, wall, roof)
-	b.box(Vector3(-12, y + 9.0, 0), Vector3(8, 18.0, 8), wall, MeshBuilder.HOUSE, roof)
+	b.gable(Vector3(4.5, y + 4.5, 0), Vector3(25, 9.0, 13), 6.0, wall, roof, MeshBuilder.PLAIN)
+	for k in 5:
+		for s: float in [-1.0, 1.0]: b.box(Vector3(-4.0 + k * 4.4, y + 5.0, s * 6.56), Vector3(1.3, 4.6, 0.1), Color(0.16, 0.22, 0.34), MeshBuilder.GLASS)
+	b.gable(Vector3(16.0, y + 3.0, 0), Vector3(3.0, 6.0, 8), 3.0, wall, roof, MeshBuilder.PLAIN)
+	b.box(Vector3(-12, y + 9.0, 0), Vector3(8, 18.0, 8), wall, MeshBuilder.PLAIN, roof)
 	for s: float in [-1.0, 1.0]: b.box(Vector3(-12, y + 15.0, s * 4.05), Vector3(2.6, 2.6, 0.1), Color(0.85, 0.82, 0.65)); b.box(Vector3(-12 + s * 4.05, y + 15.0, 0), Vector3(0.1, 2.6, 2.6), Color(0.85, 0.82, 0.65))          # clock faces
 	b.box(Vector3(-16.05, y + 2.0, 0), Vector3(0.15, 4.0, 2.6), Color(0.14, 0.08, 0.05))
 	if onion:
@@ -176,22 +178,28 @@ func pier(a: Vector2, c: Vector2, wide: float):
 
 # ---- houses along the streets
 func _rows():
-	var mid: Vector2 = Map.ISLANDS[i].town; var reach: float = spec.reach; var ways := []
+	var mid: Vector2 = Map.ISLANDS[i].town; var reach: float = spec.reach; var ways := []; var places := []
 	for r in Map.ROADS[i]: ways.append([Vector2(r[0], r[1]), Vector2(r[2], r[3]), float(Map.wide(r))])
 	for l in spec.lanes:
 		for k in l.size() - 1: ways.append([Vector2(l[k][0], l[k][1]), Vector2(l[k + 1][0], l[k + 1][1]), LANE])
-	for way in ways:
+	for way in ways:          # every place a house could stand, on both sides of every street
 		var a: Vector2 = way[0]; var d: Vector2 = way[1] - a; var l := d.length(); d /= l; var n := Vector2(-d.y, d.x)
-		for side in [-1.0, 1.0]:
-			var s := 4.0
+		for side: float in [-1.0, 1.0]:
+			var s := 3.0
 			while s < l:
 				var w := rng.randf_range(8.0, 13.0); var dd := rng.randf_range(7.5, 9.5); var p: Vector2 = a + d * (s + w * 0.5) + n * side * (way[2] + 4.0 + dd * 0.5)
-				var far: float = p.distance_to(mid) / reach; var went := false
-				var core: bool = (p.distance_to(Vector2(spec.squares[0][0], spec.squares[0][1])) < 130.0 and i < 2) if not spec.squares.is_empty() else false
-				if far < 1.15 and rng.randf() < 1.25 - far and fits(p, d, w, dd):
-					house(p, d, w, dd, (2 if rng.randf() < 0.75 else 3) if core else (1 if rng.randf() < (0.85 if i == 2 else 0.45) else 2), core and rng.randf() < 0.65, -side); went = true
-					if i != 1 or rng.randf() < 0.5: _garden(p, n * side, dd)
-				s += w + (rng.randf_range(1.6, 3.0) if core else rng.randf_range(4.0, 12.0)) if went else 6.0
+				var far: float = p.distance_to(mid) / reach
+				if far < 1.0: places.append([far + rng.randf() * 0.35, p, d, w, dd, side, n])
+				s += w + rng.randf_range(1.5, 4.0)
+	places.sort_custom(func(x, y): return x[0] < y[0])          # the middle of town is built first, the edge is ragged
+	var square := Vector2(spec.squares[0][0], spec.squares[0][1])
+	for q in places:
+		if homes >= spec.most: return
+		var p: Vector2 = q[1]; var d: Vector2 = q[2]; var w: float = q[3]; var dd: float = q[4]; var side: float = q[5]
+		var core: bool = i < 2 and p.distance_to(square) < 120.0
+		if not fits(p, d, w, dd): continue
+		homes += 1; house(p, d, w, dd, (2 if rng.randf() < 0.75 else 3) if core else (1 if rng.randf() < (0.85 if i == 2 else 0.45) else 2), core and rng.randf() < 0.65, -side)
+		if i != 1 or rng.randf() < 0.5: _garden(p, (q[6] as Vector2) * side, dd)
 ## A tree or two behind the house, sometimes a car beside it.
 func _garden(p: Vector2, back: Vector2, d: float):
 	for k in 2:
@@ -241,10 +249,10 @@ func _harbour_a():
 	for q in [[-4488, 1520, 20.0, 11.0], [-4478, 1590, 18.0, 10.0], [-4462, 1628, 14.0, 9.0]]:
 		var p := Vector2(q[0], q[1])
 		if fits(p, Vector2(0, 1), q[2], q[3], 2.0): shed(p, Vector2(0, 1), q[2], q[3], 5.0, Color(0.20, 0.34, 0.42) if q[2] > 18 else Color(0.55, 0.44, 0.30), Color(0.28, 0.12, 0.08))
-	for q in [[-4440, 1530], [-4430, 1600], [-4405, 1550], [-4400, 1610]]:
+	for q in [[-4440, 1530], [-4430, 1600], [-4405, 1550], [-4400, 1610], [-4470, 1490], [-4420, 1495], [-4370, 1510], [-4460, 1665], [-4350, 1575]]:
 		var p := Vector2(q[0], q[1])
 		if fits(p, Vector2(1, 0.4).normalized(), 10, 8): house(p, Vector2(1, 0.4).normalized(), 10, 8, 2)
-	pier(Vector2(-4556, 1562), Vector2(-4650, 1562), 5.0); pier(Vector2(-4620, 1562), Vector2(-4620, 1614), 3.6); pier(Vector2(-4596, 1562), Vector2(-4596, 1520), 3.6)
+	pier(Vector2(-4520, 1562), Vector2(-4650, 1562), 5.0); pier(Vector2(-4620, 1562), Vector2(-4620, 1614), 3.6); pier(Vector2(-4596, 1562), Vector2(-4596, 1520), 3.6)
 	for k in 9: boat(Vector2(-4612.0 + (k % 3) * -13.0, 1540.0 + k * 10.0 + (14.0 if k > 4 else 0.0)), rng.randf_range(-0.3, 0.3), rng.randf_range(7, 12), [Color(0.7, 0.7, 0.68), Color(0.45, 0.06, 0.04), Color(0.05, 0.18, 0.40), Color(0.08, 0.30, 0.22)][k % 4])
 
 func _stonehaven():
@@ -254,7 +262,10 @@ func _stonehaven():
 	for q in [[-590, 5128, 20.0, 10.0], [-562, 5128, 16.0, 10.0], [-440, 5122, 18.0, 10.0]]:
 		var p := Vector2(q[0], q[1])
 		if fits(p, Vector2.RIGHT, q[2], q[3], 2.0): shed(p, Vector2.RIGHT, q[2], q[3], 4.6, Color(0.40, 0.38, 0.35), Color(0.20, 0.11, 0.09))
-	pier(Vector2(-500, 5158), Vector2(-500, 5240), 6.0); pier(Vector2(-500, 5232), Vector2(-556, 5232), 4.0); pier(Vector2(-500, 5200), Vector2(-462, 5200), 4.0)
+	for q in [[-545, 5078], [-515, 5070], [-455, 5075], [-425, 5092], [-395, 5082], [-545, 5045], [-450, 5040], [-615, 5082], [-365, 5104], [-650, 5095]]:
+		var p := Vector2(q[0], q[1]); var a := Vector2(1, rng.randf_range(-0.3, 0.3)).normalized()
+		if fits(p, a, 10, 8): house(p, a, 10, 8, 1 if rng.randf() < 0.5 else 2)
+	pier(Vector2(-500, 5142), Vector2(-500, 5240), 6.0); pier(Vector2(-500, 5232), Vector2(-556, 5232), 4.0); pier(Vector2(-500, 5200), Vector2(-462, 5200), 4.0)
 	for k in 10: boat(Vector2(-550.0 + (k % 5) * 12.0 + (40.0 if k > 4 else 0.0), 5200.0 + (k / 5) * 46.0 + rng.randf_range(-3, 3)), PI * 0.5 + rng.randf_range(-0.25, 0.25), rng.randf_range(7, 11), [Color(0.7, 0.7, 0.68), Color(0.45, 0.06, 0.04), Color(0.05, 0.18, 0.40), Color(0.60, 0.42, 0.08)][k % 4])
 	_lighthouse(Vector2(-322, 5222))
 	for k in 60: tree(Vector2(-150, 4350) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(110, 340), 1 if rng.randf() < 0.6 else 0)
