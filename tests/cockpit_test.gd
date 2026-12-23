@@ -1,5 +1,6 @@
 extends Node
 # -- --pit <dir>    pictures of both cockpits
+# -- --readme <dir> the cockpit pictures of the README
 # -- --clicks       uses every cockpit control with real mouse events and checks that it does something
 # -- --mouse        mouse flying, pointer and autopilot keys
 var main; var h; var bad := 0
@@ -15,6 +16,19 @@ func pics(dir: String):
 			if s[1] != "Midday": continue
 			for l in ([["ped", -0.75, -0.75], ["over", -0.75, 0.75], ["left", 1.2, -0.2], ["right", -1.0, -0.15]] if Specs.ALL[id].pit == "airliner" else [["left", 0.95, -0.85], ["right", -1.1, -0.95], ["up", 0.6, 0.45]]):
 				main.look = Vector2(l[1], l[2]); await wait(0.3); await h.snap("%s/p_%s_%s.jpg" % [dir, id, l[0]])
+## The pictures of the cockpits in the README: -- --readme <dir>
+func readme(dir: String):
+	var one := func(id: String, start: String, tod: String, look: Vector2, w: int, hh: int) -> Image:
+		await go(id, start, tod); main.hud.visible = false; Settings.d.hints = false; main.look = look; await wait(1.5); main.look = look; main.look_idle = 0.0; await wait(0.2)
+		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); var r := float(w) / hh; var s := Vector2i(im.get_size())
+		var cut := Vector2i(mini(s.x, int(s.y * r)), mini(s.y, int(s.x / r))); im = im.get_region(Rect2i((s - cut) / 2, cut)); im.resize(w, hh, Image.INTERPOLATE_LANCZOS); return im
+	for q in [["cockpit", "b737", "Air", "Midday", Vector2(-0.12, -0.30)], ["night", "b737", "Approach", "Night", Vector2(-0.12, -0.28)], ["wing", "beaver", "Air", "Midday", Vector2(1.75, -0.12)]]:
+		(await one.call(q[1], q[2], q[3], q[4], 1344, 840) as Image).save_jpg("%s/%s.jpg" % [dir, q[0]], 0.88)
+	var all := Image.create(1920, 1200, false, Image.FORMAT_RGB8); var ids: Array = Specs.ALL.keys()
+	for i in ids.size():
+		var im: Image = await one.call(ids[i], "Air", "Midday", Vector2(-0.30 if Specs.ALL[ids[i]].pit == "airliner" else 0.0, -0.42), 634, 294); im.convert(Image.FORMAT_RGB8)
+		all.blit_rect(im, Rect2i(0, 0, 634, 294), Vector2i(6 + (i % 3) * 640 - 3, 4 + (i / 3) * 300 - 1))
+	all.save_jpg(dir + "/cockpits.jpg", 0.88)
 ## Every cockpit all the way round (9 headings x 4 heights) on the runway, one contact sheet per plane, to find holes
 func ring(dir: String, only: String):
 	var yaws := [-2.95, -2.3, -1.6, -0.85, 0.0, 0.85, 1.6, 2.3, 2.95]; var pitches := [1.25, 0.6, 0.0, -0.75]
@@ -51,10 +65,11 @@ func aim(c) -> Vector2:
 	var p: Vector3 = grip(c); main.look = Vector2(atan2(-p.x, -p.z), clampf(atan2(p.y, Vector2(p.x, p.z).length()) + 0.12, -1.3, 1.3))
 	await get_tree().process_frame; await get_tree().process_frame
 	return main.cam.unproject_position(main.pit.global_transform * p)
-func clicks(only := ""):          # only: planes with commas, or nothing for all of them
+func clicks(only := "", names := ""):          # only: planes with commas, or nothing for all of them. names: controls, the same way
 	for id in (only.split(",") if only else Specs.ALL.keys()):
 		await go(id, "Air"); var pit = main.pit; var tri: TriangleMesh = pit.stat.mesh.generate_triangle_mesh(); print(Specs.ALL[id].title, ": ", pit.ctl.size(), " controls")
 		for c in pit.ctl:
+			if names and not c.name in names.split(","): continue
 			var ground: bool = c.name in ["Reverse thrust", "Drag parachute"]
 			if c.name == "Catapult launch": await go(id, "Runway", "Midday", true, false, Map.SHIP); main.f.throttle = 1.0; await wait(3.0)
 			else:

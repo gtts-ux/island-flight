@@ -12,11 +12,13 @@ A flight simulator for Mac, made with Godot 4.7.2. Twelve planes including Conco
 ![The Concorde cabin, with speed and height over the aisle](docs/concorde_cabin.jpg)
 ![The main menu](docs/menu.jpg)
 ![The 737 cockpit](docs/cockpit.jpg)
+![All twelve cockpits, each laid out like the real one](docs/cockpits.jpg)
+![Looking over your shoulder in the Beaver](docs/wing.jpg)
 ![The aircraft carrier](docs/carrier.jpg)
 ![The 747 at Coral Atoll](docs/747.jpg)
 ![The Blackbird](docs/blackbird.jpg)
 ![Walking through the 747](docs/cabin.jpg)
-![The front lights at night](docs/night.jpg)
+![Coming in at night](docs/night.jpg)
 ![Missions](docs/missions.jpg)
 ![Replay](docs/replay.jpg)
 
@@ -229,6 +231,7 @@ godot --path . -- --cost city      # what each part of the picture costs
 godot --path . -- --sweep            # every plane started everywhere in every way
 godot --path . -- --around /tmp      # every plane from twelve sides, gear up and down
 godot --path . -- --ring /tmp        # every cockpit all the way round, one picture per plane
+godot --path . -- --readme /tmp      # the cockpit pictures of this page
 godot --path . -- --back /tmp beaver # what you see of your own plane over the shoulder
 godot --path . res://tools/pit_view.tscn -- beaver /tmp/a.jpg rain front      # one cockpit in ten seconds, see docs/cockpits.md
 godot --path . -- --cabinholes       # looks out from every spot in the cabins: sky may only show through windows

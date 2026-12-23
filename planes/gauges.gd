@@ -2,7 +2,7 @@ class_name Gauges
 extends RefCounted
 # Round instruments that work. PitParts.gauge() puts one on a panel; what it shows is one of the names in _spec().
 # All of a cockpit's instruments are one mesh. Their faces are drawn once, and again only when the units change.
-var c: PitParts; var list := []; var faces := {}; var draws := []; var gm: ShaderMaterial; var shown := []; var metric := false; var vals := []
+var c: PitParts; var list := []; var faces := {}; var draws := []; var gm: ShaderMaterial; var shown := []; var metric := false; var vals := []; var sheet: SubViewport; var wait_ := 0
 var v := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var col := PackedColorArray(); var ix := PackedInt32Array()
 const MAX := 48
 func _init(pit: PitParts): c = pit
@@ -90,9 +90,15 @@ func _faces():
 	var vp := SubViewport.new(); vp.size = Vector2i(1024, 256 * rows); vp.transparent_bg = true; vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; c.add_child(vp)
 	var p := Control.new(); p.size = vp.size; vp.add_child(p); var specs := draws.map(func(q): return _spec(q))
 	p.draw.connect(func(): for i in specs.size(): p.draw_set_transform(Vector2(128 + 256 * (i % 4), 128 + 256 * (i / 4))); _face(p, specs[i]))
-	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
-	if not is_instance_valid(vp): return
-	var im := vp.get_texture().get_image(); im.generate_mipmaps(); gm.set_shader_parameter("faces", ImageTexture.create_from_image(im)); vp.queue_free()
+	if is_instance_valid(sheet): sheet.queue_free()
+	sheet = vp; wait_ = 2
+	if not RenderingServer.frame_post_draw.is_connected(_drawn): RenderingServer.frame_post_draw.connect(_drawn)          # not await: Godot crashes when it closes while one still waits
+func _drawn():
+	wait_ -= 1
+	if wait_ > 0: return
+	RenderingServer.frame_post_draw.disconnect(_drawn)
+	if not is_instance_valid(sheet): return
+	var im := sheet.get_texture().get_image(); im.generate_mipmaps(); gm.set_shader_parameter("faces", ImageTexture.create_from_image(im)); sheet.queue_free()
 const INK := Color(0.93, 0.93, 0.88)
 static func _dir(a: float) -> Vector2: return Vector2(sin(a), -cos(a))
 func _text(p: Control, at: Vector2, s: String, size: int, co := INK):
