@@ -61,7 +61,7 @@ Every first key can be changed in Settings > Controls. Gamepads work too.
 
 ## First flight
 1. Hold Shift for full throttle and steer with Q and E.
-2. When the speed reaches the cyan mark on the speed scale, hold S.
+2. When the speed reaches the one the tip names, hold S.
 3. Press G to raise the gear, then V for the flaps.
 4. The small arrow at the bottom right points to your destination, with the minutes left.
 5. To land: slow down, gear down (G), flaps down (F), and keep the dot in the middle of the cross.
@@ -127,7 +127,7 @@ While the game is paused it stops drawing the world, which keeps the Mac cool.
 
 ## Seaplanes
 The DHC-2 Beaver (one propeller, on floats) and the Grumman Mallard (two propellers, a flying boat) use runways and the sea. Choose "On water" as the start.
-Wheels down for the runway, wheels up for the water. In Easy, wheels down on the water only slow you down; in Realistic the plane flips over. Take-off needs about 500 to 800 m of water: full throttle, keep it straight, lift off at the cyan mark.
+Wheels down for the runway, wheels up for the water. In Easy, wheels down on the water only slow you down; in Realistic the plane flips over. Take-off needs about 500 to 800 m of water: full throttle, keep it straight, lift off at the speed the tip names.
 On the water, steer with Q and E. To get ashore, lower the wheels while floating and drive slowly up a beach.
 
 ## Life at the airport
@@ -167,7 +167,7 @@ Meridian City is the big island in the middle, twice as wide as the others. The 
 The city has a centre of towers with squares and shops, an old town with a church, flats round courtyards, houses with gardens, factories by the main road, a stadium, a hospital and a station, and thins out into farms.
 Around it lie Verdant Bay and Stonehaven in the north, and Coral Atoll and Frostpeak in the south. The carrier is about 7 km off Meridian's south beach.
 Every island with green on it has a place where people live, with a road to its airport: a small town with a square and a harbour on Verdant Bay, a fishing town on Stonehaven, beach houses on Coral Atoll and a mountain village on Frostpeak.
-Land on any of the three runways: the pink diamonds follow the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
+Land on any of the three runways: the landing guide follows the one you line up with. Take-offs and the autopilot use 09L, next to the terminal.
 Pick From and To in the menu, or click a place on its map. In the air, N or the DEST button picks the next destination.
 
 ## Icefang, the ice island
@@ -182,7 +182,7 @@ Where it is cold, on Icefang and Frostpeak, rain falls as snow.
 ## Aircraft carrier
 1. **Launch:** hold Shift for full throttle, press Space (or the LAUNCH button), then hold S.
 2. **Land:** pick the ship as To. J lowers the hook. The autopilot lines you up and hands over at 300 ft.
-3. Keep the pink diamonds centred and fly it onto the deck without raising the nose. One of four wires stops you.
+3. Keep the dot in the middle of the cross (in the cockpit: the pink diamonds centred) and fly it onto the deck without raising the nose. One of four wires stops you.
 4. Missed them? Full throttle, climb away and try again.
 
 ## Voice
