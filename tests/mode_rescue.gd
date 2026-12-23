@@ -1,6 +1,6 @@
 extends RefCounted
 # Rescue flights (sim/rescue.gd, world/forest_fire.gd): the spread of the fire on its own, then each mission flown by a scripted pilot with both planes.
-# Parts by name: -- rescue =tune =spread =tank =fire =town =president =lost
+# Parts by name: -- rescue =spread =tank =fire =town =president =lost
 var t; var said := []
 
 func start(id: String, plane: String, seed_ := 5) -> Dictionary:
@@ -16,16 +16,35 @@ func wait(g: Dictionary, secs: float, dt := 0.1):
 	var end: float = g.t + secs
 	while g.t < end - 0.001 and not g.a.over: game(g, dt)
 
-func tune():
-	for id in ["res_fire", "res_town"]:
-		for plane in ["mallard", "beaver"]:
-			for sd in [1, 2, 3]:
-				var g := start(id, plane, sd); var a: Rescue = g.a; var trail := []; var first := 0.0
-				while g.t < 900.0 and not a.over:
-					wait(g, 30.0)
-					trail.append("%d/%d" % [a.fire.burning(), a.fire.ignited])
-					if a.fire.lost > 0 and first == 0.0: first = g.t
-				print("     %s %s seed %d: %.0f s %s, first house %.0f, lost %d  %s" % [id, plane, sd, g.t, a.why, first, a.fire.lost, " ".join(trail)])
+# ---- the fire's own rules
+func burn_for(f: ForestFire, secs: float):
+	for i in int(secs * 10.0): f.step(0.1)
+func spread():
+	var at := Vector3(Map.ISLANDS[1].center.x + Map.ISLANDS[1].town.x + 1250.0, 0, Map.ISLANDS[1].center.y + Map.ISLANDS[1].town.y + 250.0)
+	var make := func(wind: Vector3, sd: int) -> ForestFire: var f := ForestFire.new(); f.setup(at, 1, wind, sd); return f
+	var a: ForestFire = make.call(Vector3(6, 0, 0), 4); var b: ForestFire = make.call(Vector3(6, 0, 0), 4); var c: ForestFire = make.call(Vector3(6, 0, 0), 5)
+	burn_for(a, 200.0); burn_for(b, 200.0); burn_for(c, 200.0)
+	t.ok(a.state == b.state and a.state != c.state and a.burning() > 25, "the same seed gives the same fire, another seed another one (%d cells)" % a.burning())
+	var east := 0.0; var west := 0.0
+	for sd in 8:
+		var f: ForestFire = make.call(Vector3(8, 0, 0), sd); burn_for(f, 150.0)
+		for k in f.live: var d := f.place(k).x - f.place(f.first).x; east = maxf(east, d); west = maxf(west, -d)
+	t.ok(east > west * 1.3, "wind from the west: it runs further east (%.0f m) than west (%.0f m)" % [east, west])
+	var far_east := [0.0, 0.0]
+	for sd in 8:
+		for w in 2:
+			var f: ForestFire = make.call(Vector3(9.0 * w, 0, 0), sd); burn_for(f, 100.0); var x := 0.0
+			for k in f.live: x = maxf(x, f.place(k).x - f.place(f.first).x)
+			far_east[w] += x / 8.0
+	t.ok(far_east[1] > far_east[0] * 1.2, "wind makes it faster downwind: %.0f m in 100 s against %.0f without" % [far_east[1], far_east[0]])
+	var p := a.middle(); var out := 0; var wet := []
+	for i in 10: out += a.drop(p.x + (i - 5) * 9.0, p.z, 37.0, 200.0)
+	for k in a.state.size(): if a.state[k] == ForestFire.WET or a.state[k] == ForestFire.BURNT: wet.append(k)
+	burn_for(a, 600.0); var again := wet.filter(func(k): return a.state[k] == ForestFire.BURNING).size()
+	t.ok(out > 5 and again == 0, "a drop puts out %d cells, and none of %d wet or burnt ones ever burns again" % [out, wet.size()])
+	var far: ForestFire = make.call(Vector3(6, 0, 0), 4); burn_for(far, 60.0); var n := far.burning(); far.drop(far.org.x + 20.0, far.org.y + 20.0, 30.0, 2000.0); t.ok(far.burning() == n, "water far from the fire does nothing")
+	var us := Time.get_ticks_usec(); for i in 1200: c.step(1.0 / 120.0)
+	var each := (Time.get_ticks_usec() - us) / 1200.0; t.ok(each < 300.0, "one step costs %.0f microseconds with %d cells alight" % [each, c.burning()])
 
 # ---- the scripted pilot
 const D := 1.0 / 60.0
@@ -71,12 +90,9 @@ func bomb(g: Dictionary, height := 45.0, aim_off := Vector3.ZERO) -> Dictionary:
 		if pressed < 0.0:
 			var hit_at: Vector3 = a.ahead_of_drop()[0]
 			if (at - hit_at).dot(way) < lead * 0.9: a.press(); pressed = g.t; res.at = f.pos.y - y; res.V = f.V
-		for q in a.packets:
-			if not res.has("seen"): res.seen = q; res.lands = [q[4] - at, q[3], q[2]]
 		fly(g, clampf((y + height - f.pos.y) * 0.03 - f.vel.y * 0.08, -0.4, 0.4), 0.55)
 		if a.over or f.crashed != "": break
 	res.out = before - a.fire.burning(); res.wet = a.fire.drenched - was_out
-	if "-v" in OS.get_cmdline_user_args(): print("       aim ", at.round(), " way ", way.snapped(Vector3.ONE * 0.1), " landed ", res.get("lands", []), " at ", res.get("at", -1), " live ", a.fire.live.size(), " tank ", a.tank, " crash ", f.crashed)
 	return res
 
 func tank():
@@ -111,12 +127,12 @@ func fight(id: String, plane: String, sd: int, cycle := 55.0) -> Dictionary:
 	return g
 func fire_parts(id: String):
 	for plane in ["mallard", "beaver"]:
-		for sd in ([1] if "-v" in OS.get_cmdline_user_args() else [1, 5, 9]):
+		for sd in [1, 5, 9]:
 			var g := fight(id, plane, sd); var a: Rescue = g.a
-			t.ok(a.over and a.won and a.loads >= 2 and a.loads <= 9, "%s %s seed %d: out after %.0f s with %d loads, %d stars, %d cells, %d houses lost  [%s] %s" % [id, plane, sd, g.t, a.loads, a.count, a.fire.ignited, a.fire.lost, g.steps, a.why])
+			t.ok(a.over and a.won and a.loads >= 2 and a.loads <= 11, "%s %s seed %d: out after %.0f s with %d loads, %d stars, %d cells, %d houses lost  [%s] %s" % [id, plane, sd, g.t, a.loads, a.count, a.fire.ignited, a.fire.lost, g.steps, a.why])
 			if sd == 1: for n in a.notes: print("       ", "+ " if n[1] else "- ", n[0])
 		var g := start(id, plane, 3); var a: Rescue = g.a; wait(g, 700.0)
-		t.ok(a.over and not a.won and g.t > 210.0 and g.t < 450.0 and (id != "res_town" or a.fire.lost >= 6), "%s %s, doing nothing: lost after %.0f s: %s" % [id, plane, g.t, a.why])
+		t.ok(a.over and not a.won and g.t > 210.0 and g.t < 560.0 and (id != "res_town" or a.fire.lost >= 6), "%s %s, doing nothing: lost after %.0f s: %s" % [id, plane, g.t, a.why])
 
 # ---- the president at sea
 ## Puts the plane on the water, `off` metres from a place, standing still.
@@ -161,8 +177,8 @@ func lost():
 func run(t_):
 	t = t_
 	var only := Array(OS.get_cmdline_user_args()).filter(func(s): return s.begins_with("=")).map(func(s): return s.substr(1))
-	var go := func(n: String): return only.is_empty() and n != "tune" or n in only
-	if go.call("tune"): tune()
+	var go := func(n: String): return only.is_empty() or n in only
+	if go.call("spread"): spread()
 	if go.call("tank"): tank()
 	if go.call("fire"): fire_parts("res_fire")
 	if go.call("town"): fire_parts("res_town")

@@ -22,7 +22,7 @@ static func list() -> Array: return [
 	{id = "res_town", name = "Save the town", buttons = PLANES, text = "A strong wind drives the fire towards the houses of Stonehaven. Stop it before six have burned down."},
 	{id = "res_president", name = "The president at sea", buttons = PLANES, text = "The president's plane has come down in the ocean. Find the raft, pick everybody up and fly them to Meridian City."}]
 ## A small plane gets a fire that may not grow as large.
-func limit() -> int: return int(LIMIT[id] * (0.62 if _plane() == "beaver" else 1.0))
+func limit() -> int: return int(LIMIT[id] * (0.7 if _plane() == "beaver" else 1.0))
 func _plane() -> String: return choice if CAP.has(choice) else "mallard"
 func wants() -> Dictionary:
 	if id == "res_president": return {plane = _plane(), airport = 0, to = 4, start = "Water", tod = "Morning", weather = "Clear"}
@@ -61,7 +61,7 @@ func _begin_fire():
 	var at := Vector3(t2.x + 310.0, 0, t2.y + 260.0) if town else Vector3(t2.x + 1250.0, 0, t2.y + 250.0)
 	var mid := at + (Vector3(-150, 0, -150) if town else Vector3.ZERO)          # the grid reaches into the town
 	var wind := Vector3(t2.x - at.x, 0, t2.y - at.z).normalized() * 9.0 if town else Vector3(5.5, 0, -2.0)
-	fire = ForestFire.new(); fire.setup(mid, 1, wind, rng.randi(), (0.95 if not small else 0.7 if town else 0.6) * (0.8 if town else 1.0), at)
+	fire = ForestFire.new(); fire.setup(mid, 1, wind, rng.randi(), (0.95 if not small else 0.87 if town else 0.64) * (0.8 if town else 1.0), at)
 	if town: fire.add_houses(_town_houses(t2))
 	_float(Vector3(t2.x - 250.0, 0, t2.y + 1450.0), 90.0)          # along the coast, so a first run over the water is straight ahead
 	lake = _water_near(at)
@@ -129,7 +129,7 @@ func _ground(p: Vector3) -> float: return maxf(Map.height(p.x, p.z), 0.0)
 func ahead_of_drop() -> Array:          # where water let go now would land, and how wide
 	var p := f.pos + Vector3(0, -1.5, 0); var y := _ground(p + f.vel * 2.0); var at: Vector3 = fall(p, f.vel, y)[0]
 	return [at, spread(p.y - y, _wide())[0]]
-func _wide() -> float: return 27.0 if _plane() == "beaver" else 36.0
+func _wide() -> float: return 29.0 if _plane() == "beaver" else 36.0
 
 func _fight(dt: float) -> bool:
 	fire.step(dt)
@@ -157,7 +157,7 @@ func _fight(dt: float) -> bool:
 		var q: Array = packets[i]; q[5] -= dt
 		if q[5] > 0.0: i += 1; continue
 		var at: Vector3 = q[4]; var s: Array = spread(q[3], _wide()); packets.remove_at(i)
-		hit += fire.drop(at.x, at.z, s[0], q[2] * s[1] * (1.35 if _plane() == "beaver" else 1.0))          # the small plane lets go lower and tighter
+		hit += fire.drop(at.x, at.z, s[0], q[2] * s[1] * (1.8 if _plane() == "beaver" else 1.0))          # the small plane lets go lower and tighter
 		if view: splashes.append([Vector3(at.x, _ground(at), at.z), s[0]])
 		if packets.is_empty() and not dropping: _report()
 	_load(tank * HEAVY)
@@ -174,7 +174,7 @@ func _fight(dt: float) -> bool:
 			for a in [-3, -2, 2, 3, -2 * ForestFire.N, 2 * ForestFire.N]:
 				if k + a > 0 and k + a < fire.state.size() and fire.state[k + a] == ForestFire.BURNING: warned = true; say("The fire is close to the houses!", 5); sound("beep", -4, 0.9); break
 	if id == "res_town" and fire.lost >= HOUSES: return lose("Six houses have burned down")
-	if loads > 0 and packets.is_empty() and not dropping and fire.burning() > 0 and fire.burning() <= 3: fire.finish(); say("The ground crews can put out the last flames.", 5)
+	if loads > 0 and packets.is_empty() and not dropping and fire.burning() > 0 and fire.burning() <= (6 if loads >= 4 else 3): fire.finish(); say("The ground crews can put out the last flames.", 5)
 	if fire.burning() == 0: return _fire_out()
 	if fire.ignited >= limit(): return lose("The fire grew too big to stop")
 	return false
@@ -254,7 +254,7 @@ func step(dt: float, ap: bool) -> bool:
 	return end
 func line() -> String:
 	if fire_mission():
-		return "Water %d of %d l   Fire: %.1f hectares" % [roundi(tank / 10.0) * 10, int(cap), fire.hectares()] + ("   Houses lost: %d of %d" % [fire.lost, HOUSES] if id == "res_town" else "")
+		return "Water %d of %d litres    Fire: %.1f hectares" % [roundi(tank / 10.0) * 10, int(cap), fire.hectares()] + ("   Houses lost: %d of %d" % [fire.lost, HOUSES] if id == "res_town" else "")
 	match state:
 		"search":
 			var left := "Their plane sinks in %s" % _mins(maxf(TIME - t, 0.0))
@@ -289,10 +289,10 @@ func paint(h):
 	if not fire_mission() or over or tank < 20.0 or f.contact > 0 or f.agl > 220.0 or h.cam == null: return
 	var e := ahead_of_drop(); var at: Vector3 = e[0]; var ring := PackedVector2Array(); var k: Vector2 = h.size / Vector2(h.get_viewport_rect().size)
 	for i in 25:
-		var p := at + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * float(e[1]); p.y = _ground(p) + 1.0
+		var p := at + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * float(e[1]) * 0.7; p.y = _ground(p) + 1.0
 		if h.cam.is_position_behind(p): return
 		ring.append(h.cam.unproject_position(p) * k)
-	h.lines(ring, Color(0.55, 0.85, 1.0, 0.85), 2.0)
+	h.draw_polyline(ring, Color(0.55, 0.85, 1.0, 0.85), 2.0, true)
 func scene() -> Node3D:
 	view = RescueView.new(); view.act = self; return view
 func picture(dt: float, cam: Vector3):

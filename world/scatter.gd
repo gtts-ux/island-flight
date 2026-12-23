@@ -70,10 +70,9 @@ var burnt: ForestFire = null
 var dirty := {}                  # tile -> true: its trees have to be painted again, one tile a frame
 func show_fire(f: ForestFire):
 	burnt = f; dirty.clear()
-	if f == null:          # all green again
-		for k in tiles:
-			for n in tiles[k]:
-				if n.has_meta("green"): n.multimesh.buffer = n.get_meta("green"); n.remove_meta("green")
+	for k in tiles:          # all green again first
+		for n in tiles[k]:
+			if n.has_meta("green"): n.multimesh.buffer = n.get_meta("green"); n.remove_meta("green")
 ## The fire has changed at these places of the world.
 func scorch(places: Array):
 	var o := Map.origin(idx)
